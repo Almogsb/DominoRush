@@ -1,4 +1,4 @@
-# Domino Rush
+﻿# Domino Rush
 
 Offline, dependency-free prototype of the Domino Rush PLACE / TOPPLE loop: Phase 0 guardrails, the Phase 1 vertical slice, Phase 2 combinations (Collection, Streak and Interaction combos, the Wild stone, the guaranteed/possible preview and versioned config snapshots), Phase 3 chain reactions (Fire, Lightning and Chain in a FIFO queue with hard caps), Phase 4 progression (Topple Charge, levels, capacity upgrades, Perfect Topple, Legacy items, the Freeze, Magnet and Legacy stones, the capped multiplier and the incentive simulation), Phase 5 hardening, and the visual and animation system of `docs/VISUAL_ANIMATION_REQUIREMENTS.md` (2.5D Canvas 2D presentation, Normal/Fast/Skip).
 
@@ -10,6 +10,12 @@ Offline, dependency-free prototype of the Domino Rush PLACE / TOPPLE loop: Phase
 4. `TASKS.md`: phased backlog.
 5. `docs/DECISIONS_AND_ASSUMPTIONS.md`: decided, configurable and deferred items.
 6. `docs/IMPLEMENTATION_PLAN.md`, `docs/architecture.md`, `docs/VISUAL_ARCHITECTURE.md`, `docs/UI_STYLE_GUIDE.md`, `docs/game-rules.md`, `docs/threat-model.md`, `docs/adr/`.
+
+## Project tracking
+
+- Repository: `github.com/Almogsb/DominoRush` (private), default branch `main`.
+- Current snapshot: `STATUS.md`. Staged plan and milestone/issue map: `docs/ROADMAP.md`. Workflow, labels and verification: `docs/PROJECT_TRACKING.md`.
+- `TASKS.md` is the historical execution record; the roadmap is the forward-looking plan. Remaining work is approval-gated (Phase 6) or out of scope by the product owner.
 
 ## Prerequisites
 

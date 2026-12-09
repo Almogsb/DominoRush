@@ -1,0 +1,72 @@
+﻿# Project tracking
+
+How progress is recorded and reviewed. The short current snapshot is `STATUS.md`; the staged plan
+is `docs/ROADMAP.md`; the historical execution record is `TASKS.md`.
+
+## Repository and branches
+
+- Repository: `github.com/Almogsb/DominoRush` (private).
+- Default branch: `main`. Nothing merges to `main` without a passing verification run.
+- Work branches: `feat/<short-name>`, `fix/<short-name>`, `docs/<short-name>`, `chore/<short-name>`.
+- Commit messages use Conventional Commits, for example `feat(battle): ...`, `fix(audit): ...`,
+  `docs(roadmap): ...`.
+
+## Milestones
+
+| Milestone | Purpose |
+|---|---|
+| M1 - Baseline and verification | Repository baseline, approved build environment, CI |
+| M2 - Hardening and release candidate | Close Phase 5 evidence gaps, package an RC |
+| M3 - Shared pilot enablement | Approval-gated Phase 6 work |
+| M4 - Gameplay and content | Balance decisions and the deferred feature backlog |
+| M5 - Public production readiness | Legal, privacy and public hosting |
+
+## Labels
+
+| Label | Meaning |
+|---|---|
+| `area:build`, `area:ci`, `area:compliance`, `area:security`, `area:gameplay`, `area:content`, `area:operations` | What the issue touches |
+| `priority:P0` | Blocks all verification |
+| `priority:P1` | Next milestone |
+| `priority:P2` | Later |
+| `status:blocked` | Waiting on an approval, a credential or an external input |
+| `status:needs-decision` | Needs a product-owner decision |
+| `status:out-of-scope` | Outside the agreed scope until the owner reopens it |
+| `balance` | A question from `docs/BALANCING_TODO.md` |
+
+## Issue lifecycle
+
+1. The issue states the outcome and the acceptance criteria. For a balance question it names the
+   default and the config key. For an approval item it names the register row.
+2. Work happens on a branch. Code changes include the spec that proves them.
+3. The pull request links the issue (`Closes #N`) and lists the verification that ran.
+4. A failing spec, approval inventory or URL scan blocks the merge.
+5. When merged, the issue is closed and `STATUS.md` is updated if the state changed.
+
+## Verification
+
+Run from the repository root, in this order:
+
+```powershell
+# 1. Environment and inventory (no network)
+powershell -ExecutionPolicy Bypass -File scripts\approval-inventory.ps1
+powershell -ExecutionPolicy Bypass -File scripts\scan-urls.ps1
+
+# 2. Offline build and full spec suite
+. .\scripts\offline-env.ps1
+dotnet build DominoRush.slnx -c Release --disable-build-servers
+dotnet tests\DominoRush.SpecRunner\bin\Release\net10.0\DominoRush.SpecRunner.dll
+```
+
+Expected on the approved environment: inventory 5/5, URL scan 0 violations, 214/214 specs.
+The full wrapper is `scripts\offline-check.ps1`.
+
+The spec runner also starts the approved Edge headless for `VIS-03`, so the machine needs the
+approved Edge build and no network.
+
+## Status updates
+
+- `STATUS.md` is the current snapshot: date, verified evidence, open blockers grouped by milestone,
+  and the next actions. Update it when a milestone starts or a blocker clears.
+- Do not rewrite `TASKS.md` history. Tick a box only when its evidence exists.
+- Issue comments carry decisions and evidence links; the roadmap stays a plan.

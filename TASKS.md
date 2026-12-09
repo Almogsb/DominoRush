@@ -2,6 +2,8 @@
 
 Complete tasks in order. Do not start a phase while its exit criteria fail.
 
+> Open work is now tracked as GitHub issues. See `docs/ROADMAP.md` for the staged plan and `STATUS.md` for the current snapshot; this file remains the historical execution record.
+
 ## Phase 0 — guardrails and skeleton
 
 - [x] Confirm the installed company-approved SDK and record it in `LICENSE_AND_APPROVALS.md`. (.NET SDK 10.0.403, attested 2026-12-07; formal evidence reference still to attach)
