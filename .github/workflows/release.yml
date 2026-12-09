@@ -1,0 +1,74 @@
+name: release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to package (without a leading v)'
+        required: true
+        default: '0.6.1'
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install the pinned .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.403'
+
+      - name: Package
+        id: package
+        shell: powershell
+        run: |
+          if ('${{ github.event_name }}' -eq 'workflow_dispatch') {
+            $version = '${{ inputs.version }}'
+          } else {
+            $version = '${{ github.ref_name }}'.TrimStart('v')
+          }
+          if ([string]::IsNullOrWhiteSpace($version)) { throw 'A version is required.' }
+          Write-Host "Packaging DominoRush $version"
+          .\scripts\package-release.ps1 -Version $version
+          $zip = Get-ChildItem -Path releases -Filter '*.zip' | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+          $manifest = Get-ChildItem -Path (Join-Path 'releases' "DominoRush-$version") -Filter 'release-manifest.json' | Select-Object -First 1
+          if (-not $zip -or -not $manifest) { throw 'The package or its manifest was not produced.' }
+          $sha = (Get-FileHash -LiteralPath $manifest.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          Write-Host "Manifest SHA-256: $sha"
+          "ZIP=$($zip.FullName)" >> $env:GITHUB_ENV
+          "MANIFEST=$($manifest.FullName)" >> $env:GITHUB_ENV
+          "MANIFEST_SHA=$sha" >> $env:GITHUB_ENV
+          "PACKAGE_VERSION=$version" >> $env:GITHUB_ENV
+
+      - name: Upload the package
+        uses: actions/upload-artifact@v4
+        with:
+          name: DominoRush-${{ env.PACKAGE_VERSION }}
+          path: |
+            ${{ env.ZIP }}
+            ${{ env.MANIFEST }}
+          if-no-files-found: error
+
+      - name: Create the GitHub release
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $notes = @"
+          Domino Rush $env:PACKAGE_VERSION
+
+          Release manifest SHA-256: ``$env:MANIFEST_SHA``
+
+          Built from ``${{ github.sha }}`` with .NET SDK 10.0.403 on windows-latest.
+          "@
+          gh release create '${{ github.ref_name }}' "$env:ZIP" "$env:MANIFEST" --title "Domino Rush $env:PACKAGE_VERSION" --notes $notes

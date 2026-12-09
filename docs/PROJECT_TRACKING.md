@@ -65,8 +65,16 @@ The full wrapper is `scripts\offline-check.ps1`; CI runs it on every push (`.git
 `DOMINORUSH_LOAD_P95_MS=15000` on a shared CI runner, because the runner is slower than a developer
 machine.
 
-The spec runner also starts the approved Edge headless for `VIS-03`, so the machine needs the
-approved Edge build and no network.
+The spec runner also starts the installed Edge headless for `VIS-03`, so the machine needs
+Microsoft Edge and no network; set `DOMINORUSH_EDGE` to override the path.
+
+## Releases
+
+- Push a tag `v<version>` (for example `v0.6.0`) to build and publish a GitHub release with the
+  package zip and its manifest. The release notes record the manifest SHA-256.
+- Or run the `release` workflow manually with a version; it builds, uploads the package as a
+  workflow artifact and does not create a release.
+- Install with `scripts\install-release.ps1 -ExpectedManifestSha256 <sha>` to pin the package.
 
 ## Status updates
 
