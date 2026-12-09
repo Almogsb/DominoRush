@@ -1,6 +1,6 @@
 # Status
 
-**2026-12-09** - open-world policy, pinned SDK restored, full verification green, CI added.
+**2026-12-09** - open-world policy, pinned SDK restored, full verification green, CI and release v0.6.0.
 
 ## Verified now
 
@@ -10,8 +10,10 @@
 | Release build (`dotnet build DominoRush.slnx -c Release`) | succeeded, 0 warnings, 0 errors |
 | Spec suite (`DominoRush.SpecRunner`) | **214 / 214 passed** |
 | Dependency/hygiene inventory | **4/4** static, **5/5** after build |
-| Runtime URL/CDN/font scan | 286 text files, 0 violations |
+| Runtime URL/CDN/font scan | 288 text files, 0 violations |
 | Full wrapper (`scripts\offline-check.ps1`) | **5 of 5 stages passed** |
+| CI (`.github/workflows/verify.yml`) | green on `main` |
+| Release (`.github/workflows/release.yml`) | **v0.6.0** published with the zip and manifest |
 | History | `main` on `github.com/Almogsb/DominoRush`, private |
 
 ## Policy
@@ -31,4 +33,5 @@ The roadmap is `docs/ROADMAP.md`; the issue board is the source of truth.
    Splitter (#17), events (#18), engine-only rendering (#20).
 3. **M2 - hardening:** protection at rest (#6), SAST/SCA (#7).
 
-CI (`.github/workflows/verify.yml`) runs the same verification on every push and pull request.
+Milestone M1 is complete. CI runs `scripts\offline-check.ps1` on every push; a `v*` tag builds and
+publishes a release with the manifest SHA-256 in its notes.

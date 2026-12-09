@@ -16,9 +16,10 @@ The repository is the source of truth: `github.com/Almogsb/DominoRush` (private)
   (Release build, 0 warnings, 0 errors).
 - `scripts\approval-inventory.ps1` is now a dependency/hygiene inventory: 4/4 static checks and 5/5
   after a build (no packages, no secrets, runtime data ignored).
-- `scripts\scan-urls.ps1` passes: 285 text files scanned, 0 violations.
+- `scripts\scan-urls.ps1` passes: 288 text files scanned, 0 violations.
 - CI (`.github/workflows/verify.yml`) installs the pinned SDK and runs the same verification on every
-  push and pull request.
+  push and pull request. A `v*` tag builds and publishes a GitHub release with the zip and manifest
+  (`release` workflow); **v0.6.0** is published.
 - The old `PENDING` rows are implementation/deployment work, not blockers. The remaining work is
   deployment infrastructure (database, identity, DNS/TLS, host), open balance decisions and the
   optional content backlog.
@@ -28,19 +29,19 @@ The repository is the source of truth: `github.com/Almogsb/DominoRush` (private)
 Each stage has an objective and exit criteria. Work items link to GitHub issues; the issue is the
 unit of record and this document only keeps the plan.
 
-### M1 - Baseline and verification
+### M1 - Baseline and verification (complete)
 
 Objective: make GitHub the source of truth and keep every push verified on the pinned toolchain.
 
 | Issue | Work item |
 |---|---|
-| #2 | Automated verification on every push (self-hosted or hosted runner) |
-| #3 | Optional: record a run with the network adapter physically disconnected |
-| - | SDK 10.0.403 installed locally and the suite green (done, 2026-12-09) |
+| #2 | Automated verification on every push (done: `verify` is green) |
+| #3 | Optional network-disconnected run (closed; the black-holed offline run is proven) |
+| - | SDK 10.0.403 installed locally and 214/214 specs green |
 
 Exit criteria:
-- Every push to `main` runs build, specs, dependency inventory and URL scan.
-- No environment drift between the local machine and CI.
+- Every push to `main` runs build, specs, dependency inventory and URL scan. (done)
+- No environment drift between the local machine and CI. (done on windows-latest)
 
 ### M2 - Hardening and release candidate
 
