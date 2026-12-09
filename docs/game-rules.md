@@ -1,6 +1,6 @@
 ﻿# Game rules implemented in Phases 1 to 4
 
-All numbers are prototype values, not final balance. `config/game-config.v6.json` is the active version. The sections up to "Config versions" describe Phases 1 to 4 with the v4 values. v5 adds endless levels, Legacy cards and the portrait screen; v6 adds level-up rewards, stone tiers and higher Machine caps. Their defaults are in `docs/DECISIONS_AND_ASSUMPTIONS.md` and `docs/BALANCING_TODO.md`.
+All numbers are prototype values, not final balance. `config/game-config.v7.json` is the active version. The sections up to "Config versions" describe Phases 1 to 4 with the v4 values. v5 adds endless levels, Legacy cards and the portrait screen; v6 adds level-up rewards, stone tiers and higher Machine caps; v7 removes the turn-capacity ceiling and raises the technical sequence cap to 2,000. Their defaults are in `docs/DECISIONS_AND_ASSUMPTIONS.md` and `docs/BALANCING_TODO.md`.
 
 These versions stay installed so that sequences and replays started with them keep their values (ADR-0006):
 - `game-config.v1.json`: no Wild, no combos; Gold 70, Gem 20, Mystery 10.
@@ -121,9 +121,9 @@ The browser presents that timeline. It adds a camera reveal, the stones' visual 
 
 A balance change is a new file and version (for example `game-config.v5.json`). A version that sequences were already built with must not be edited in place: the server refuses to start and says so. Started sequences finish with the exact values they were built with (ADR-0006). Try values first in the dev sandbox (`run-dev-server.cmd`).
 
-## Phase 4: progression (config v4; v6 active)
+## Phase 4: progression (config v4; v7 active)
 
-Phase 4 implements Topple Charge, levels and unlocks, capacity upgrades, Perfect Topple, Legacy items, the Freeze, Magnet and Legacy stones and the Topple Multiplier. `config/game-config.v6.json` (v4 plus the endless progression of v5 and the v6 level-up and tier values) is the active version; v1 to v5 stay installed and unchanged. With v6 the flags `toppleCharge`, `perfectTopple`, `legacy`, `capacityUpgrades` and `toppleMultiplier` are `true`. Reasons and details: ADR-0008 (Charge, levels, upgrades, multiplier), ADR-0009 (Perfect Topple), ADR-0010 (Legacy, Freeze, Magnet), ADR-0015 (endless progression) and ADR-0019 (level-up rewards and stone tiers). Balance evidence: [economy-report.md](economy-report.md).
+Phase 4 implements Topple Charge, levels and unlocks, capacity upgrades, Perfect Topple, Legacy items, the Freeze, Magnet and Legacy stones and the Topple Multiplier. `config/game-config.v7.json` (v4 plus the endless progression of v5, the level-up and tier values of v6, and the unbounded turns of v7) is the active version; v1 to v6 stay installed and unchanged. With v7 the flags `toppleCharge`, `perfectTopple`, `legacy`, `capacityUpgrades` and `toppleMultiplier` are `true`. Reasons and details: ADR-0008, ADR-0009, ADR-0010, ADR-0015, ADR-0019 and ADR-0020. Balance evidence: [economy-report.md](economy-report.md).
 
 ### Only a qualifying TOPPLE progresses
 
@@ -206,7 +206,7 @@ Nothing in v5 has a last level. Every step still costs more, or adds a little le
 
 - **Levels.** After level 4 (350 lifetime Charge) each level needs 100 more Charge than the step before: level 5 at 650, 6 at 1,050, 7 at 1,550, ... (`progression.levelCurve`: 300, +100).
 - **Topple Multiplier.** The cap is x1.50 at level 1 and rises by 1% per level (x1.53 at level 4, x2.49 at level 100; `multiplier.maxBonusPerLevelBasisPoints` 100). The multiplier still rises +2% per qualifying TOPPLE with a combo, up to the cap of the level the TOPPLE reaches, and never decreases.
-- **Turn capacity.** Upgrades continue up to a technical cap of 1,000 turns; each costs 20 Charge more than the last.
+- **Turn capacity.** From v7 there is no ceiling: capacity upgrades continue without end, each costing 20 Charge more than the last. Turns also regenerate without end; capacity is only how many can be banked at once. The technical sequence cap is 2,000 stones per run (a safety bound, not an economy limit).
 - **Legacy cards.** A card helps only while it is in one of the 3 slots (the first PLACE locks them). A Legacy stone in a qualifying TOPPLE reveals a card: a new card at level 1, or a copy of one you own. Level L needs L copies for level L+1, and the copies are used up. Levels never end, and copies never become Charge.
 - **Level-up rewards (v6, ADR-0019).** Reaching level L pays 100 + 50 x (L - 1) Coins and 2 Gems, once, in the TOPPLE that reaches it (level 2: 150 Coins, level 100: 5,050 Coins), and refills the turns to capacity. A TOPPLE that crosses several levels pays each of them.
 - **Stone tiers (v6, ADR-0019).** Every 5 levels the stones reach the next tier (tier 2 at level 6, tier 3 at level 11, ...). Each tier above 1 adds 10% of the sequence's own Coins at every TOPPLE, shown as a "Stone tier" bonus. The Level sheet shows the next levels as a road with their rewards and tiers.

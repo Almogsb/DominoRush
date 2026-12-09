@@ -12,7 +12,7 @@ depends on `FileGameRepository` for `StatePath`, so state and audit are coupled 
 - Change `AuditLog` and `AuditVerifier` to take that abstraction instead of the concrete file class.
 - Change `LocalPlayerRecovery` and `LocalGameHost.Repository` to `IGameRepository`; the pointer
   file stays a separate file concern.
-- No behavior change: the 214 specs must pass unchanged.
+- No behavior change: the existing specs must pass unchanged.
 
 ## Step 2 - SQLite adapter (single host, zero external service)
 

@@ -1,4 +1,4 @@
-# Decisions, configurable values and deferred items
+﻿# Decisions, configurable values and deferred items
 
 ## Decided
 
@@ -79,7 +79,7 @@ Chosen on 2026-12-08. Reasons: ADR-0013; how to run: `docs/internal-shared.md`.
 
 Reasons and details: ADR-0015. Prototype values, not final balance.
 
-- Owner decision: nothing has a last level. Levels continue after level 4 with a curve (step 300 Charge, +100 per level); the Topple Multiplier cap rises 1% per level from x1.50 (still capped at every level, spec 6.4 per level); turn capacity upgrades continue to a 1,000-turn technical cap.
+- Owner decision (2026-12-09): there is no end to turns. Config v7 makes `turns.maxCapacity` null (unbounded): capacity upgrades and regeneration continue without a ceiling, so capacity is only how many turns can be banked at once. The per-run technical sequence cap rises from 500 to 2,000 stones as a safety bound, not an economy limit (ADR-0020).
 - Owner decision: Legacy items become endless Legacy cards. A Legacy stone reveals a new card or a copy; level L needs L copies for the next level; effects grow without end with diminishing returns after the item's full-strength level (old maxRank) and never reach twice that value. v5 Chain Legacy raises the Chain draw weight instead of a replay that was already at the spec 3.4 cap.
 - Owner decision: holding PLACE latches HOLD FOR AUTO (one PLACE every 250 ms, STOP to end). It only sends ordinary PLACE intents. Revised 2026-12-08: a claimable Perfect target no longer stops it (a golden burst shows it instead); any press elsewhere on the screen stops it; a lost PLACE answer is resent quietly with the same key before AUTO gives up.
 - Owner decision: the game page is one portrait phone screen without page scrolling; features sit on side rails and open as sheets.

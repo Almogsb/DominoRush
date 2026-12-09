@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Net;
 using System.Text.RegularExpressions;
 
@@ -80,7 +80,7 @@ internal static class AccessibilitySpecs
         string app = File.ReadAllText(Path.Combine(RepoPaths.WebRoot, "js", "app.js"));
         var close = Regex.Match(app, @"ui\.dialog\.addEventListener\('close',[\s\S]*?\n\}\);");
         Check.True(close.Success && close.Value.Contains("restoreFocus()", StringComparison.Ordinal), "closing the summary moves keyboard focus back to the page controls");
-        Check.True(Regex.IsMatch(app, @"function restoreFocus\(\)[\s\S]*?\[ui\.place, ui\.topple, ui\.replayLast\][\s\S]*?\.focus\(\)"), "focus goes to the first enabled action, PLACE first");
+        Check.True(Regex.IsMatch(app, @"function restoreFocus\(\)[\s\S]*?\[ui\.place, ui\.topple\][\s\S]*?\.focus\(\)"), "focus goes to the first enabled action, PLACE first");
     }
 
     [Spec("A11Y-03", "Visible focus on every control, no removed outlines, reduced motion stops CSS motion, primary touch targets of at least 44 px")]

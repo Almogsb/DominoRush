@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Text.RegularExpressions;
 
 namespace DominoRush.Domain;
@@ -149,7 +149,7 @@ public static partial class GameConfigValidator
             add("turns.startingCapacity", "must be greater than zero.");
         }
 
-        if (turns.MaxCapacity < turns.StartingCapacity)
+        if (turns.MaxCapacity is int maxCapacity && maxCapacity < turns.StartingCapacity)
         {
             add("turns.maxCapacity", "must be at least startingCapacity.");
         }
@@ -774,10 +774,10 @@ public static partial class GameConfigValidator
 
         if (rules.CapacityUpgrade is { } upgrade)
         {
-            RequireRange(upgrade.Step, 1, Math.Max(1, config.Turns.MaxCapacity), "progression.capacityUpgrade.step", add);
+            RequireRange(upgrade.Step, 1, Math.Max(1, config.Turns.MaxCapacity ?? int.MaxValue), "progression.capacityUpgrade.step", add);
             RequireRange(upgrade.BaseCost, 1, MaxChargeAmount, "progression.capacityUpgrade.baseCost", add);
             RequireRange(upgrade.CostIncrease, 0, MaxChargeAmount, "progression.capacityUpgrade.costIncrease", add);
-            if (config.Turns.MaxCapacity <= config.Turns.StartingCapacity)
+            if (config.Turns.MaxCapacity is int maxCapacity2 && maxCapacity2 <= config.Turns.StartingCapacity)
             {
                 add("progression.capacityUpgrade", "turns.maxCapacity must be above turns.startingCapacity for upgrades to exist.");
             }

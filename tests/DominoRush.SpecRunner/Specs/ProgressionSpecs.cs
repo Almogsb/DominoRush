@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using DominoRush.Application;
@@ -200,6 +200,29 @@ internal static class ProgressionSpecs
 
         using var v3 = TestWorld.Create(ConfigEdit.UseV3);
         Check.Fails(await Upgrade(v3, "upg02-v3"), GameErrorCode.FeatureUnavailable, "a config without capacity upgrades");
+    }
+
+    [Spec("UPG-03", "An unbounded turn ceiling (v7): upgrades continue past the old 1,000 ceiling and the view reports no maximum")]
+    public static async Task UnboundedCapacity()
+    {
+        using var world = TestWorld.Create(ConfigEdit.UseV7);
+        var tools = new DevPlayerTools(world.Host.Context);
+        Check.Ok(await tools.GrantChargeAsync(world.PlayerId, world.State().Revision, 100_000, CancellationToken.None), "dev: 100,000 Charge");
+        var document = (await world.Host.Repository.LoadAsync(world.PlayerId, CancellationToken.None))!;
+        var state = document.State with
+        {
+            TurnWallet = document.State.TurnWallet with { Capacity = 1_000 },
+            Revision = document.State.Revision + 1,
+        };
+        await world.Host.Repository.SaveAsync(document with { State = state }, document.State.Revision, CancellationToken.None);
+
+        var quote = (await world.BootstrapAsync()).Progression.CapacityUpgrade!;
+        Check.Equal("1000 1005", Text(quote.Capacity, quote.CapacityAfter), "1000 -> 1005 with no ceiling");
+        Check.True(quote.MaxCapacity is null && !quote.AtMaximum, "the view reports no maximum");
+        var answer = Check.Ok(await Upgrade(world, "upg03-first"), "an upgrade past 1,000");
+        Check.Equal(1_005, answer.TurnWallet.Capacity, "capacity continued past the old ceiling");
+        var after = (await world.BootstrapAsync()).Progression.CapacityUpgrade!;
+        Check.True(after is { AtMaximum: false, MaxCapacity: null } && after.Cost > 0, "upgrades keep being offered");
     }
 
     [Spec("PFT-01", "Perfect targets come from their own seeded stream and only from templates whose stones the player can draw at the level, so every target can be met")]

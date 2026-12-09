@@ -1,4 +1,4 @@
-// Same-origin API client. Every user intent gets one idempotency key; a retry reuses the
+﻿// Same-origin API client. Every user intent gets one idempotency key; a retry reuses the
 // exact same key and body, so the server can never apply the intent twice.
 //
 // Identity (ADR-0013): the server resolves the player of every request itself. In the dev-users mode each request
@@ -144,7 +144,6 @@ function transportError(error) {
 export const api = {
   bootstrap: () => request('GET', '/api/v1/bootstrap'),
   submit: (intent) => request(intent.method || 'POST', intent.path, intent.body, intent.key),
-  replay: (runId) => request('GET', `/api/v1/topples/${encodeURIComponent(runId)}`),
   // Dev sandbox shortcuts (revision checked); only a server started with --dev maps them.
   dev: (path, body) => request('POST', path, body),
   // Read-only endpoints of the feature screens (attack log, season, leaderboard); the server picks the player.

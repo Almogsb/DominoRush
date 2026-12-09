@@ -1,6 +1,6 @@
-﻿# Status
+# Status
 
-**2026-12-09** - open-world policy, pinned SDK restored, full verification green, CI and release v0.6.0.
+**2026-12-09** - open-world policy, pinned SDK restored, full verification green, CI and release v0.7.0.
 
 ## Verified now
 
@@ -8,13 +8,15 @@
 |---|---|
 | .NET SDK (`global.json` pin) | **10.0.403** installed and used |
 | Release build (`dotnet build DominoRush.slnx -c Release`) | succeeded, 0 warnings, 0 errors |
-| Spec suite (`DominoRush.SpecRunner`) | **214 / 214 passed** |
+| Spec suite (`DominoRush.SpecRunner`) | **215 / 215 passed** |
+| Active config | **v7**: unbounded turn capacity, 2,000-stone technical cap |
+| Product UI | Replay control removed; compact sequence strip with an explicit All stones grid |
 | Dependency/hygiene inventory | **4/4** static, **5/5** after build |
 | Runtime URL/CDN/font scan | 288 text files, 0 violations |
 | Full wrapper (`scripts\offline-check.ps1`) | **5 of 5 stages passed** |
 | CI (`.github/workflows/verify.yml`) | green on `main` |
-| Release (`.github/workflows/release.yml`) | **v0.6.0** published with the zip and manifest |
-| Live production | http://localhost:5080/ (v0.6.0, config v6) |
+| Release (`.github/workflows/release.yml`) | **v0.7.0** published with the zip and manifest |
+| Live production | http://localhost:5080/ (v0.7.0, config v7) |
 | Live dev | http://localhost:5081/ and http://localhost:5081/dev/ |
 | Live pilot | http://localhost:5082/ (multi-player with `X-Dev-User`) |
 | History | `main` on `github.com/Almogsb/DominoRush`, private |

@@ -1,4 +1,4 @@
-namespace DominoRush.Domain;
+﻿namespace DominoRush.Domain;
 
 /// <summary>
 /// Immutable, versioned economy and rules configuration. A balance change creates a new
@@ -63,7 +63,7 @@ public sealed record TurnRules(
     int RegenerationIntervalSeconds,
     int StartingCapacity,
     int StartingTurns,
-    int MaxCapacity,
+    int? MaxCapacity,
     int PlaceCost,
     int ToppleCost);
 

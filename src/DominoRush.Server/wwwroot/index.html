@@ -1,4 +1,4 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
@@ -81,7 +81,7 @@
         <div class="sequence-head">
           <button id="sequence-toggle" class="sequence-toggle" type="button" aria-expanded="false" aria-controls="sequence-pop" disabled>
             <span class="sequence-chevron" aria-hidden="true"></span>
-            <span>Placed stones</span>
+            <span>All stones</span>
             <span id="sequence-count" class="sequence-count">0</span>
           </button>
           <ul id="sequence-types" class="sequence-types" aria-label="Placed stones by type"></ul>
@@ -112,9 +112,6 @@
       </button>
       <button id="rail-preview" type="button" class="rail-button rail-preview" data-panel="panel-preview" data-tip="What a TOPPLE now would pay">
         <span class="rail-glyph" aria-hidden="true"></span><span class="rail-label">Bonus</span>
-      </button>
-      <button id="replay-last-button" type="button" class="rail-button rail-replay" data-tip="Watch the last TOPPLE again" disabled>
-        <span class="rail-glyph" aria-hidden="true"></span><span class="rail-label">Replay</span><span class="visually-hidden"> last topple</span>
       </button>
       <button id="rail-settings" type="button" class="rail-button rail-settings" data-panel="panel-settings" data-tip="Sound, graphics and speed">
         <span class="rail-glyph" aria-hidden="true"></span><span class="rail-label">Settings</span>
@@ -244,7 +241,6 @@
     <h2 id="summary-title">Topple summary</h2>
     <div id="summary-body"></div>
     <div class="dialog-actions">
-      <button id="summary-replay" type="button" class="secondary">Replay</button>
       <button id="summary-close" type="button" class="primary small" autofocus>Continue</button>
     </div>
   </dialog>

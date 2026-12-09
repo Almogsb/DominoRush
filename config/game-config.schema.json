@@ -9,12 +9,12 @@
     "turns": {
       "type": "object",
       "additionalProperties": false,
-      "required": [ "regenerationIntervalSeconds", "startingCapacity", "startingTurns", "maxCapacity", "placeCost", "toppleCost" ],
+      "required": [ "regenerationIntervalSeconds", "startingCapacity", "startingTurns", "placeCost", "toppleCost" ],
       "properties": {
         "regenerationIntervalSeconds": { "$ref": "#/$defs/positiveInteger" },
         "startingCapacity": { "$ref": "#/$defs/positiveInteger" },
         "startingTurns": { "type": "integer", "minimum": 0 },
-        "maxCapacity": { "$ref": "#/$defs/positiveInteger" },
+        "maxCapacity": { "type": ["integer", "null"], "description": "Ceiling for capacity upgrades; null means unbounded, so upgrades never end." },
         "placeCost": { "description": "PLACE consumes exactly one turn.", "const": 1 },
         "toppleCost": { "description": "TOPPLE is free.", "const": 0 }
       }

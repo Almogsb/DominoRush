@@ -1,4 +1,4 @@
-# Balancing questions (open)
+﻿# Balancing questions (open)
 
 Values chosen as defaults in config `v6` (which keeps the v5 values) until the product owner decides. Each is a config value unless noted.
 
@@ -11,7 +11,7 @@ Values chosen as defaults in config `v6` (which keeps the v5 values) until the p
 | B-05 | Base attack reward by attacker level | 100, 150, 220, 300 Coins for levels 1-4, +80 per level above | `battle.baseRewardByLevel` |
 | B-06 | Defender loss as a share of the attacker's base reward | 50% | `battle.defender.lossPercentOfBase` |
 | B-07 | Should Gem stones still grant Gems at TOPPLE (spec 5 lists other Gem sources)? | Kept (existing rule) | `stones[Gem]` |
-| B-08 | Should the Charge capacity upgrade merge into the Machine Capacity track? | Both kept; capacity is still capped by `turns.maxCapacity` | Machine `Capacity` |
+| B-08 | Should the Charge capacity upgrade merge into the Machine Capacity track? | Both kept; from v7 there is no ceiling (`turns.maxCapacity` is null), so both continue without end | Machine `Capacity` |
 | B-09 | Gem pack exchange rates (Gems to Coins, Gems to turns) | 10 Gems -> 400 Coins; 5 Gems -> 10 turns | `economy.gemPacks` |
 | B-10 | PERFECT rate that flags a player for review | Above 60% after at least 20 attempts | `battle.timing.suspiciousPerfectRate` |
 | B-11 | Practice rival count, shields and Coin balance | 6 rivals, 0-3 shields, 500-5000 Coins | `battle.rivals` |

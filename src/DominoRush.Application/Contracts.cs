@@ -1,4 +1,4 @@
-using System.Text.Json.Serialization;
+﻿using System.Text.Json.Serialization;
 using DominoRush.Domain;
 
 namespace DominoRush.Application;
@@ -100,9 +100,8 @@ public sealed record LevelRoadStep(int Level, long LifetimeCharge, IReadOnlyList
 public sealed record UnlockView(string StoneId, string DisplayName, string VisualToken, int UnlockLevel);
 
 /// <param name="Cost">Charge the next upgrade costs; null at the maximum capacity.</param>
-/// <param name="CapacityAfter">Capacity after the next upgrade; the new room fills by regeneration only.</param>
-public sealed record CapacityUpgradeView(int Capacity, int MaxCapacity, int Upgrades, long? Cost, int? Step, int? CapacityAfter, bool AtMaximum, bool Affordable);
-
+/// <param name="MaxCapacity">The configured ceiling; null means turn capacity is unbounded and upgrades never end.</param>
+public sealed record CapacityUpgradeView(int Capacity, int? MaxCapacity, int Upgrades, long? Cost, int? Step, int? CapacityAfter, bool AtMaximum, bool Affordable);
 public sealed record PerfectTargetView(PerfectTarget Target, string Description);
 
 public sealed record LegacyItemView(string ItemId, string DisplayName, string Rarity, int Rank, int MaxRank, string Effect, bool Equipped)

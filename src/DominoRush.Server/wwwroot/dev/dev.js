@@ -1,4 +1,4 @@
-// Dev sandbox panel, served only by a server started with --dev (run-dev-server.cmd).
+﻿// Dev sandbox panel, served only by a server started with --dev (run-dev-server.cmd).
 // It edits a draft of the dev config, shows the exact odds the server computes for that draft,
 // simulates the draft with the real rules, and applies it to the sandbox. The real game config and
 // player are never touched from here. On-screen TOPPLE lengths come from the game's own cue builder
@@ -529,7 +529,7 @@ function renderTurns(analysis) {
   ui.turnEconomy.textContent = `One new turn (= one stone) every ${formatSeconds(t.regenerationIntervalSeconds)}: `
     + `${formatNumber(t.turnsPerHour)} turns per hour, ${formatNumber(t.turnsPerDay, 0)} per day. A fresh player starts with `
     + `${t.startingTurns} of ${t.startingCapacity} turns; refilling ${t.startingCapacity} turns from empty takes `
-    + `${formatSeconds(t.secondsToRefillFromEmpty)}. Capacity ceiling for upgrades: ${t.maxCapacity}.`;
+    + `${formatSeconds(t.secondsToRefillFromEmpty)}. Capacity ceiling for upgrades: ${t.maxCapacity === null ? 'unlimited' : t.maxCapacity}.`;
 }
 
 /** A run shaped like the server timeline (fall every interval, reward rewardDelay later) for timing only. */
@@ -868,7 +868,7 @@ function turnsGroup() {
       ]),
       numberField('Starting turns', 'turns.startingTurns', 'Turns of a fresh player (the dev player after Apply or Restart).', { min: 0 }),
       numberField('Starting capacity', 'turns.startingCapacity', 'Most turns the wallet holds; regeneration stops when full.', { min: 1 }),
-      numberField('Max capacity', 'turns.maxCapacity', 'Ceiling for the capacity upgrades bought with Charge.', { min: 1 }),
+      numberField('Max capacity', 'turns.maxCapacity', 'Ceiling for capacity upgrades bought with Charge; leave empty for no ceiling.', { min: 1 }),
     ]),
   ]);
 }

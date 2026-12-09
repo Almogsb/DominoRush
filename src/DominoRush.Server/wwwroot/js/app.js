@@ -1,4 +1,4 @@
-// Composition root and UI shell. Sends intents to the local server, keeps the authoritative state
+﻿// Composition root and UI shell. Sends intents to the local server, keeps the authoritative state
 // from its responses, and hands committed results to the presentation layer, which only animates
 // them. The concrete rendering adapter (Canvas 2D) and sound adapter are chosen here.
 
@@ -46,7 +46,6 @@ const ui = {
   placeLabel: byId('place-label'),
   placeHint: byId('place-hint'),
   topple: byId('topple-button'),
-  replayLast: byId('replay-last-button'),
   retryBar: byId('retry-bar'),
   retryMessage: byId('retry-message'),
   retry: byId('retry-button'),
@@ -54,7 +53,6 @@ const ui = {
   status: byId('status'),
   dialog: byId('summary-dialog'),
   summaryBody: byId('summary-body'),
-  summaryReplay: byId('summary-replay'),
   summaryClose: byId('summary-close'),
   sound: byId('sound-toggle'),
   quality: byId('quality-select'),
@@ -108,7 +106,6 @@ const state = {
   pending: null, // failed intent that can only be retried with the same key and body
   pendingMessage: '',
   playback: null, // running presentation handle
-  lastRun: null,
   clockOffsetMs: 0,
   lastRefreshAt: 0,
   previewSignature: '',
@@ -557,7 +554,7 @@ function renderProgression(boot, locked) {
   if (upgrade) {
     setText(ui.capacityValue, String(upgrade.capacity));
     setText(ui.upgradeNote, upgrade.atMaximum
-      ? `${upgrade.maxCapacity} \u2713`
+      ? `${upgrade.maxCapacity === null ? 'Unbounded' : upgrade.maxCapacity} \u2713`
       : `${upgrade.capacity} \u2192 ${upgrade.capacityAfter}`);
     ui.upgradeNote.dataset.tip = 'More turn room. The new room fills over time';
     setText(ui.upgrade, upgrade.atMaximum ? 'MAX' : `Upgrade \u26A1${formatAmount(upgrade.cost)}`);
@@ -842,7 +839,6 @@ function render() {
   }
   renderAutoPlace();
   ui.topple.disabled = locked || sequence.stones.length === 0;
-  ui.replayLast.disabled = locked || !boot.lastRun;
   const dev = isDevSandbox();
   for (const button of [ui.devRefill, ui.devPlace10, ui.devPlace50]) {
     button.disabled = locked;
@@ -962,7 +958,7 @@ async function present(run, mode, grants, walletStart) {
   }
 }
 
-function showSummary(run, isReplay) {
+function showSummary(run) {
   const body = ui.summaryBody;
   const paragraph = (text, className) => {
     const element = document.createElement('p');
@@ -976,7 +972,7 @@ function showSummary(run, isReplay) {
   const summary = run.ledgerSummary;
   const combos = run.combos || [];
   const parts = [
-    paragraph(`${isReplay ? 'Saved replay' : 'Granted once'}: ${formatAmounts(summary.totals)}`, 'summary-totals'),
+    paragraph(`Granted once: ${formatAmounts(summary.totals)}`, 'summary-totals'),
     paragraph(`Base rewards: ${formatAmounts(summary.baseTotals || summary.guaranteedTotals)}`),
   ];
   if (combos.length > 0) {
@@ -1061,7 +1057,6 @@ function celebratePerfect() {
 }
 
 async function applyTopple(run) {
-  state.lastRun = run;
   setStatus('Topple saved. Revealing the result...');
   const walletStart = state.boot.wallet;
   // The committed wallet is authoritative now; the presentation only animates the HUD towards it.
@@ -1072,7 +1067,7 @@ async function applyTopple(run) {
   if (run.progress && run.progress.levelAfter > run.progress.levelBefore) {
     flash(`LEVEL ${run.progress.levelAfter}!`);
   }
-  showSummary(run, false);
+  showSummary(run);
 }
 
 /** Capacity upgrade or loadout change (Phase 4): the answer carries the new revision and progression. */
@@ -1251,34 +1246,6 @@ async function submit(intent) {
     }
   } catch (error) {
     await handleFailure(intent, error);
-  } finally {
-    state.busy = false;
-    render();
-  }
-}
-
-async function replay(runId) {
-  if (state.busy || !runId) {
-    return;
-  }
-  state.busy = true;
-  render();
-  setStatus('Loading the saved replay...');
-  try {
-    const run = await api.replay(runId);
-    state.lastRun = run;
-    await present(run, selectedMode(), false, null);
-    setStatus('Replay finished. Nothing was granted again.');
-    showSummary(run, true);
-  } catch (error) {
-    if (error instanceof ApiError && error.status === 401) {
-      signedOut(error);
-      return;
-    }
-    setStatus(`Replay failed: ${error.message}`);
-    if (panel) {
-      panel.endPresentation();
-    }
   } finally {
     state.busy = false;
     render();
@@ -1504,19 +1471,6 @@ ui.dismiss.addEventListener('click', () => {
   refresh(true);
 });
 
-ui.replayLast.addEventListener('click', () => {
-  if (state.boot && state.boot.lastRun) {
-    replay(state.boot.lastRun.runId);
-  }
-});
-
-ui.summaryReplay.addEventListener('click', () => {
-  ui.dialog.close();
-  if (state.lastRun) {
-    replay(state.lastRun.runId);
-  }
-});
-
 ui.summaryClose.addEventListener('click', () => ui.dialog.close());
 
 ui.devRefill.addEventListener('click', () => devShortcut('/api/v1/dev/player/refill', {},
@@ -1542,7 +1496,6 @@ ui.devUserForm.addEventListener('submit', (event) => {
   state.devUser = name;
   state.boot = null;
   state.pending = null;
-  state.lastRun = null;
   hideRetry();
   if (ui.dialog.open) {
     ui.dialog.close();
@@ -1583,7 +1536,7 @@ ui.dialog.addEventListener('close', () => {
 // The control that opened the summary is usually disabled by then (TOPPLE with an empty sequence), so
 // keyboard focus returns to the next useful action instead of falling back to the page (WCAG 2.4.3).
 function restoreFocus() {
-  const target = [ui.place, ui.topple, ui.replayLast].find((button) => !button.disabled);
+  const target = [ui.place, ui.topple].find((button) => !button.disabled);
   if (target) {
     target.focus();
   }

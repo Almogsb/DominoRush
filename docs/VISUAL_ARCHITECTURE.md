@@ -1,4 +1,4 @@
-# Visual and animation system
+﻿# Visual and animation system
 
 Implements [VISUAL_ANIMATION_REQUIREMENTS.md](VISUAL_ANIMATION_REQUIREMENTS.md) on the approved stack only: .NET SDK 10.0.403 for the host and the approved browser (Canvas 2D, ES modules, Web Audio). There is no engine, package, font, image or audio file. Every gameplay rule, the economy, PLACE/TOPPLE, the ledger, idempotency and persistence are unchanged. The Domain has no change at all.
 
@@ -109,9 +109,9 @@ Camera (spec 7): one orbit camera (focus, distance, heading, elevation, field of
 
 ### Placed-stones panel (`ui/sequence-panel.js`, `render/sequence-strip.js`)
 
-Below the track view, every stone placed so far is a closed tile: the stone face down, coloured by its type, with the type symbol on a seal. Chips in the header count stones per type; hovering a chip dims the other types. Hovering the panel (after a short intent delay), clicking or tapping a tile, or the "Placed stones" toggle opens every stone with its full face art and number above the strip. The hovered or selected stone shows its name, rarity and guaranteed reward. Mystery stones say that a positive surprise is revealed at TOPPLE. In the open view, arrow keys, Home and End inspect one stone at a time, and Escape closes it.
+Below the track view, every stone placed so far is a closed tile: the stone face down, coloured by its type, with the type symbol on a seal. Chips in the header count stones per type; hovering a chip dims the other types. The strip is always compact and scrolls sideways with the scrollbar, a drag or the mouse wheel; it never opens by itself. The "All stones" toggle (or a deliberate click on the strip) opens the full grid with every stone face up and its number, and the hovered or selected stone shows its name, rarity and guaranteed reward. Mystery stones say that a positive surprise is revealed at TOPPLE. In the open view, arrow keys, Home and End inspect one stone at a time, and Escape closes it.
 
-During a TOPPLE or replay, the panel shows that run's stones and highlights the falling stone, until the summary closes. The panel is two canvases inside native scroll containers, and only visible tiles are drawn. A 500-stone sequence uses fewer than 80 DOM nodes (JS-SEQ-01, JS-SEQ-02). It only displays the sequence it is given and never calls the API.
+During a TOPPLE the panel shows that run's stones and highlights the falling stone, until the summary closes. The panel is two canvases inside native scroll containers, and only visible tiles are drawn. A 2,000-stone sequence uses fewer than 80 DOM nodes (JS-SEQ-01, JS-SEQ-02). It only displays the sequence it is given and never calls the API.
 
 ## 4. Effects and theme (spec 6, 10)
 

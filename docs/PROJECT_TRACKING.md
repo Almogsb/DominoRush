@@ -1,4 +1,4 @@
-﻿# Project tracking
+# Project tracking
 
 How progress is recorded and reviewed. The short current snapshot is `STATUS.md`; the staged plan
 is `docs/ROADMAP.md`; the historical execution record is `TASKS.md`.
@@ -59,7 +59,7 @@ dotnet build DominoRush.slnx -c Release --disable-build-servers
 dotnet tests\DominoRush.SpecRunner\bin\Release\net10.0\DominoRush.SpecRunner.dll
 ```
 
-Expected: dependency inventory 4/4 static and 5/5 after build, URL scan 0 violations, 214/214 specs.
+Expected: dependency inventory 4/4 static and 5/5 after build, URL scan 0 violations, 215/215 specs.
 The full wrapper is `scripts\offline-check.ps1`; CI runs it on every push (`.github/workflows/verify.yml`).
 `LOAD-01` keeps its correctness checks strict everywhere; its latency ceiling is 2 s locally and
 `DOMINORUSH_LOAD_P95_MS=15000` on a shared CI runner, because the runner is slower than a developer
@@ -70,7 +70,7 @@ Microsoft Edge and no network; set `DOMINORUSH_EDGE` to override the path.
 
 ## Releases
 
-- Push a tag `v<version>` (for example `v0.6.0`) to build and publish a GitHub release with the
+- Push a tag `v<version>` (for example `v0.7.0`) to build and publish a GitHub release with the
   package zip and its manifest. The release notes record the manifest SHA-256.
 - Or run the `release` workflow manually with a version; it builds, uploads the package as a
   workflow artifact and does not create a release.

@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 
 namespace DominoRush.Domain;
 
@@ -118,9 +118,12 @@ public static class MachineUpgrades
     public static long? NextCost(MachineTrackRule track, int level) =>
         level >= track.MaxLevel ? null : MachineMath.Cost(track.BaseCost, track.GrowthBasisPoints, level);
 
-    /// <summary>Extra turn capacity the next Capacity level adds now: the curve's step, never above turns.maxCapacity.</summary>
-    public static int CapacityStep(MachineTrackRule track, int level, int capacity, GameConfig config) =>
-        Math.Max(0, Math.Min(MachineMath.Effect(track.Effect, level + 1) - MachineMath.Effect(track.Effect, level), config.Turns.MaxCapacity - capacity));
+    /// <summary>Extra turn capacity the next Capacity level adds now: the curve's step, never above turns.maxCapacity when it is set.</summary>
+    public static int CapacityStep(MachineTrackRule track, int level, int capacity, GameConfig config)
+    {
+        int room = config.Turns.MaxCapacity is int maximum ? maximum - capacity : int.MaxValue;
+        return Math.Max(0, Math.Min(MachineMath.Effect(track.Effect, level + 1) - MachineMath.Effect(track.Effect, level), room));
+    }
 
     /// <summary>
     /// Checks the track, the level, the turn capacity room and the Coins, then debits the cost through the ledger and raises
@@ -157,7 +160,10 @@ public static class MachineUpgrades
             capacityStep = CapacityStep(track, level, wallet.Capacity, config);
             if (capacityStep == 0)
             {
-                return new GameError(GameErrorCode.LimitReached, Text($"Turn capacity is already at the maximum of {config.Turns.MaxCapacity}."), new Dictionary<string, object?>
+                string capacityMessage = config.Turns.MaxCapacity is int max
+                    ? $"Turn capacity is already at the maximum of {max}."
+                    : "Turn capacity is unbounded.";
+                return new GameError(GameErrorCode.LimitReached, capacityMessage, new Dictionary<string, object?>
                 {
                     ["capacity"] = wallet.Capacity,
                     ["maxCapacity"] = config.Turns.MaxCapacity,

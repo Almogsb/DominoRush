@@ -4,12 +4,12 @@
     "regenerationIntervalSeconds": 180,
     "startingCapacity": 30,
     "startingTurns": 30,
-    "maxCapacity": 1000,
+    "maxCapacity": null,
     "placeCost": 1,
     "toppleCost": 0
   },
   "sequence": {
-    "maxTechnicalLength": 500,
+    "maxTechnicalLength": 2000,
     "minimumQualifyingLength": 5
   },
   "progression": {
@@ -761,8 +761,8 @@
   },
   "caps": {
     "maxActivationDepth": 20,
-    "maxAbilityExecutions": 1000,
-    "maxRewardEvents": 4000
+    "maxAbilityExecutions": 4000,
+    "maxRewardEvents": 20000
   },
   "animation": {
     "normalTargetDurationMs": 4500,
@@ -1475,3 +1475,4 @@
     }
   }
 }
+

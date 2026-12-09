@@ -1,4 +1,4 @@
-# Accessibility, keyboard and touch review (Phase 5)
+﻿# Accessibility, keyboard and touch review (Phase 5)
 
 Date: 2026-12-08. Scope: the game page (`wwwroot/index.html`, `css/app.css`, `css/combos.css`, `css/dev-strip.css`, `js/app.js`), the visual lab (`lab.html`) and the dev panel (`dev/index.html`, read only in this review). Target: WCAG 2.2 AA, plus the 44 px touch targets of the UI style guide for primary controls. Method: reading the markup, styles and scripts, WCAG contrast computed from the CSS tokens, headless screenshots of the focus rings (console buttons, animation modes, retry bar, settings select, dialog close button) in the approved Edge, and a static spec suite that keeps the results (A11Y-01..04).
 
@@ -14,7 +14,7 @@ Date: 2026-12-08. Scope: the game page (`wwwroot/index.html`, `css/app.css`, `cs
 | Accessible names | Every button, link and form field is named (text, `aria-label` or a wrapping `<label>`); radio groups have a legend | A11Y-02 |
 | Canvases | The track is `role="img"` with a label kept equal to the caption text; effect overlays are `aria-hidden` | A11Y-02 |
 | Live regions | `#status` (`role="status"`, polite) announces PLACE and TOPPLE results; the retry bar is `role="alert"` and focuses Retry; the stone inspector is `aria-live="polite"` | A11Y-02 |
-| Dialog | Native modal `<dialog>` labelled by its title, Continue autofocused, Escape closes it; on close, focus goes to the first enabled action (PLACE, else TOPPLE, else Replay) instead of the page | A11Y-02 (fixed) |
+| Dialog | Native modal `<dialog>` labelled by its title, Continue autofocused, Escape closes it; on close, focus goes to the first enabled action (PLACE, else TOPPLE) instead of the page | A11Y-02 (fixed) |
 | Keyboard | Every control is a native button, radio, checkbox, select or link in DOM order; the placed-stones grid is focusable and uses the arrow keys, Escape returns to its toggle; the clickable stone strip has the same function on the "Placed stones" toggle | Code review |
 | Visible focus | `:focus-visible` outline 3 px on buttons, radios (on their visible pill), checkbox, select, grid and links; no rule removes an outline; ring contrast 3:1 against every background it sits on (table below) | A11Y-03, A11Y-04 (fixed) |
 | Touch targets | PLACE and TOPPLE 60 px high, animation modes 44 px (was about 35 px), Retry 44 px (was 40 px), Continue 46 px, dialog close 46 x 46 px; every other button at least 24 px high (WCAG 2.5.8) | A11Y-03 (fixed) |
@@ -33,7 +33,7 @@ Date: 2026-12-08. Scope: the game page (`wwwroot/index.html`, `css/app.css`, `cs
 | `css/app.css` `.modes span` | `display: flex; align-items: center; min-height: 44px;` (was `display: block`) | 44 px primary touch target |
 | `css/app.css` | New rule `#retry-button { min-height: 44px; }` | 44 px primary touch target |
 | `css/combos.css` | Combo lines `color: var(--gold-ink)` (was the raw `#b86b00`) | 3.3:1 on paper failed 4.5:1; also a style guide token instead of a raw colour |
-| `js/app.js` | The summary dialog's `close` handler calls a new `restoreFocus()` that focuses the first enabled of PLACE, TOPPLE, Replay last topple | The control that opened the summary is usually disabled by then, so focus fell back to the page |
+| `js/app.js` | The summary dialog's `close` handler calls a new `restoreFocus()` that focuses the first enabled of PLACE and TOPPLE | The control that opened the summary is usually disabled by then, so focus fell back to the page |
 
 ## Contrast (WCAG 2 relative luminance)
 
@@ -59,13 +59,13 @@ A11Y-04 recomputes these from the CSS on every run; its lowest values were 5.24:
 |---|---|---|
 | `dev/index.html` (read only) | No `<h1>`; tables built by `dev.js` have header cells but no caption | Development-only page; report to its owner |
 | `dev/dev.css` (read only) | One raw colour (`#1a1030`) | Style guide asks for tokens only |
-| Game page | Secondary controls (Replay last topple, Dismiss, Placed stones toggle at 38 px, settings checkbox row) are 24 to 40 px high | Meet WCAG 2.5.8 AA (24 px or spacing); below the style guide's 44 px aim for primary controls only |
+| Game page | Secondary controls (Dismiss, All stones toggle at 38 px, settings checkbox row) are 24 to 40 px high | Meet WCAG 2.5.8 AA (24 px or spacing); below the style guide's 44 px aim for primary controls only |
 | Game page | The canvas scene itself is described by its label and the caption, not stone by stone | The placed-stones grid gives a stone-by-stone keyboard and live-region description |
 | All pages | Windows high-contrast (`forced-colors`) mode not styled or tested | See the manual checklist |
 
 ## Manual checklist (run before a release candidate)
 
-1. Keyboard only: Tab reaches the Placed stones toggle, PLACE, TOPPLE, the animation modes (arrow keys switch), Replay last topple, Sound, Graphics; PLACE and TOPPLE work with Enter and Space; every focused control shows a clearly visible ring.
+1. Keyboard only: Tab reaches the All stones toggle, PLACE, TOPPLE, the animation modes (arrow keys switch), Sound, Graphics; PLACE and TOPPLE work with Enter and Space; every focused control shows a clearly visible ring.
 2. TOPPLE with the keyboard: the summary opens with Continue focused, Tab cycles inside it, Escape or Continue closes it and focus lands on PLACE.
 3. Placed stones: open the toggle with Enter, inspect stones with the arrow keys, Escape closes and returns to the toggle.
 4. Narrator (Windows screen reader): the HUD, the status line after PLACE and TOPPLE, the retry alert and the summary title are announced.

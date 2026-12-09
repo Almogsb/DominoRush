@@ -1,4 +1,4 @@
-/* Portrait phone layout of the game page (docs/UI_STYLE_GUIDE.md, "Portrait single screen"): one screen that never
+﻿/* Portrait phone layout of the game page (docs/UI_STYLE_GUIDE.md, "Portrait single screen"): one screen that never
    scrolls. Top: the wooden HUD. Middle: the scene, with the game panels on a left rail and the feature screens on a
    right rail over its edges. Bottom: the action console. Panels and features open as sheets; only a sheet's content
    scrolls. On a wide screen the same phone column is centred. Built only from the tokens in app.css. */
@@ -173,7 +173,6 @@ body.game .feature-tab-economy::after { content: "\25C6" / ""; }
 .rail-cards .rail-glyph::before { content: "\2756" / ""; }
 .rail-perfect .rail-glyph::before { content: "\25CE" / ""; }
 .rail-preview .rail-glyph::before { content: "\271A" / ""; }
-.rail-replay .rail-glyph::before { content: "\21BB" / ""; }
 .rail-settings .rail-glyph::before { content: "\2699" / ""; }
 
 .rail-label,

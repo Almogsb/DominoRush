@@ -1,4 +1,4 @@
-namespace DominoRush.Domain;
+﻿namespace DominoRush.Domain;
 
 /// <summary>Validation of the Machine, Empire and generator sections (continuation spec 8, 9).</summary>
 public static partial class GameConfigValidator
@@ -253,7 +253,7 @@ public static partial class GameConfigValidator
             return;
         }
 
-        int bound;
+        int? bound;
         if (unlock.Kind == MetaEffectKinds.ReactionBonus)
         {
             bound = MetaEffects.MaxReactionBonusPercent;
@@ -264,23 +264,23 @@ public static partial class GameConfigValidator
         }
         else
         {
-            bound = MachineEffectBound(config, unlock.Kind) ?? 0;
+            bound = MachineEffectBound(config, unlock.Kind);
             if (unlock.AbilityId is not null)
             {
                 add(path + ".abilityId", "is only allowed for a ReactionBonus.");
             }
         }
 
-        if (unlock.Amount < 1 || unlock.Amount > bound)
+        if (unlock.Amount < 1 || (bound is int maxAmount && unlock.Amount > maxAmount))
         {
-            add(path + ".amount", F($"must be between 1 and {bound} for {unlock.Kind}."));
+            add(path + ".amount", bound is int limit ? F($"must be between 1 and {limit} for {unlock.Kind}.") : F($"must be at least 1 for {unlock.Kind}."));
         }
     }
 
     /// <summary>The hard bound of an effect kind; null when the turn capacity bound applies at runtime instead.</summary>
     private static int? MachineEffectBound(GameConfig config, string kind) => kind switch
     {
-        MetaEffectKinds.TurnCapacity => Math.Max(0, config.Turns.MaxCapacity - config.Turns.StartingCapacity),
+        MetaEffectKinds.TurnCapacity => config.Turns.MaxCapacity is int max ? Math.Max(0, max - config.Turns.StartingCapacity) : (int?)null,
         MetaEffectKinds.DiscoveryLevels => MetaEffects.MaxDiscoveryLevels,
         MetaEffectKinds.ExtraChainReplays => MetaEffects.MaxExtraChainReplays,
         MetaEffectKinds.ExtraLegacySlots => config.Legacy is null ? 0 : Math.Min(MetaEffects.MaxExtraLegacySlots, MaxLegacySlots - config.Legacy.Slots),

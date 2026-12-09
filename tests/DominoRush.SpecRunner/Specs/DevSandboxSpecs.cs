@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Nodes;
@@ -21,7 +21,7 @@ internal static class DevSandboxSpecs
         Check.True(report.IsValid, "config/dev/game-config.dev.json: " + ConfigCases.Format(report.Issues));
         Check.Equal(DevSandbox.ConfigVersion, config!.ConfigVersion, "dev config version");
         Check.False(ConfigCases.Repo.Versions.Contains(DevSandbox.ConfigVersion), "the normal server never installs the dev config");
-        Check.Equal("v6", ConfigCases.Repo.Active.ConfigVersion, "active game config");
+        Check.Equal("v7", ConfigCases.Repo.Active.ConfigVersion, "active game config");
 
         var normal = ServerOptions.FromArgs([]);
         var dev = ServerOptions.FromArgs(["--dev"]);

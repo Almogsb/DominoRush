@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using DominoRush.Domain;
 
 namespace DominoRush.Application;
@@ -48,7 +48,7 @@ public sealed record DevTurnEconomy(
     double TurnsPerDay,
     int StartingTurns,
     int StartingCapacity,
-    int MaxCapacity,
+    int? MaxCapacity,
     long SecondsToRefillFromEmpty);
 
 public sealed record DevStoneChance(string StoneId, double Probability);
@@ -111,7 +111,7 @@ public sealed record DevComboOutlook(int Length, int Topples, long Seed, IReadOn
 /// <summary>Exact odds and expectations of a configuration at its starting level.</summary>
 public static class DevOddsAnalyzer
 {
-    private static readonly int[] OutlookLengths = [1, 5, 10, 25, 50, 100, 250, 500];
+    private static readonly int[] OutlookLengths = [1, 5, 10, 25, 50, 100, 250, 500, 1000, 2000];
     private static readonly StoneAttributes TimingAttributes = new(string.Empty, string.Empty, string.Empty, false, [], null);
 
     public static DevConfigAnalysis Analyze(GameConfig config, int? playerLevel = null)

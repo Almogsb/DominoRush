@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using System.Text.Json.Nodes;
 using DominoRush.Application;
 using DominoRush.Domain;
@@ -150,9 +150,9 @@ internal static class MachineEmpireSpecs
         Check.Equal(world.Clock.UtcNow.AddSeconds(-5), wallet.LastRegenerationAt, "partial progress towards the next turn is kept");
 
         // Two turns of room left: the step is cut to the room, then the track is blocked.
-        await Prepare(world, 0, s => s with { TurnWallet = s.TurnWallet with { Capacity = config.Turns.MaxCapacity - 2 } });
+        await Prepare(world, 0, s => s with { TurnWallet = s.TurnWallet with { Capacity = config.Turns.MaxCapacity!.Value - 2 } });
         var cut = Check.Ok(await Upgrade(world, "Capacity"), "a step cut to the room");
-        Check.Equal($"2 {config.Turns.MaxCapacity}", $"{cut.CapacityGained} {world.State().TurnWallet.Capacity}", "never above maxCapacity");
+        Check.Equal($"2 {config.Turns.MaxCapacity!.Value}", $"{cut.CapacityGained} {world.State().TurnWallet.Capacity}", "never above maxCapacity");
         var before = world.StateBytes();
         Check.Fails(await Upgrade(world, "Capacity"), GameErrorCode.LimitReached, "capacity at the maximum");
         Check.True(before.SequenceEqual(world.StateBytes()), "the refusal changes nothing");

@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Text.Json.Nodes;
 using DominoRush.Application;
 using DominoRush.Domain;
@@ -28,6 +28,9 @@ internal static class ConfigEdit
 
     /// <summary>Turns <paramref name="config"/> into the shipped v6 document (level-up rewards, stone tiers, longer Machine tracks).</summary>
     public static void UseV6(JsonObject config) => Use(config, "v6");
+
+    /// <summary>Turns <paramref name="config"/> into the shipped v7 document (unbounded turn capacity).</summary>
+    public static void UseV7(JsonObject config) => Use(config, "v7");
 
     private static void Use(JsonObject config, string version)
     {

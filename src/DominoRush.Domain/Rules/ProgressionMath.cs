@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 
 namespace DominoRush.Domain;
 
@@ -198,13 +198,25 @@ public static class CapacityUpgrades
     /// <summary>The next upgrade, or null when the config has none or capacity is already at its maximum.</summary>
     public static CapacityUpgradeQuote? Next(PlayerState state, GameConfig config)
     {
-        if (config.Progression.CapacityUpgrade is not { } rules || state.TurnWallet.Capacity >= config.Turns.MaxCapacity)
+        if (config.Progression.CapacityUpgrade is not { } rules)
         {
             return null;
         }
 
         int capacity = state.TurnWallet.Capacity;
-        int step = Math.Min(rules.Step, config.Turns.MaxCapacity - capacity);
+        int? ceiling = config.Turns.MaxCapacity;
+        if (ceiling is int maximum && capacity >= maximum)
+        {
+            return null;
+        }
+
+        int step = ceiling is int room ? Math.Min(rules.Step, room - capacity) : rules.Step;
+        // An unbounded wallet can still not exceed int.MaxValue; stop there instead of overflowing.
+        if (step <= 0 || capacity > int.MaxValue - step)
+        {
+            return null;
+        }
+
         long cost = checked(rules.BaseCost + (state.Progression.CapacityUpgrades * rules.CostIncrease));
         return new CapacityUpgradeQuote(state.Progression.CapacityUpgrades, cost, step, capacity, capacity + step);
     }
@@ -222,9 +234,12 @@ public static class CapacityUpgrades
 
         if (Next(state, config) is not { } quote)
         {
+            string message = config.Turns.MaxCapacity is int maximum
+                ? string.Create(CultureInfo.InvariantCulture, $"Turn capacity is already at the maximum of {maximum}.")
+                : "Turn capacity is unbounded.";
             return new GameError(
                 GameErrorCode.CapacityAtMaximum,
-                string.Create(CultureInfo.InvariantCulture, $"Turn capacity is already at the maximum of {config.Turns.MaxCapacity}."),
+                message,
                 new Dictionary<string, object?> { ["capacity"] = state.TurnWallet.Capacity, ["maxCapacity"] = config.Turns.MaxCapacity });
         }
 

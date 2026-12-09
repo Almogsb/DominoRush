@@ -1,5 +1,5 @@
 # Builds a release package of the server, offline, with the approved SDK only.
-#   powershell -ExecutionPolicy Bypass -File scripts\package-release.ps1 [-Version 0.6.0] [-Output releases] [-Force]
+#   powershell -ExecutionPolicy Bypass -File scripts\package-release.ps1 [-Version 0.7.0] [-Output releases] [-Force]
 #   powershell -ExecutionPolicy Bypass -File scripts\package-release.ps1 -AppDirectory src\DominoRush.Server\bin\Release\net10.0 [-Version <its version>]
 #
 # dotnet publish (framework-dependent, Release, -p:Version=<version>) writes into <Output>\.artifacts through

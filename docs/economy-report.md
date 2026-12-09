@@ -1,8 +1,13 @@
-# Economy report (balance) — Phase 4 incentive simulation
+﻿# Economy report (balance) — Phase 4 incentive simulation
 
 This report closes the Phase 4 exit criterion of spec section 13.6 (incentive simulation) and the Phase 5 item
 "Economy (balance) report" in `TASKS.md`. Every number below comes from the real rules: the PLACE draw
 (`PlaceRules`), the TOPPLE resolver and commit (`ToppleResolver`, `ToppleCommit`, `ProgressionStage`) and the active
+
+> Config `v7` (2026-12-09) changes only the turn ceiling (now unbounded) and the technical sequence
+> cap (now 2,000). It changes no simulated reward value; the simulation starts at the starting
+> capacity and never reached the old 1,000 ceiling, so the results below still apply.
+
 installed config, run in memory by `IncentiveSimulator` (`src/DominoRush.Application/IncentiveSimulation.cs`).
 
 ## How to reproduce

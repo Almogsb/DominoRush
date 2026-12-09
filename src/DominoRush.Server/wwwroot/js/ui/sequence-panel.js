@@ -1,8 +1,8 @@
-// Placed-stones panel below the track view. Every stone placed so far is a closed tile marked with
-// its type; hovering (after a short intent delay), clicking, tapping or the toggle button opens all
-// stones with their full face art, and the arrow keys inspect them one at a time. During a TOPPLE
-// it shows the run being presented and highlights the falling stone. It only displays what it is
-// given; it never changes game state and has no access to the game API.
+﻿// Placed-stones panel below the track view. Every stone placed so far is a closed tile marked with
+// its type. The strip scrolls sideways and never opens by itself; the 'All stones' button (or a
+// click on the strip) opens the full grid, where the arrow keys inspect one stone at a time. During a
+// TOPPLE it shows the run being presented and highlights the falling stone. It only displays what it
+// is given; it never changes game state and has no access to the game API.
 
 import { formatAmount } from '../presentation/director.js';
 import { presetFor } from '../presentation/theme.js';
@@ -12,8 +12,6 @@ import {
   visibleTiles,
 } from '../render/sequence-strip.js';
 
-const OPEN_DELAY_MS = 220;
-const CLOSE_DELAY_MS = 350;
 const APPEAR_MS = 340;
 // The empty strip shows ghost slots instead of a sentence; the strip's aria-label says it in words.
 const EMPTY_TEXT = '';
@@ -78,11 +76,8 @@ export class SequencePanel {
     this.selected = -1;
     this.filter = null;
     this.open = false;
-    this.pinned = false;
     this.appear = new Map();
     this.frame = 0;
-    this.openTimer = 0;
-    this.closeTimer = 0;
     this.stripLayout = stripLayout(0, 1);
     this.gridLayout = gridLayout(0, 1);
     this.rect = { x: 0, y: 0, width: 0, height: 0 };
@@ -157,7 +152,7 @@ export class SequencePanel {
     }
     this.hovered = -1;
     if (stones.length === 0 && this.open) {
-      this.setOpen(false, false);
+      this.setOpen(false);
     }
     this.renderSummary();
     this.layout();
@@ -242,26 +237,28 @@ export class SequencePanel {
   // ---- Open / close and input ----------------------------------------------------------------
 
   bind() {
-    this.toggle.addEventListener('click', () => this.setOpen(!this.open, true));
-    this.root.addEventListener('pointerenter', (event) => {
-      if (event.pointerType === 'mouse') {
-        this.hoverIntent(true);
-      }
-    });
+    this.toggle.addEventListener('click', () => this.setOpen(!this.open));
     this.root.addEventListener('pointerleave', (event) => {
       if (event.pointerType === 'mouse') {
-        this.hoverIntent(false);
         this.setHovered(-1);
         this.setFilter(null);
       }
     });
     this.strip.addEventListener('click', (event) => {
       const index = this.hit(this.strip, this.stripLayout, event);
-      this.setOpen(true, true);
+      this.setOpen(true);
       if (index >= 0) {
         this.select(index);
       }
     });
+    // The compact strip only scrolls sideways; the wheel moves it like a trackpad.
+    this.strip.addEventListener('wheel', (event) => {
+      if (this.strip.scrollWidth <= this.strip.clientWidth || Math.abs(event.deltaY) <= Math.abs(event.deltaX)) {
+        return;
+      }
+      event.preventDefault();
+      this.strip.scrollLeft += event.deltaY;
+    }, { passive: false });
     this.strip.addEventListener('pointermove', (event) => this.setHovered(this.hit(this.strip, this.stripLayout, event)));
     this.grid.addEventListener('pointermove', (event) => this.setHovered(this.hit(this.grid, this.gridLayout, event)));
     this.grid.addEventListener('click', (event) => {
@@ -276,13 +273,13 @@ export class SequencePanel {
     this.root.addEventListener('keydown', (event) => {
       if (event.key === 'Escape' && this.open) {
         event.preventDefault();
-        this.setOpen(false, false);
+        this.setOpen(false);
         this.toggle.focus();
       }
     });
     document.addEventListener('pointerdown', (event) => {
       if (this.open && !this.root.contains(event.target)) {
-        this.setOpen(false, false);
+        this.setOpen(false);
       }
     });
     this.types.addEventListener('pointerover', (event) => {
@@ -297,26 +294,8 @@ export class SequencePanel {
     }
   }
 
-  hoverIntent(inside) {
-    clearTimeout(this.openTimer);
-    clearTimeout(this.closeTimer);
-    this.openTimer = 0;
-    this.closeTimer = 0;
-    if (inside && !this.open) {
-      this.openTimer = setTimeout(() => this.setOpen(true, false), OPEN_DELAY_MS);
-    } else if (!inside && this.open && !this.pinned) {
-      this.closeTimer = setTimeout(() => this.setOpen(false, false), CLOSE_DELAY_MS);
-    }
-  }
-
-  /** pinned: opened by click, tap or keyboard, so it stays open when the pointer leaves. */
-  setOpen(open, pinned) {
-    clearTimeout(this.openTimer);
-    clearTimeout(this.closeTimer);
-    this.openTimer = 0;
-    this.closeTimer = 0;
+  setOpen(open) {
     const next = open && this.shown.length > 0;
-    this.pinned = next && pinned;
     if (next === this.open) {
       return;
     }
@@ -544,3 +523,4 @@ export class SequencePanel {
     }
   }
 }
+

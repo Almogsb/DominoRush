@@ -64,7 +64,7 @@ Only `pilot` is a local multi-player mode. `--auth jwt` needs a token from an id
 
 Runtime data lives in `data\`, which is gitignored and holds the player state, topple runs, the config snapshots that started sequences play with, and the local random key. Delete the folder to start over.
 
-The active game config is `config/game-config.v6.json`; `v1` to `v5` stay installed for sequences and replays that started with them. A config version that sequences were built with is frozen: editing it in place makes the server refuse to start with an explanation. Ship new values as a new file and version (for example `game-config.v7.json`; see ADR-0006).
+The active game config is `config/game-config.v7.json`; `v1` to `v6` stay installed for sequences and replays that started with them. A config version that sequences were built with is frozen: editing it in place makes the server refuse to start with an explanation. Ship new values as a new file and version (for example `game-config.v7.json`; see ADR-0006).
 
 ## Dev sandbox (development only)
 
@@ -86,7 +86,7 @@ How it stays separate from the real game:
 - **Apply** validates the draft, saves the file (the previous one is kept as `.bak`) and restarts the dev player in the same locked step, so new turn rules take effect at once and no sequence mixes old and new values. A hand edit of the file while the server is stopped has the same effect at the next start; a restart without a change keeps the dev player.
 - `/dev/` and `/api/v1/dev/*` exist only with `--dev`; a normal server answers 404 and its game page hides the DEV strip. Dev shortcuts are revision checked, so a double click can never apply twice.
 - It listens on port 5081 and builds in Debug, so it can run next to a normal server.
-- To make tuned values real, copy the file to the next free version, for example `config/game-config.v7.json` with `"configVersion": "v5"`: a balance change is a new config version, and released versions are never edited in place.
+- To make tuned values real, copy the file to the next free version, for example `config/game-config.v8.json` with `"configVersion": "v8"`: a balance change is a new config version, and released versions are never edited in place.
 
 Browser-side animation timing (camera reveal, Mystery suspense, finale) lives in `src/DominoRush.Server/wwwroot/visual/theme.default.json`; the dev panel shows its values and `/lab.html` previews every effect.
 
@@ -124,7 +124,7 @@ It reads `data\players\*\runs\*.json` (newest by file time, orphan runs from int
 
 ## Progression and the incentive simulation (Phase 4)
 
-`config/game-config.v6.json` is the active config: Topple Charge, levels with stone unlocks, capacity upgrades bought with Charge, the Perfect Topple target, Legacy items with a three-slot loadout, the Freeze, Magnet and Legacy stones and the capped Topple Multiplier (rules and values: `docs/game-rules.md`, ADR-0008 to ADR-0010). Only a TOPPLE of at least 5 stones progresses. The game page shows Charge and the level in the HUD and a progression panel with the upgrade button, the Perfect target, the Freeze bank and the Legacy loadout, which can change only while the sequence is empty.
+`config/game-config.v7.json` is the active config (v7 only removes the turn-capacity ceiling and raises the technical sequence cap to 2,000): Topple Charge, levels with stone unlocks, capacity upgrades bought with Charge, the Perfect Topple target, Legacy items with a three-slot loadout, the Freeze, Magnet and Legacy stones and the capped Topple Multiplier (rules and values: `docs/game-rules.md`, ADR-0008 to ADR-0010). Only a TOPPLE of at least 5 stones progresses. The game page shows Charge and the level in the HUD and a progression panel with the upgrade button, the Perfect target, the Freeze bank and the Legacy loadout, which can change only while the sequence is empty.
 
 ```powershell
 # Incentive simulation of spec 13.6 (TOPPLE habits per 100 stones) with the real rules; writes docs\economy-report.md.
@@ -186,7 +186,7 @@ How to run every mode, all options, rate limits and what an operator provides: [
 ## Layout
 
 ```text
-config/                  game-config.v1.json to v6.json (v6 active) + game-config.schema.json
+config/                  game-config.v1.json to v7.json (v7 active) + game-config.schema.json
 config/dev/              game-config.dev.json: dev sandbox values (never loaded by the normal server)
 config/seasons/          monthly season definitions (November 2026 to February 2027)
 src/DominoRush.Domain/          pure rules (no I/O, clock or random globals)
