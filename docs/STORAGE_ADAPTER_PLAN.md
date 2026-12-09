@@ -35,6 +35,10 @@ server is stopped so WAL is checkpointed. See ADR-0022.
 
 ## Step 3 - PostgreSQL adapter (shared multi-instance)
 
+Implemented 2026-12-09: `PostgresGameRepository` (Npgsql 10.0.4), `--store postgres`,
+`REPO-11`/`DBR-03`, `--migrate-from` and `scripts\migrate-data-to-store.ps1`. Backup/restore use
+pg_dump/pg_restore; config snapshots, identities and the audit remain file-based for now. See ADR-0023.
+
 - Add `Npgsql` and implement the same repository against the schema in `docs/db/postgresql-schema.sql`.
 - Run the contract and two-instance specs against a real PostgreSQL, then `LOAD-01`.
 - Keep SQLite for single-host installs and PostgreSQL for the shared pilot.

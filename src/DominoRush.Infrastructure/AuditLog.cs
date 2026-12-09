@@ -454,4 +454,7 @@ public sealed class AuditingGameRepository(IGameRepository inner, AuditLog audit
     public Task SetLocalPlayerIdAsync(string playerId, CancellationToken cancellationToken) => inner.SetLocalPlayerIdAsync(playerId, cancellationToken);
 
     public Task<IReadOnlyList<string>> ListPlayerIdsAsync(CancellationToken cancellationToken) => inner.ListPlayerIdsAsync(cancellationToken);
+
+    public Task<IReadOnlyList<string>> ListRunIdsAsync(string playerId, CancellationToken cancellationToken) =>
+        inner.ListRunIdsAsync(playerId, cancellationToken);
 }

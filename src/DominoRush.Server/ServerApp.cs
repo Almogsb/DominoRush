@@ -91,7 +91,7 @@ public sealed partial class ServerOptions
                         break;
                     }
 
-                    throw new ServerConfigurationException($"Unknown argument '{args[i]}'. Use --data, --config, --webroot, --port, --dev-admin, --dev, --dev-config, --store file|sqlite, --database, {SharedHostArguments.Usage}.");
+                    throw new ServerConfigurationException($"Unknown argument '{args[i]}'. Use --data, --config, --webroot, --port, --dev-admin, --dev, --dev-config, --store file|sqlite|postgres, --database, {SharedHostArguments.Usage}.");
             }
         }
 
@@ -104,11 +104,16 @@ public sealed partial class ServerOptions
         {
             null or "file" => PlayerStoreKind.File,
             "sqlite" => PlayerStoreKind.Sqlite,
-            _ => throw new ServerConfigurationException("--store must be file or sqlite."),
+            "postgres" or "postgresql" => PlayerStoreKind.Postgres,
+            _ => throw new ServerConfigurationException("--store must be file, sqlite or postgres."),
         };
-        if (database is not null && storeKind != PlayerStoreKind.Sqlite)
+        if (storeKind == PlayerStoreKind.File && database is not null)
         {
-            throw new ServerConfigurationException("--database requires --store sqlite.");
+            throw new ServerConfigurationException("--database requires --store sqlite or postgres.");
+        }
+        if (storeKind == PlayerStoreKind.Postgres && string.IsNullOrWhiteSpace(database))
+        {
+            throw new ServerConfigurationException("--database is required for --store postgres.");
         }
 
         shared.CheckCommandLine(portGiven: port is not null);
@@ -382,6 +387,7 @@ public static class ServerApp
         }
     }
 }
+
 
 
 

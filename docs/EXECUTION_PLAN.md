@@ -33,10 +33,10 @@ Baseline: v0.7.1, 215/215 specs, CI green, release published, live servers at 50
 
 ## Phase 3 - PostgreSQL store and shared pilot (#23)
 
-- [ ] Pin `Npgsql`; implement the repository against `docs/db/postgresql-schema.sql`.
-- [ ] Run the contract and two-instance specs against a real local PostgreSQL (portable binaries).
-- [ ] Add `scripts/migrate-data-to-store.ps1`; verify every replay and audit after migration.
-- [ ] Store-aware backup/restore and release rollback; update the shared-pilot runbook.
+- [x] Pin `Npgsql`; implement the repository against `docs/db/postgresql-schema.sql`.
+- [x] Run the contract and two-instance specs against a real local PostgreSQL (portable binaries).
+- [x] Add `scripts/migrate-data-to-store.ps1` and `--migrate-from`; verify every replay and audit after migration.
+- [x] Store-aware backup/restore (`backup-postgres.ps1`/`restore-postgres.ps1`) and migration runbook.
 - [ ] `[EXT]` Real shared service/region/residency purchase.
 
 ## Phase 4 - Protection at rest (#6)

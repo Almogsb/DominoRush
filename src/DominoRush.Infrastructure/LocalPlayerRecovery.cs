@@ -66,6 +66,9 @@ public sealed class LocalPlayerRecovery(IGameRepository inner, string dataDirect
 
     public Task<IReadOnlyList<string>> ListPlayerIdsAsync(CancellationToken cancellationToken) => inner.ListPlayerIdsAsync(cancellationToken);
 
+
+    public Task<IReadOnlyList<string>> ListRunIdsAsync(string playerId, CancellationToken cancellationToken) =>
+        inner.ListRunIdsAsync(playerId, cancellationToken);
     public Task<IAsyncDisposable> LockPlayerAsync(string playerId, CancellationToken cancellationToken) => inner.LockPlayerAsync(playerId, cancellationToken);
 
     public Task<PlayerDocument?> LoadAsync(string playerId, CancellationToken cancellationToken) => inner.LoadAsync(playerId, cancellationToken);

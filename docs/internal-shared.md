@@ -1,6 +1,6 @@
-# Internal shared pilot: identity, authentication and host modes (Phase 6)
+﻿# Internal shared pilot: identity, authentication and host modes (Phase 6)
 
-Status: built for the Phase 6 Internal Shared Pilot (spec 8.5, 14), 2026-12-08. Everything runs offline with the approved SDK; no package, identity service or network source is involved. The identity provider, the certificate, the DNS name and the network host are `PENDING` (section 10). Decision record: [ADR-0013](adr/0013-identity-and-internal-shared-host.md). Releases: [deployment.md](deployment.md).
+Status: built for the Phase 6 Internal Shared Pilot (spec 8.5, 14), 2026-12-09. The player store can be the file layout, SQLite or PostgreSQL; the identity provider, certificate, DNS name and network host remain external deployment inputs. Decision records: [ADR-0013](adr/0013-identity-and-internal-shared-host.md), [ADR-0022](adr/0022-sqlite-store.md), [ADR-0023](adr/0023-postgres-store.md). Releases: [deployment.md](deployment.md).
 
 ## 1. Overview
 
@@ -18,6 +18,18 @@ Status: built for the Phase 6 Internal Shared Pilot (spec 8.5, 14), 2026-12-08. 
 | `run-pilot-server.cmd` | Local multi-player pilot: `LocalPrototype`, `dev-users`, the real config | `http://localhost:5082/` | `data\pilot\` |
 
 In the examples below `DominoRush.Server.exe` stands for the server binary. A release package has no apphost: start it as `dotnet app\DominoRush.Server.dll` with the same options.
+
+## 1a. Player store
+
+- Default: the file layout under `data\players`.
+- `--store sqlite --database data\dominorush.db`: one transactional file for a single host.
+- `--store postgres --database "<Npgsql connection string>"`: the shared pilot across instances; the audit
+  and config snapshots stay under `--data`.
+- Migrate once with `scripts\migrate-data-to-store.ps1` (or `DominoRush.Server.dll --migrate-from`); stop the
+  source server first.
+- Backup: stop the server before copying a SQLite data root; use `scripts\backup-postgres.ps1` /
+  `scripts\restore-postgres.ps1` for PostgreSQL.
+
 
 ## 2. Local multi-player pilot (`run-pilot-server.cmd`, `--auth dev-users`)
 

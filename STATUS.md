@@ -1,4 +1,4 @@
-# Status
+﻿# Status
 
 **2026-12-09** - open-world policy, pinned SDK restored, full verification green, CI and release v0.7.1.
 
@@ -8,14 +8,15 @@
 |---|---|
 | .NET SDK (`global.json` pin) | **10.0.403** installed and used |
 | Release build (`dotnet build DominoRush.slnx -c Release`) | succeeded, 0 warnings, 0 errors |
-| Spec suite (`DominoRush.SpecRunner`) | **217 / 217 passed** |
+| Spec suite (`DominoRush.SpecRunner`) | **220 / 220 passed** |
 | Active config | **v7**: unbounded turn capacity, 2,000-stone technical cap |
-| Player store | File (default) or **SQLite** (`--store sqlite`); REPO-10 and DBR-02 pass |
+| Player store | File (default), **SQLite** (`--store sqlite`) or **PostgreSQL** (`--store postgres`); REPO-10/11, DBR-02/03, MIG-01 pass |
+| PostgreSQL | Npgsql 10.0.4; two-instance race and file→PostgreSQL migration verified locally |
 | Graphics | Adaptive quality restores the ceiling after 2 s idle and after each TOPPLE; a huge TOPPLE finishes in at most 2.8 s |
 | DEV tools | Custom **Amount**: Add turns / Place N (verified with 600 stones) |
 | Product UI | Replay control removed; compact sequence strip with an explicit All stones grid |
 | Dependency/hygiene inventory | **4/4** static, **5/5** after build |
-| Runtime URL/CDN/font scan | 304 text files, 0 violations |
+| Runtime URL/CDN/font scan | 311 text files, 0 violations |
 | Full wrapper (`scripts\offline-check.ps1`) | **7 of 7 stages passed** |
 | CI (`.github/workflows/verify.yml`) | green on `main` |
 | Release (`.github/workflows/release.yml`) | **v0.7.1** published with the zip and manifest |
@@ -35,7 +36,7 @@ record it in `THIRD_PARTY_NOTICES.md`; never commit secrets, player data or back
 
 The roadmap is `docs/ROADMAP.md`; the issue board is the source of truth.
 
-1. **M3 - deployment:** start with storage #21 (decouple audit), #22 (SQLite adapter), #23 (PostgreSQL + migration), then identity (#9), DNS/TLS (#10), host (#11), unattended service (#12), signed packages (#13).
+1. **M3 - deployment:** storage #21-#23 is done (file, SQLite and PostgreSQL, migration and backups). Next: identity (#9), DNS/TLS (#10), host (#11), unattended service (#12), signed packages (#13).
 2. **M4 - product:** balance decision B-13 (#14), balance pass (#15), groups/social (#16),
    Splitter (#17), events (#18), engine-only rendering (#20).
 3. **M2 - hardening:** protection at rest (#6), SAST/SCA (#7).

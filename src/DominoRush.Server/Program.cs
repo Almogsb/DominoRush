@@ -1,10 +1,16 @@
-using DominoRush.Server;
+﻿using DominoRush.Server;
 using DominoRush.Server.Http;
 
 // Build identity for the release scripts: one JSON line, no data directory or config is touched.
 if (args is ["--version"])
 {
     Console.WriteLine(ServerInfo.DescribeJson());
+    return;
+}
+
+if (args.Contains("--migrate-from", StringComparer.Ordinal))
+{
+    Environment.ExitCode = await MigrationCli.RunAsync(args);
     return;
 }
 
@@ -22,3 +28,4 @@ catch (ServerConfigurationException refused)
 }
 
 app.Run();
+

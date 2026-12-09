@@ -190,7 +190,11 @@ public sealed class LocalGameHost
         GameConfigs = options.GameConfigs ?? Configs;
         FileGameRepository? fileRepository = null;
         IGameRepository store;
-        if (options.Store == PlayerStoreKind.Sqlite)
+        if (options.Store == PlayerStoreKind.Postgres)
+        {
+            store = new PostgresGameRepository(options.DatabasePath!, options.DataDirectory, options.Diagnostics);
+        }
+        else if (options.Store == PlayerStoreKind.Sqlite)
         {
             string databasePath = options.DatabasePath ?? Path.Combine(options.DataDirectory, "dominorush.db");
             store = new SqliteGameRepository(databasePath, options.Diagnostics);
@@ -301,4 +305,5 @@ public sealed class LocalGameHost
     /// <summary>Seasons, quests, reward track and leaderboard (continuation spec 7).</summary>
     public SeasonFeature Seasons { get; }
 }
+
 

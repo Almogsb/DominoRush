@@ -239,6 +239,23 @@ public sealed class SqliteGameRepository : IGameRepository, IStorageLayout
         return ids;
     }
 
+    public async Task<IReadOnlyList<string>> ListRunIdsAsync(string playerId, CancellationToken cancellationToken)
+    {
+        EnsureId(playerId);
+        await using var connection = await OpenAsync(cancellationToken);
+        await using var command = connection.CreateCommand();
+        command.CommandText = "SELECT run_id FROM runs WHERE player_id = @player ORDER BY run_id;";
+        command.Parameters.AddWithValue("@player", playerId);
+        var ids = new List<string>();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            ids.Add(reader.GetString(0));
+        }
+
+        return ids;
+    }
+
     private async Task<long?> StoredRevisionAsync(string playerId, CancellationToken cancellationToken)
     {
         await using var connection = await OpenAsync(cancellationToken);

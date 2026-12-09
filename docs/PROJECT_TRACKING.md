@@ -59,7 +59,7 @@ dotnet build DominoRush.slnx -c Release --disable-build-servers
 dotnet tests\DominoRush.SpecRunner\bin\Release\net10.0\DominoRush.SpecRunner.dll
 ```
 
-Expected: dependency inventory 4/4 static and 5/5 after build, URL scan 0 violations, 217/217 specs.
+Expected: dependency inventory 4/4 static and 5/5 after build, URL scan 0 violations, 220/220 specs.
 The full wrapper is `scripts\offline-check.ps1`; CI runs it on every push (`.github/workflows/verify.yml`).
 `LOAD-01` keeps its correctness checks strict everywhere; its latency ceiling is 2 s locally and
 `DOMINORUSH_LOAD_P95_MS=15000` on a shared CI runner, because the runner is slower than a developer

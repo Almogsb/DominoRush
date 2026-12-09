@@ -1,4 +1,4 @@
-using System.Collections.Concurrent;
+﻿using System.Collections.Concurrent;
 using DominoRush.Application;
 using DominoRush.Domain;
 
@@ -155,6 +155,9 @@ internal sealed class ReferenceRepository(ReferenceStore store, string instance)
     }
 
     public Task<IReadOnlyList<string>> ListPlayerIdsAsync(CancellationToken cancellationToken) => Task.FromResult(store.PlayerIds());
+
+    public Task<IReadOnlyList<string>> ListRunIdsAsync(string playerId, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<string>>(store.RunIds(playerId).Order(StringComparer.Ordinal).ToList());
 
     private sealed class Releaser(SemaphoreSlim gate) : IAsyncDisposable
     {

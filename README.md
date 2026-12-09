@@ -40,6 +40,9 @@ powershell -ExecutionPolicy Bypass -File scripts\run-server.ps1 -Dev [-Port 5081
 
 # Optional: single-host SQLite store instead of the per-player file layout (default is file)
 dotnet src\DominoRush.Server\bin\Release\net10.0\DominoRush.Server.dll --port 5080 --store sqlite --database data\dominorush.db
+# Optional shared store: PostgreSQL (Npgsql); migration from the file data directory
+dotnet src\DominoRush.Server\bin\Release\net10.0\DominoRush.Server.dll --port 5080 --store postgres --database "Host=...;Username=...;Database=..."
+powershell -ExecutionPolicy Bypass -File scripts\migrate-data-to-store.ps1 -Store postgres -Database "Host=...;Username=...;Database=..."
 
 # Specs only (after a build); --filter runs one group, for example TOP, CMB, SCN, VIS or DEV
 . .\scripts\offline-env.ps1
@@ -167,7 +170,7 @@ Invoke-RestMethod http://localhost:5080/api/v1/health
 
 ## Database readiness (Phase 6)
 
-The pilot keeps the file repository in `data\`; no database is connected. Every player save is already a compare-and-swap on the revision the request loaded, and the use cases retry a lost race from a fresh load. So several server instances can share one database as soon as an approved adapter exists. The relational layout for PostgreSQL is `docs/db/postgresql-schema.sql`, and the decision record is ADR-0011. The owner's candidates (a managed PostgreSQL service such as Supabase, its .NET driver, and a domain and hosting such as Vercel) are `PENDING` in `LICENSE_AND_APPROVALS.md`. Nothing may be contacted or downloaded before approval.
+The game supports three stores: the file layout (default), SQLite (`--store sqlite`) and PostgreSQL (`--store postgres`, ADR-0023). The relational layout is `docs/db/postgresql-schema.sql`; the shared pilot uses PostgreSQL, and the one-way migration is `scripts\migrate-data-to-store.ps1`. The managed service, credentials and hosting remain deployment inputs, not code gaps.
 
 ## Shared pilot: identity and host modes (Phase 6)
 

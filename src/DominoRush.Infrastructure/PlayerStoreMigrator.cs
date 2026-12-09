@@ -1,0 +1,104 @@
+using DominoRush.Application;
+using DominoRush.Domain;
+
+namespace DominoRush.Infrastructure;
+
+public sealed record MigrationReport(int Players, int Runs, int SkippedRuns, int PlayersWithoutDocument, int VerificationFailures, int AuditFilesCopied)
+{
+    public bool Clean => VerificationFailures == 0 && PlayersWithoutDocument == 0;
+}
+
+/// <summary>
+/// Copies a file data directory into a database store through the repository contract. It never deletes the
+/// source, skips existing immutable runs, copies the audit ledger beside the virtual state path, and reloads
+/// every document and run to compare the canonical bytes.
+/// </summary>
+public sealed class PlayerStoreMigrator(IGameRepository source, IGameRepository target)
+{
+    public async Task<MigrationReport> CopyAsync(CancellationToken cancellationToken)
+    {
+        int players = 0;
+        int runs = 0;
+        int skippedRuns = 0;
+        int missing = 0;
+        int failures = 0;
+        int auditFiles = 0;
+
+        var sourceLayout = source as IStorageLayout;
+        var targetLayout = target as IStorageLayout;
+        string? pointer = await source.GetLocalPlayerIdAsync(cancellationToken);
+
+        foreach (string playerId in await source.ListPlayerIdsAsync(cancellationToken))
+        {
+            var document = await source.LoadAsync(playerId, cancellationToken);
+            if (document is null)
+            {
+                missing++;
+                continue;
+            }
+
+            try
+            {
+                await target.SaveAsync(document, expectedRevision: null, cancellationToken);
+            }
+            catch (PlayerConflictException)
+            {
+                // A repeated migration leaves the target unchanged; the verification below still compares bytes.
+            }
+
+            players++;
+            var targetDocument = await target.LoadAsync(playerId, cancellationToken);
+            if (targetDocument is null || !PlayerDocumentCodec.Write(document).SequenceEqual(PlayerDocumentCodec.Write(targetDocument)))
+            {
+                failures++;
+            }
+
+            foreach (string runId in await source.ListRunIdsAsync(playerId, cancellationToken))
+            {
+                var run = await source.LoadRunAsync(playerId, runId, cancellationToken);
+                if (run is null)
+                {
+                    continue;
+                }
+
+                try
+                {
+                    await target.SaveRunAsync(run, cancellationToken);
+                    runs++;
+                }
+                catch (IOException)
+                {
+                    skippedRuns++;
+                }
+
+                var targetRun = await target.LoadRunAsync(playerId, runId, cancellationToken);
+                if (targetRun is null || !PlayerDocumentCodec.WriteRun(run).SequenceEqual(PlayerDocumentCodec.WriteRun(targetRun)))
+                {
+                    failures++;
+                }
+            }
+
+            if (sourceLayout is not null && targetLayout is not null)
+            {
+                string sourceAudit = AuditPath(sourceLayout, playerId);
+                string targetAudit = AuditPath(targetLayout, playerId);
+                if (File.Exists(sourceAudit) && !File.Exists(targetAudit))
+                {
+                    Directory.CreateDirectory(Path.GetDirectoryName(targetAudit)!);
+                    File.Copy(sourceAudit, targetAudit);
+                    auditFiles++;
+                }
+            }
+        }
+
+        if (pointer is not null)
+        {
+            await target.SetLocalPlayerIdAsync(pointer, cancellationToken);
+        }
+
+        return new MigrationReport(players, runs, skippedRuns, missing, failures, auditFiles);
+    }
+
+    private static string AuditPath(IStorageLayout layout, string playerId) =>
+        Path.Combine(Path.GetDirectoryName(layout.StatePath(playerId))!, "audit.jsonl");
+}

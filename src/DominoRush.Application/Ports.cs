@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using DominoRush.Domain;
 
 namespace DominoRush.Application;
@@ -73,9 +73,11 @@ public interface IGameRepository
 
     /// <summary>Every stored player, in ordinal order: attack targets and leaderboards (continuation spec 3, 7).</summary>
     Task<IReadOnlyList<string>> ListPlayerIdsAsync(CancellationToken cancellationToken);
+
+    /// <summary>Every stored run of one player, for migration and diagnostics.</summary>
+    Task<IReadOnlyList<string>> ListRunIdsAsync(string playerId, CancellationToken cancellationToken);
 }
 
-/// <summary>The monthly adventures installed as <c>config/seasons/*.json</c> (continuation spec 7).</summary>
 public interface ISeasonCatalog
 {
     /// <summary>The season running at <paramref name="now"/>, or null between seasons or without season files.</summary>

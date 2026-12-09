@@ -261,6 +261,125 @@ internal static class DatabaseReadinessSpecs
         }
     }
 
+    [Spec("MIG-01", "A file data directory migrates into SQLite byte-for-byte: players, runs, the pointer and the audit ledger")]
+    public static async Task FileToSqliteMigration()
+    {
+        string root = Path.Combine(Path.GetTempPath(), "DominoRushSpecs", Guid.NewGuid().ToString("N"));
+        try
+        {
+            Directory.CreateDirectory(root);
+            var ct = CancellationToken.None;
+            var source = new FileGameRepository(Path.Combine(root, "data"), new AtomicFileWriter());
+            var target = new SqliteGameRepository(Path.Combine(root, "store.db"));
+            var config = ConfigCases.Shipped;
+            var state = PlayerFactory.Create(SpecData.PlayerId, "seq_migrate", config, TestWorld.Epoch);
+            var document = new PlayerDocument(PlayerDocument.CurrentSchemaVersion, state, []);
+            await source.SaveAsync(document, null, ct);
+            var snapshot = SpecData.Snapshot(config, ["Gold", "Gem", "Gold"], "seq_migrate");
+            var outcome = ToppleResolver.Resolve(snapshot, config, "run_migrate", new HmacRandomStreamFactory(TestWorld.DefaultKey));
+            var run = ToppleCommit.Apply(state with { ActiveSequence = snapshot.Sequence }, outcome, "seq_migrate_next", TestWorld.Epoch, AnimationModes.Normal).Run;
+            await source.SaveRunAsync(run, ct);
+            await source.SetLocalPlayerIdAsync(SpecData.PlayerId, ct);
+            string sourceAudit = Path.Combine(Path.GetDirectoryName(source.StatePath(SpecData.PlayerId))!, "audit.jsonl");
+            Directory.CreateDirectory(Path.GetDirectoryName(sourceAudit)!);
+            await File.WriteAllTextAsync(sourceAudit, "audit-line", ct);
+
+            var report = await new PlayerStoreMigrator(source, target).CopyAsync(ct);
+            Check.True(report.Clean && report.Players == 1 && report.Runs == 1, $"migration report: {report}");
+            Check.Equal(SpecJson.Serialize(run), SpecJson.Serialize((await target.LoadRunAsync(SpecData.PlayerId, run.RunId, ct))!), "the run migrates byte-for-byte");
+            Check.Equal(SpecData.PlayerId, await target.GetLocalPlayerIdAsync(ct), "the pointer migrates");
+            Check.True(File.Exists(Path.Combine(Path.GetDirectoryName(target.StatePath(SpecData.PlayerId))!, "audit.jsonl")), "the audit ledger is copied");
+        }
+        finally
+        {
+            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+            try { Directory.Delete(root, recursive: true); } catch (IOException) { }
+        }
+    }
+
+
+    [Spec("REPO-11", "PostgreSQL repository honours the same contract when DOMINORUSH_POSTGRES names a test database")]
+    public static async Task PostgresContract()
+    {
+        string? connectionString = Environment.GetEnvironmentVariable("DOMINORUSH_POSTGRES");
+        if (string.IsNullOrWhiteSpace(connectionString))
+        {
+            Measurements.Record("REPO-11", "skipped: set DOMINORUSH_POSTGRES to a test database");
+            return;
+        }
+
+        string root = Path.Combine(Path.GetTempPath(), "DominoRushSpecs", Guid.NewGuid().ToString("N"));
+        try
+        {
+            Directory.CreateDirectory(root);
+            await ResetPostgresAsync(connectionString);
+            var postgres = new PostgresGameRepository(connectionString, root);
+            await ConformsAsync("postgres", postgres, ConfigCases.Shipped);
+        }
+        finally
+        {
+            Npgsql.NpgsqlConnection.ClearAllPools();
+            try { Directory.Delete(root, recursive: true); } catch (IOException) { }
+        }
+    }
+
+    [Spec("DBR-03", "Two server instances on one PostgreSQL database: one commit per revision, never a lost update")]
+    public static async Task PostgresTwoInstances()
+    {
+        string? connectionString = Environment.GetEnvironmentVariable("DOMINORUSH_POSTGRES");
+        if (string.IsNullOrWhiteSpace(connectionString))
+        {
+            Measurements.Record("DBR-03", "skipped: set DOMINORUSH_POSTGRES to a test database");
+            return;
+        }
+
+        using var world = TestWorld.Create();
+        string root = Path.Combine(Path.GetTempPath(), "DominoRushSpecs", Guid.NewGuid().ToString("N"));
+        try
+        {
+            Directory.CreateDirectory(root);
+            await ResetPostgresAsync(connectionString);
+            var a = new PostgresGameRepository(connectionString, Path.Combine(root, "a"));
+            var b = new PostgresGameRepository(connectionString, Path.Combine(root, "b"));
+            var contextA = new GameContext(a, world.Host.Context.Configs, world.Clock, new HmacRandomStreamFactory(world.Key), world.Ids, new GameOptions(), new ReferenceSnapshotStore(world.Host.Context.Configs));
+            var contextB = new GameContext(b, world.Host.Context.Configs, world.Clock, new HmacRandomStreamFactory(world.Key), world.Ids, new GameOptions(), new ReferenceSnapshotStore(world.Host.Context.Configs));
+            var ct = CancellationToken.None;
+            string playerId = await new EnsureLocalPlayer(contextA).ExecuteAsync(ct);
+            Check.Equal(playerId, await new EnsureLocalPlayer(contextB).ExecuteAsync(ct), "both instances serve the one player");
+            var start = (await a.LoadAsync(playerId, ct))!.State;
+            var outcomes = new List<GameResult<PlaceResponse>>();
+            for (int i = 0; i < 20; i++)
+            {
+                long revision = (await a.LoadAsync(playerId, ct))!.State.Revision;
+                outcomes.AddRange(await Task.WhenAll(
+                    new PlaceStone(contextA).ExecuteAsync(playerId, new PlaceCommand($"pg-a-{i:D3}", revision), ct),
+                    new PlaceStone(contextB).ExecuteAsync(playerId, new PlaceCommand($"pg-b-{i:D3}", revision), ct)));
+            }
+
+            Check.Equal(20, outcomes.Count(r => r.IsSuccess), "one commit per race");
+            Check.Equal(20, outcomes.Count(r => !r.IsSuccess && r.Error.Code == GameErrorCode.RevisionConflict), "the loser refuses the stale intent");
+            var final = (await b.LoadAsync(playerId, ct))!.State;
+            Check.Equal(start.Revision + 20, final.Revision, "exactly twenty commits");
+            Check.Equal(start.ActiveSequence.Stones.Count + 20, final.ActiveSequence.Stones.Count, "exactly twenty stones");
+            Check.Equal(start.TurnWallet.Current - 20, final.TurnWallet.Current, "exactly twenty turns");
+            Check.Empty(StateInvariants.Check(final), "state invariants");
+        }
+        finally
+        {
+            Npgsql.NpgsqlConnection.ClearAllPools();
+            try { Directory.Delete(root, recursive: true); } catch (IOException) { }
+        }
+    }
+
+    private static async Task ResetPostgresAsync(string connectionString)
+    {
+        await using var connection = new Npgsql.NpgsqlConnection(connectionString);
+        await connection.OpenAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText = "DROP TABLE IF EXISTS runs, players, meta CASCADE;";
+        await command.ExecuteNonQueryAsync();
+    }
     private static string Amounts(IEnumerable<RewardAmount> amounts) =>
         string.Join(",", amounts.Where(a => a.Amount != 0).OrderBy(a => a.RewardType, StringComparer.Ordinal).Select(a => $"{a.Amount} {a.RewardType}"));
 }
+

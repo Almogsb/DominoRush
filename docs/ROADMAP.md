@@ -1,4 +1,4 @@
-﻿# Domino Rush roadmap
+# Domino Rush roadmap
 
 This is the staged plan for continued development. `TASKS.md` is the historical, phase-by-phase
 execution record; this file is the forward-looking plan and the map to GitHub milestones and issues.
@@ -12,11 +12,13 @@ The repository is the source of truth: `github.com/Almogsb/DominoRush` (private)
   game.
 - The internal approval gate was withdrawn by the product owner on 2026-12-09. Development is
   open-world: public packages, services and tools are allowed under their own licenses.
-- The pinned .NET SDK 10.0.403 is installed and the full suite passes on it: **217/217**
+- The pinned .NET SDK 10.0.403 is installed and the full suite passes on it: **220/220**
   (Release build, 0 warnings, 0 errors).
 - `scripts\approval-inventory.ps1` is now a dependency/hygiene inventory: 4/4 static checks and 5/5
   after a build (no packages, no secrets, runtime data ignored).
 - The file store is still the default; `--store sqlite` adds a single-host transactional store with the
+- PostgreSQL is implemented for the shared pilot: `--store postgres`, `REPO-11`/`DBR-03`, a one-way
+  file migration and pg_dump/pg_restore scripts (ADR-0023). The managed service remains an external step.
   same contract (`REPO-10`, `DBR-02`) and keeps the audit ledger beside the data root (ADR-0022).
 - Config **v7** makes turn capacity unbounded and raises the per-run technical sequence cap to 2,000
   (ADR-0020). The economy now has no turn ceiling: capacity upgrades continue without end.
@@ -44,7 +46,7 @@ Objective: make GitHub the source of truth and keep every push verified on the p
 |---|---|
 | #2 | Automated verification on every push (done: `verify` is green) |
 | #3 | Optional network-disconnected run (closed; the black-holed offline run is proven) |
-| - | SDK 10.0.403 installed locally and 217/217 specs green |
+| - | SDK 10.0.403 installed locally and 220/220 specs green |
 
 Exit criteria:
 - Every push to `main` runs build, specs, dependency inventory and URL scan. (done)
@@ -73,9 +75,9 @@ operations tasks; the internal approval gate no longer applies. The storage work
 |---|---|
 | #8 | Database adapter (PostgreSQL/Supabase) and one-time data export |
 | #9 | Identity provider integration |
-| #21 | Storage step 1: decouple the audit ledger from the file repository |
-| #22 | Storage step 2: SQLite adapter + REPO-10/DBR-02 |
-| #23 | Storage steps 3-4: PostgreSQL adapter, migration and shared pilot |
+| #21 | Storage step 1: decouple the audit ledger from the file repository (done) |
+| #22 | Storage step 2: SQLite adapter + REPO-10/DBR-02 (done) |
+| #23 | Storage steps 3-4: PostgreSQL adapter, migration and shared pilot (adapter/migration done; managed service external) |
 | #10 | DNS name and TLS certificate |
 | #11 | Network host, service account and firewall opening |
 | #12 | Unattended Windows service or scheduled start |

@@ -42,7 +42,7 @@
 - Quests, seasons, groups and events.
 - Skill-based side game.
 - Splitter/branching tracks.
-- Production database (the architecture is ready, ADR-0011; the adapter waits for an approved database service and driver, with Supabase as the owner's candidate) and an approved identity provider with a browser sign-in client (authentication is built in, ADR-0013; Microsoft Entra ID or Supabase Auth are the candidates).
+- Production database service (the adapters are implemented: SQLite for one host and PostgreSQL for the shared pilot, ADR-0022/0023; the managed service, region and credentials are external deployment inputs) and an identity provider with a browser sign-in client (validation is built in, ADR-0013; Microsoft Entra ID or Supabase Auth remain candidates).
 
 ## Development environment (open world, 2026-12-09)
 

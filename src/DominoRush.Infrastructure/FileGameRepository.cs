@@ -180,6 +180,21 @@ public sealed class FileGameRepository : IGameRepository, IStorageLayout
         return Task.FromResult(ids);
     }
 
+    public Task<IReadOnlyList<string>> ListRunIdsAsync(string playerId, CancellationToken cancellationToken)
+    {
+        EnsureId(playerId);
+        string runs = Path.Combine(_root, "players", playerId, "runs");
+        IReadOnlyList<string> ids = !Directory.Exists(runs)
+            ? []
+            : Directory.GetFiles(runs, "*.json")
+                .Select(Path.GetFileNameWithoutExtension)
+                .Where(id => RequestValidation.IsValidEntityId(id))
+                .Select(id => id!)
+                .OrderBy(id => id, StringComparer.Ordinal)
+                .ToList();
+        return Task.FromResult(ids);
+    }
+
     public string RunPath(string playerId, string runId)
     {
         EnsureId(runId);

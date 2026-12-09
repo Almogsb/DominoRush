@@ -86,9 +86,9 @@ $staging = Join-Path $Output ('.staging-' + [Guid]::NewGuid().ToString('N'))
 try {
     New-Item -ItemType Directory -Path $staging -Force | Out-Null
 
-    # app\: the server and its project assemblies only. The apphost exe, IIS web.config and static web asset manifests
     # app\: the server, its project assemblies and the SQLite native runtime. The apphost exe, IIS web.config and
     # static web asset manifests are not used (the scripts run dotnet.exe; static files come from wwwroot\).
+    $app = Join-Path $staging 'app'
     New-Item -ItemType Directory -Path $app -Force | Out-Null
     foreach ($item in @(Get-ChildItem -LiteralPath $appSource -Force)) {
         if ($item.PSIsContainer) {

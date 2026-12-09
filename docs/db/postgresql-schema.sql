@@ -1,8 +1,8 @@
--- Domino Rush: relational layout for a shared PostgreSQL database (ADR-0011).
+﻿-- Domino Rush: relational layout for a shared PostgreSQL database (ADR-0011).
 --
--- DESIGN ONLY. Nothing in this repository connects to a database. The database service, its .NET driver and the
--- hosting are PENDING approval (LICENSE_AND_APPROVALS.md). The product owner's candidate is a managed PostgreSQL
--- service (Supabase); this script uses plain PostgreSQL 15 or later and nothing provider-specific.
+-- IMPLEMENTED for players, runs and meta by PostgresGameRepository (ADR-0023, 2026-12-09).
+-- config_snapshots, player_identities and audit_records remain file-based for now; the adapter keeps the
+-- audit ledger beside the virtual state path. The full schema below is the target for the shared pilot.
 --
 -- Rules every database adapter keeps. They are proven against a reference model of this store by the specs
 -- REPO-09 (contract conformance) and DBR-01 (two server instances sharing one store):
@@ -28,6 +28,12 @@ create table players (
 --           where player_id = $player_id and revision = $expected_revision;
 --          0 rows updated  -> PlayerConflictException (another instance committed first); the use case retries
 --                             from a fresh load (CommitRetry).
+
+-- The LocalPrototype pointer; InternalShared does not use it.
+create table meta (
+    key   text primary key,
+    value text not null
+);
 
 create table topple_runs (
     player_id    text        not null references players (player_id),

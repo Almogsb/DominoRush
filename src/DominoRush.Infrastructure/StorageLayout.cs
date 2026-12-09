@@ -3,6 +3,7 @@ public enum PlayerStoreKind
 {
     File,
     Sqlite,
+    Postgres,
 }
 
 /// <summary>

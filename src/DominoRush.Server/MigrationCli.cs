@@ -1,0 +1,77 @@
+﻿using DominoRush.Application;
+using DominoRush.Infrastructure;
+
+namespace DominoRush.Server;
+
+/// <summary>One-way migration from a file data directory into a database store.</summary>
+public static class MigrationCli
+{
+    public static async Task<int> RunAsync(string[] args)
+    {
+        var values = new Dictionary<string, string>(StringComparer.Ordinal);
+        for (int i = 0; i < args.Length; i++)
+        {
+            if (args[i].StartsWith("--", StringComparison.Ordinal) && i + 1 < args.Length && !args[i + 1].StartsWith("--", StringComparison.Ordinal))
+            {
+                values[args[i]] = args[++i];
+            }
+        }
+
+        if (!values.TryGetValue("--migrate-from", out string? from) || string.IsNullOrWhiteSpace(from))
+        {
+            Console.Error.WriteLine("FAIL  --migrate-from <file data directory> is required.");
+            return 2;
+        }
+
+        string source = Path.GetFullPath(from);
+        if (!Directory.Exists(source))
+        {
+            Console.Error.WriteLine($"FAIL  Source data directory not found: {source}");
+            return 2;
+        }
+
+        string store = values.GetValueOrDefault("--store", "sqlite").ToLowerInvariant();
+        string data = Path.GetFullPath(values.GetValueOrDefault("--data", source));
+        if (store is not ("sqlite" or "postgres" or "postgresql"))
+        {
+            Console.Error.WriteLine("FAIL  --store must be sqlite or postgres for migration.");
+            return 2;
+        }
+
+        string? database = values.GetValueOrDefault("--database");
+        if (store is "postgres" or "postgresql" && string.IsNullOrWhiteSpace(database))
+        {
+            Console.Error.WriteLine("FAIL  --database <connection string> is required for PostgreSQL.");
+            return 2;
+        }
+
+        Directory.CreateDirectory(data);
+        if (!string.Equals(source, data, StringComparison.OrdinalIgnoreCase))
+        {
+            CopyTree(Path.Combine(source, "config-snapshots"), Path.Combine(data, "config-snapshots"));
+            CopyTree(Path.Combine(source, "secrets"), Path.Combine(data, "secrets"));
+        }
+
+        var file = new FileGameRepository(source, new AtomicFileWriter());
+        IGameRepository target = store == "sqlite"
+            ? new SqliteGameRepository(database ?? Path.Combine(data, "dominorush.db"))
+            : new PostgresGameRepository(database!, data);
+        var report = await new PlayerStoreMigrator(file, target).CopyAsync(CancellationToken.None);
+        Console.WriteLine($"players={report.Players} runs={report.Runs} skippedRuns={report.SkippedRuns} auditFiles={report.AuditFilesCopied} verificationFailures={report.VerificationFailures} clean={report.Clean}");
+        return report.Clean ? 0 : 1;
+    }
+
+    private static void CopyTree(string source, string target)
+    {
+        if (!Directory.Exists(source) || Directory.Exists(target)) { return; }
+        Directory.CreateDirectory(target);
+        foreach (string file in Directory.GetFiles(source, "*", SearchOption.AllDirectories))
+        {
+            string relative = Path.GetRelativePath(source, file);
+            string destination = Path.Combine(target, relative);
+            Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+            File.Copy(file, destination);
+        }
+    }
+}
+
