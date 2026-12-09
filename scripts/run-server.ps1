@@ -1,4 +1,4 @@
-# Starts the local prototype server on localhost only (LocalPrototype host mode).
+﻿# Starts the local prototype server on localhost only (LocalPrototype host mode).
 #   powershell -ExecutionPolicy Bypass -File scripts\run-server.ps1 [-Port 5080] [-DevAdmin] [-NoBuild]
 #   powershell -ExecutionPolicy Bypass -File scripts\run-server.ps1 -Dev [-Port 5081] [-NoBuild]
 #   powershell -ExecutionPolicy Bypass -File scripts\run-server.ps1 -Pilot [-Port 5082] [-NoBuild]
@@ -25,6 +25,8 @@ param(
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'offline-env.ps1')
 $root = $global:DominoRushRoot
+$dotnet = & (Join-Path $PSScriptRoot 'find-dotnet.ps1') -Root $root
+$env:PATH = (Split-Path -Parent $dotnet) + ';' + $env:PATH
 
 if ($Dev -and $Pilot) { throw 'Choose -Dev or -Pilot, not both.' }
 $configuration = if ($Dev) { 'Debug' } elseif ($Pilot) { 'Pilot' } else { 'Release' }
@@ -32,7 +34,7 @@ if ($Port -eq 0) { $Port = if ($Dev) { 5081 } elseif ($Pilot) { 5082 } else { 50
 $data = if ($Dev) { Join-Path $root 'data\dev' } elseif ($Pilot) { Join-Path $root 'data\pilot' } else { Join-Path $root 'data' }
 
 if (-not $NoBuild) {
-    & dotnet build (Join-Path $root 'src\DominoRush.Server\DominoRush.Server.csproj') -c $configuration --disable-build-servers -nodeReuse:false -v:quiet
+    & $dotnet build (Join-Path $root 'src\DominoRush.Server\DominoRush.Server.csproj') -c $configuration --disable-build-servers -nodeReuse:false -v:quiet
     if ($LASTEXITCODE -ne 0) {
         Write-Host "Build failed. If a server of the same kind is still running, stop it (Ctrl+C in its window) and try again."
         exit $LASTEXITCODE
@@ -64,5 +66,6 @@ else {
     Write-Host "Domino Rush local prototype on http://localhost:$Port/ (Ctrl+C to stop)"
 }
 
-& dotnet @arguments
+& $dotnet @arguments
 exit $LASTEXITCODE
+

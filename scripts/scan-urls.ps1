@@ -1,4 +1,4 @@
-# Runtime URL/CDN/font scan (G-04). Read-only.
+﻿# Runtime URL/CDN/font scan (G-04). Read-only.
 #   Runtime files (src\, config\): no scheme URL at all, no protocol-relative URL, no CDN host,
 #   no CSS @import or @font-face.
 #   Other text files (docs, tests, scripts): URLs may only point at loopback (localhost/127.0.0.1/[::1]).
@@ -15,7 +15,7 @@ $Root = (Resolve-Path $Root).Path
 $runtimePrefixes = @('src\', 'config\')
 # Runtime data, backups and restore leftovers hold player data and the random key, never source; releases\ holds
 # published binaries (scripts\package-release.ps1).
-$excluded = @('\bin\', '\obj\', '\data\', '\.git\', '\.vs\', '\node_modules\', '\backups\', '\data.before-restore-', '\data.restoring-', '\releases\')
+$excluded = @('\bin\', '\obj\', '\data\', '\.git\', '\.vs\', '\node_modules\', '\backups\', '\data.before-restore-', '\data.restoring-', '\releases\', '\.local-servers\')
 
 $urlPattern = '(?i)\b(?:https?|wss?|ftp)://([^\s/''"`)<>]+)'
 $loopbackPattern = '^(?i)(localhost|127\.0\.0\.1|\[::1\])(:(\d+|\$\w+))?$'
@@ -84,3 +84,4 @@ if ($violations.Count -eq 0) {
 
 Write-Host "FAIL  G-04  URL/CDN/font scan: $scanned text files scanned ($runtimeScanned runtime), $($binaries.Count) binary skipped, $($violations.Count) violation(s)"
 exit 1
+

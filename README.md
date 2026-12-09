@@ -46,6 +46,22 @@ dotnet tests\DominoRush.SpecRunner\bin\Release\net10.0\DominoRush.SpecRunner.dll
 
 Always dot-source `scripts\offline-env.ps1` before running `dotnet` by hand. It turns off telemetry, first-run and workload-update checks, and points HTTP(S) proxies at a black hole.
 
+## Live testing in every stage
+
+Double-click `start-all.cmd` (or run `scripts\start-local.ps1`) to build and start all three local modes at once, and `stop-all.cmd` to stop them. `status-all.cmd` shows whether each one is up, its version and its config. The start script waits for each health endpoint and keeps the servers running after it exits.
+
+| Mode | URL | Build and data | What it is |
+|---|---|---|---|
+| production | `http://localhost:5080/` | Release, `data\` | The real game and the real local player |
+| dev | `http://localhost:5081/` | Debug, `data\dev\` | Dev sandbox; panel at `http://localhost:5081/dev/` |
+| pilot | `http://localhost:5082/` | Pilot, `data\pilot\` | Local multi-player: every tab sets a **Player** name; each name is its own player |
+
+Useful options: `start-local.ps1 -NoBuild` skips the builds and `-Open` opens the tabs. The individual launchers still work: `run-server.cmd`, `run-dev-server.cmd` and `run-pilot-server.cmd`. Logs and PID state are in `.local-servers\` (gitignored).
+
+The launchers use `scripts\find-dotnet.ps1` to find the SDK pinned by `global.json` (10.0.403). If it is installed in a nonstandard place, set `DOMINORUSH_DOTNET` to its `dotnet.exe`. This is why the launchers kept failing when the machine only had a different SDK on `PATH`.
+
+Only `pilot` is a local multi-player mode. `--auth jwt` needs a token from an identity provider and `--host-mode InternalShared` needs TLS, an allowed host name and a network interface (see `docs/internal-shared.md`); those are deployment modes, not localhost tabs.
+
 Runtime data lives in `data\`, which is gitignored and holds the player state, topple runs, the config snapshots that started sequences play with, and the local random key. Delete the folder to start over.
 
 The active game config is `config/game-config.v6.json`; `v1` to `v5` stay installed for sequences and replays that started with them. A config version that sequences were built with is frozen: editing it in place makes the server refuse to start with an explanation. Ship new values as a new file and version (for example `game-config.v7.json`; see ADR-0006).

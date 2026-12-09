@@ -1,4 +1,4 @@
-# Dependency and hygiene inventory.
+﻿# Dependency and hygiene inventory.
 # Development is open-world since 2026-12-09: public packages, tools and services are allowed
 # under their own licenses, so this script no longer gates on internal approvals.
 # It verifies that the pinned SDK is installed and the repository carries no secrets or
@@ -17,7 +17,7 @@ $Root = (Resolve-Path $Root).Path
 $results = New-Object System.Collections.Generic.List[object]
 # Runtime data, backups and restore leftovers hold player data and the random key, never source;
 # releases\ holds published binaries.
-$excluded = @('\bin\', '\obj\', '\data\', '\.git\', '\.vs\', '\backups\', '\data.before-restore-', '\data.restoring-', '\releases\')
+$excluded = @('\bin\', '\obj\', '\data\', '\.git\', '\.vs\', '\backups\', '\data.before-restore-', '\data.restoring-', '\releases\', '\.local-servers\')
 
 function Add-Result([string]$Id, [bool]$Passed, [string]$Detail) {
     $results.Add([pscustomobject]@{ Id = $Id; Passed = $Passed; Detail = $Detail })
@@ -129,3 +129,4 @@ $failed = @($results | Where-Object { -not $_.Passed }).Count
 Write-Host ("Dependency inventory: {0} passed, {1} failed" -f ($results.Count - $failed), $failed)
 if ($failed -gt 0) { exit 1 }
 exit 0
+

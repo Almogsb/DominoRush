@@ -15,3 +15,5 @@ obj/
 config/dev/*.bak
 # Release packages and their build output (scripts/package-release.ps1): published binaries, never source.
 releases/
+# Local live-testing servers: PID state and logs from scripts/start-local.ps1.
+.local-servers/

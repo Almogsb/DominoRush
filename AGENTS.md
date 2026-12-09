@@ -35,6 +35,20 @@ powershell -ExecutionPolicy Bypass -File scripts\offline-check.ps1
 
 Expected: dependency inventory 4/4 and 5/5, 214/214 specs, URL scan 0 violations.
 
+## Live testing
+
+```powershell
+.\start-all.cmd          # builds and starts production 5080, dev 5081 and pilot 5082
+.\status-all.cmd         # health, version and config of each mode
+.\stop-all.cmd           # stops them
+```
+
+- production: `http://localhost:5080/` (Release, `data\`)
+- dev: `http://localhost:5081/`, panel `http://localhost:5081/dev/` (Debug, `data\dev\`)
+- pilot: `http://localhost:5082/` (Pilot, `data\pilot\`); each tab sets a **Player** name, each name is a separate player.
+- The launchers find the pinned SDK with `scripts\find-dotnet.ps1`; set `DOMINORUSH_DOTNET` if it is elsewhere.
+- Logs and PID state: `.local-servers\` (gitignored).
+
 ## Rules
 
 - Server is authoritative; the browser sends intents only.
