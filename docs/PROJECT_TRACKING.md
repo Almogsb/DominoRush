@@ -59,8 +59,11 @@ dotnet build DominoRush.slnx -c Release --disable-build-servers
 dotnet tests\DominoRush.SpecRunner\bin\Release\net10.0\DominoRush.SpecRunner.dll
 ```
 
-Expected on the approved environment: inventory 5/5, URL scan 0 violations, 214/214 specs.
-The full wrapper is `scripts\offline-check.ps1`.
+Expected: dependency inventory 4/4 static and 5/5 after build, URL scan 0 violations, 214/214 specs.
+The full wrapper is `scripts\offline-check.ps1`; CI runs it on every push (`.github/workflows/verify.yml`).
+`LOAD-01` keeps its correctness checks strict everywhere; its latency ceiling is 2 s locally and
+`DOMINORUSH_LOAD_P95_MS=15000` on a shared CI runner, because the runner is slower than a developer
+machine.
 
 The spec runner also starts the approved Edge headless for `VIS-03`, so the machine needs the
 approved Edge build and no network.

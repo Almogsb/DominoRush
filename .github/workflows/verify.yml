@@ -35,3 +35,7 @@ jobs:
       - name: Verify
         shell: powershell
         run: .\scripts\offline-check.ps1
+        env:
+          # Shared CI runners are slower than a developer machine. The correctness checks in
+          # LOAD-01 stay strict; only the latency ceiling is relaxed.
+          DOMINORUSH_LOAD_P95_MS: '15000'

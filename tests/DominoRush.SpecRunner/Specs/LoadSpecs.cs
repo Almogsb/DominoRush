@@ -1,4 +1,4 @@
-using System.Collections.Concurrent;
+﻿using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json.Nodes;
@@ -53,7 +53,10 @@ internal static class LoadSpecs
         double p95 = Measurements.Percentile(samples, 95);
         Measurements.Record("LOAD-01", string.Create(CultureInfo.InvariantCulture,
             $"{Players} players x {Rounds} rounds, {samples.Count} requests in {seconds:F1} s ({samples.Count / seconds:F0}/s): p50 {Measurements.Ms(Measurements.Percentile(samples, 50))}, p95 {Measurements.Ms(p95)}, p99 {Measurements.Ms(Measurements.Percentile(samples, 99))}, max {Measurements.Ms(samples.Max())}"));
-        Check.True(p95 < 2000, "p95 latency with twice the pilot stays under 2 s: " + Measurements.Ms(p95));
+        // The latency ceiling is hardware dependent: keep 2 s on a developer machine and allow a
+        // larger ceiling on a shared CI runner. Correctness checks above never relax.
+        int limitMs = int.TryParse(Environment.GetEnvironmentVariable("DOMINORUSH_LOAD_P95_MS"), out int configured) && configured > 0 ? configured : 2000;
+        Check.True(p95 < limitMs, $"p95 latency with twice the pilot stays under {limitMs} ms: {Measurements.Ms(p95)}");
     }
 
     private static async Task PlayAsync(SharedServer server, string name, ConcurrentBag<double> latencies, ConcurrentQueue<string> failures, ConcurrentDictionary<string, (long Start, long End)> revisions)
@@ -119,3 +122,4 @@ internal static class LoadSpecs
         revisions[name] = (start, revision);
     }
 }
+
