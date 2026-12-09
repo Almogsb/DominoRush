@@ -1,4 +1,4 @@
-// Graphics quality with graceful degradation. In "auto" the tier starts from a device hint and
+﻿// Graphics quality with graceful degradation. In "auto" the tier starts from a device hint and
 // steps down when frames are consistently slow, and back up (never above the hint) when they are
 // consistently fast. Frame times are supplied by the caller; nothing here reads a clock.
 
@@ -10,6 +10,9 @@ const FAST_FRAME_MS = 13;
 const MAX_SAMPLE_MS = 100;
 const DOWNGRADE_AFTER_MS = 1500;
 const UPGRADE_AFTER_MS = 10000;
+// While the scene is idle no frames are sampled, so a heavy sequence must not leave quality
+// downgraded forever: after a short quiet period the tier returns to the device ceiling.
+const IDLE_UPGRADE_AFTER_MS = 2000;
 
 export class QualityController {
   constructor(preference = 'auto', autoCeiling = 'high') {
@@ -28,6 +31,40 @@ export class QualityController {
     this.slowFor = 0;
     this.fastFor = 0;
     return this.tier;
+  }
+
+  /** Restores the ceiling (auto only) and clears the counters; returns the new tier. */
+  reset() {
+    this.slowFor = 0;
+    this.fastFor = 0;
+    this.average = 16;
+    if (this.preference === 'auto') {
+      this.tier = this.autoCeiling;
+    }
+    return this.tier;
+  }
+
+  /**
+   * Idle time is cheap, so count it as fast time. A degraded tier is restored after
+   * IDLE_UPGRADE_AFTER_MS of quiet; a manual choice never changes. Returns true on a change.
+   */
+  noteIdle(elapsedMs) {
+    if (this.preference !== 'auto' || !(elapsedMs > 0)) {
+      return false;
+    }
+    if (this.tier === this.autoCeiling) {
+      this.fastFor = 0;
+      return false;
+    }
+    this.fastFor += elapsedMs;
+    this.slowFor = 0;
+    if (this.fastFor >= IDLE_UPGRADE_AFTER_MS) {
+      this.tier = this.autoCeiling;
+      this.fastFor = 0;
+      this.average = 16;
+      return true;
+    }
+    return false;
   }
 
   /** Feeds one frame time; returns true when the tier changed. */
@@ -61,3 +98,4 @@ export class QualityController {
     return false;
   }
 }
+

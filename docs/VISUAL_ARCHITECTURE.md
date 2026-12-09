@@ -119,8 +119,8 @@ During a TOPPLE the panel shows that run's stones and highlights the falling sto
 
 - the environment: a bright daytime palette (sky gradient, sun, clouds, hills, meadow, track, haze, shadow, vignette and marker colours; cloud and star counts; sun direction; ambient light). The palette is fixed by the theme, never by the time of day;
 - stone dimensions: width 0.42 along the fall, height 1 and depth 0.5, so the face seen in first person is 1:2;
-- camera (side view and `firstPerson`), timing and the quality tiers;
-- per-reward icons;
+- camera (side view and `firstPerson`), timing and the quality tiers. Adaptive quality steps down on sustained slow frames and restores the device ceiling after two quiet seconds and after every finished TOPPLE, so a heavy sequence never leaves the canvas permanently soft;
+- presentation budget: a TOPPLE is capped at 2.8 s in Normal and 1.12 s in Fast no matter how many stones it holds. Every cue and fall is scaled by one factor, so a 2,000-stone wave still shows every stone and reward but finishes in the same time (ADR-0021). The committed server timeline is unchanged, so replay and audit stay exact;
 - one preset per `visualToken`: material (base/light/dark/edge/rim, finish, pattern), symbol (shape, colors, single or double layout), glow, highlight flag, and effect lists `idle`, `place`, `power`, `suspense`;
 - event effect lists: `land`, `push`, `comboBonus`, `chainReaction`, `finale`, `reset`.
 
@@ -176,7 +176,7 @@ Mystery stays positive end to end. The server only produces positive grants, the
 | JS-DIR-01..08 | Exact final wallet in every mode and after a skip at any frame; replays grant nothing visually; runs are never mutated; budgets on all tiers for 500 stones; renderer independence; reduced motion; PLACE timing; chain reactions with at most one banner and no roll under reduced motion |
 | JS-CAM-01..03 | First person shows one stone straight ahead that hides the stones behind it, with bounded drawing; the new stone comes from the side and the camera steps back exactly one slot; the TOPPLE orbits to the side view and back |
 | JS-SEQ-01/02 | Panel layout, hit testing and virtualization; the real `index.html` markup with 500 stones (counts, chips, keyboard, TOPPLE follow, no DOM node per stone); closed and open tiles for every stone type |
-| JS-SCENE-01, JS-REND-01, JS-THEME-01/02, JS-QUAL-01 | Fall geometry and final pose; the Canvas 2D adapter covers the full vocabulary on every tier; theme validity and fallback; auto quality |
+| JS-SCENE-01, JS-REND-01, JS-THEME-01/02, JS-QUAL-01 | Fall geometry and final pose; the Canvas 2D adapter covers the full vocabulary on every tier; theme validity and fallback; auto quality degrades on slow frames, restores after idle or a TOPPLE reset, and keeps a manual choice |
 
 `/lab.html` is the visual lab, a presentation-only page with no API import (VIS-02). It shows all presets plus the fallback, first-person PLACE entrances, powers, Mystery suspense, a TOPPLE in each mode, the Combo/Chain cues and a 500-stone stress run, with a deterministic step clock for reviews.
 

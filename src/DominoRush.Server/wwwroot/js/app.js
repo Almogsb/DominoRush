@@ -66,6 +66,9 @@ const ui = {
   devRefill: byId('dev-refill'),
   devPlace10: byId('dev-place-10'),
   devPlace50: byId('dev-place-50'),
+  devTurnAmount: byId('dev-turn-amount'),
+  devAddTurns: byId('dev-add-turns'),
+  devPlaceN: byId('dev-place-n'),
   chargeItem: byId('hud-charge'),
   charge: byId('charge'),
   chargeLabel: byId('charge-label'),
@@ -213,7 +216,7 @@ function renderIdentity() {
   const session = state.boot && state.boot.session;
   ui.devStrip.hidden = !dev && !devUsers;
   ui.devUserForm.hidden = !devUsers;
-  for (const element of [ui.devRefill, ui.devPlace10, ui.devPlace50, ui.devPanelLink]) {
+  for (const element of [ui.devTurnAmount, ui.devAddTurns, ui.devPlaceN, ui.devRefill, ui.devPlace10, ui.devPlace50, ui.devPanelLink]) {
     element.hidden = !dev;
   }
   setText(ui.devStripTitle, dev ? 'DEV sandbox' : 'Local pilot');
@@ -840,7 +843,7 @@ function render() {
   renderAutoPlace();
   ui.topple.disabled = locked || sequence.stones.length === 0;
   const dev = isDevSandbox();
-  for (const button of [ui.devRefill, ui.devPlace10, ui.devPlace50]) {
+  for (const button of [ui.devTurnAmount, ui.devAddTurns, ui.devPlaceN, ui.devRefill, ui.devPlace10, ui.devPlace50]) {
     button.disabled = locked;
   }
   if (dev && !document.title.startsWith('DEV')) {
@@ -1063,6 +1066,13 @@ async function applyTopple(run) {
   state.boot.wallet = run.wallet;
   await present(run, selectedMode(), true, walletStart);
   await refresh();
+  // A heavy sequence may have stepped quality down; a finished TOPPLE restores the ceiling.
+  if (quality) {
+    const before = quality.tier;
+    if (quality.reset() !== before) {
+      applyQuality(quality.tier);
+    }
+  }
   setStatus(`Topple complete: ${formatAmounts(run.ledgerSummary.totals)}.`);
   if (run.progress && run.progress.levelAfter > run.progress.levelBefore) {
     flash(`LEVEL ${run.progress.levelAfter}!`);
@@ -1279,6 +1289,19 @@ async function devShortcut(path, body, describe) {
   }
 }
 
+function devAmount() {
+  const value = Number.parseInt(ui.devTurnAmount.value, 10);
+  if (!Number.isInteger(value) || value < 1) {
+    setStatus('Enter a whole number of at least 1.');
+    ui.devTurnAmount.focus();
+    return null;
+  }
+  return Math.min(value, 10_000);
+}
+
+function describeTurns(player) {
+  return `Turns: ${player.turnWallet.current} / ${player.turnWallet.capacity}.`;
+}
 function describePlaced(result) {
   const counts = result.placedStones.map((c) => `${c.count} ${c.stoneId}`).join(', ');
   const stopped = result.stoppedBy === 'NoTurnsAvailable' ? ' Out of turns: use Refill turns.' : result.stoppedBy ? ` Stopped: ${result.stoppedBy}.` : '';
@@ -1367,13 +1390,15 @@ function loop(now) {
   } else if (!reducedMotionQuery.matches) {
     // Idle scenes keep a slow ambient life (sparkles, pulses) at a lower frame rate.
     throttled = true;
+    if (quality && quality.noteIdle(IDLE_FRAME_MS)) {
+      applyQuality(quality.tier);
+    }
     idleTimer = setTimeout(() => {
       idleTimer = 0;
       frameHandle = requestAnimationFrame(loop);
     }, IDLE_FRAME_MS);
   }
 }
-
 async function startPresentation() {
   const theme = await loadTheme();
   autoPlace = new AutoPlace({
@@ -1477,6 +1502,18 @@ ui.devRefill.addEventListener('click', () => devShortcut('/api/v1/dev/player/ref
   (player) => `Dev: turns refilled to ${player.turnWallet.current} / ${player.turnWallet.capacity}.`));
 ui.devPlace10.addEventListener('click', () => devShortcut('/api/v1/dev/player/place-many', { count: 10 }, describePlaced));
 ui.devPlace50.addEventListener('click', () => devShortcut('/api/v1/dev/player/place-many', { count: 50 }, describePlaced));
+ui.devAddTurns.addEventListener('click', () => {
+  const amount = devAmount();
+  if (amount) {
+    devShortcut('/api/v1/dev/player/grant-turns', { amount }, describeTurns);
+  }
+});
+ui.devPlaceN.addEventListener('click', () => {
+  const amount = devAmount();
+  if (amount) {
+    devShortcut('/api/v1/dev/player/place-many', { count: amount }, describePlaced);
+  }
+});
 
 // dev-users mode: switch this tab to another player; the server creates it on first use.
 ui.devUserForm.addEventListener('submit', (event) => {
@@ -1616,3 +1653,6 @@ startPresentation().catch((error) => {
   renderer = null;
   setStatus('Animations are unavailable in this browser; results are shown in the summary.');
 });
+
+
+

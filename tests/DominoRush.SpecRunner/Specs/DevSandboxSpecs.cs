@@ -233,6 +233,12 @@ internal static class DevSandboxSpecs
             Check.Equal("NoTurnsAvailable", placed["stoppedBy"]!.GetValue<string>(), "stop reason");
             Check.Equal(0, placed["player"]!["turnWallet"]!["current"]!.GetValue<int>(), "every stone cost a turn");
 
+
+            var placedRevision = placed["player"]!["revision"]!.GetValue<long>();
+            var granted = JsonNode.Parse((await PostJsonAsync(server, "/api/v1/dev/player/grant-turns", string.Create(CultureInfo.InvariantCulture, $"{{\"expectedRevision\":{placedRevision},\"amount\":100}}"))).Body)!;
+            Check.Equal(100, granted["turnWallet"]!["current"]!.GetValue<int>(), "an arbitrary turn grant is applied");
+            Check.Equal(100, granted["turnWallet"]!["capacity"]!.GetValue<int>(), "capacity grows to hold the grant");
+            Check.Equal(409, (await PostJsonAsync(server, "/api/v1/dev/player/grant-turns", string.Create(CultureInfo.InvariantCulture, $"{{\"expectedRevision\":{placedRevision},\"amount\":100}}"))).Status, "a repeated grant is refused");
             var boot = await server.BootstrapAsync();
             shortcutStones = boot["activeSequence"]!["stones"]!.AsArray().Select(s => s!["definitionId"]!.GetValue<string>()).ToList();
             revision = boot["revision"]!.GetValue<long>();

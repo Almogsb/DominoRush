@@ -1,4 +1,4 @@
-// Browser presentation specs. Executed by the spec runner (VIS-03) in the approved browser, headless
+﻿// Browser presentation specs. Executed by the spec runner (VIS-03) in the approved browser, headless
 // and offline, against TOPPLE responses produced by the real server code (/specs/fixtures.json).
 // Every spec drives the presentation with a deterministic clock; none depends on display timing.
 
@@ -237,8 +237,8 @@ async function main() {
       const fast = buildToppleScript(f.run, { mode: 'Fast', fastSpeedFactor: 0.4, timing: timing(theme) });
       const skip = buildToppleScript(f.run, { mode: 'Skip', fastSpeedFactor: 0.4, timing: timing(theme) });
       check(fast.durationMs <= normal.durationMs * 0.4 + 4, `${f.name}: Fast ${fast.durationMs} ms vs Normal ${normal.durationMs} ms`);
-      check(normal.durationMs <= 7000, `${f.name}: Normal ${normal.durationMs} ms`);
-      equal(0, skip.durationMs, `${f.name}: Skip duration`);
+      check(normal.durationMs <= 2800, `${f.name}: Normal ${normal.durationMs} ms`);
+      check(fast.durationMs <= Math.round(2800 * 0.4) + 4, `${f.name}: Fast ${fast.durationMs} ms`);
       equal(0, skip.cues.length, `${f.name}: Skip cues`);
       const order = normal.cues.map((c) => c.atMs);
       check(order.every((t, i) => i === 0 || t >= order[i - 1]), `${f.name}: cues are time ordered`);
@@ -478,6 +478,23 @@ async function main() {
       equal(500, director.stats.presented.size, `${tier}: every reward presented`);
       check(director.stats.powerLite > 0, `${tier}: dense moments degrade to lite effects`);
     }
+  });
+
+  spec('JS-TIME-02', 'A huge TOPPLE presentation is capped at 2.8 s Normal and 1.12 s Fast, preserving order', () => {
+    const f = fixture('long');
+    const stones = [...f.run.stones];
+    for (let i = stones.length; i < 2000; i += 1) {
+      stones.push({ ...f.run.stones[i % f.run.stones.length], instanceId: `extra-${i}`, position: i });
+    }
+    const run = { ...f.run, stones, timeline: { ...f.run.timeline, stoneIntervalMs: 100 } };
+    const normal = buildToppleScript(run, { mode: 'Normal', fastSpeedFactor: 0.4, timing: timing(theme) });
+    const fast = buildToppleScript(run, { mode: 'Fast', fastSpeedFactor: 0.4, timing: timing(theme) });
+    equal(2000, normal.falls.length, 'every stone has a fall');
+    check(normal.durationMs <= 2800, `Normal ${normal.durationMs} ms is capped`);
+    check(fast.durationMs <= Math.round(2800 * 0.4) + 4, `Fast ${fast.durationMs} ms is capped`);
+    check(normal.cues.length >= 2000, 'every cue is still present');
+    check(normal.cues.every((c, i) => i === 0 || c.atMs >= normal.cues[i - 1].atMs), 'cues stay ordered');
+    equal(0, buildToppleScript(run, { mode: 'Skip', fastSpeedFactor: 0.4, timing: timing(theme) }).durationMs, 'Skip stays instant');
   });
 
   spec('JS-DIR-05', 'The presentation is renderer independent: Canvas 2D and a recording adapter see identical cues', () => {
@@ -1061,6 +1078,25 @@ async function main() {
       manual.sample(40);
     }
     equal('low', manual.tier, 'a manual choice is kept');
+    // A heavy sequence must not leave the canvas soft forever: quiet frames restore the ceiling.
+    const recovered = new QualityController('auto', 'high');
+    for (let i = 0; i < 400; i += 1) {
+      recovered.sample(40);
+    }
+    equal('low', recovered.tier, 'degraded before the idle');
+    for (let i = 0; i < 8; i += 1) {
+      recovered.noteIdle(250);
+    }
+    equal('high', recovered.tier, 'two idle seconds restore the device ceiling');
+    const reset = new QualityController('auto', 'high');
+    for (let i = 0; i < 400; i += 1) {
+      reset.sample(40);
+    }
+    reset.reset();
+    equal('high', reset.tier, 'a TOPPLE reset restores the ceiling');
+    const manualReset = new QualityController('low', 'high');
+    manualReset.reset();
+    equal('low', manualReset.tier, 'a manual choice is never reset');
   });
 
   spec('JS-PRG-01', 'Progression bonuses come after the falls one stage at a time with exactly their committed grants, then the committed Charge award; each Legacy stone reveals its committed drop', () => {

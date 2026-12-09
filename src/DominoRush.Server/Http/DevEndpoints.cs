@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using DominoRush.Application;
 using DominoRush.Domain;
 using DominoRush.Infrastructure;
@@ -42,6 +42,7 @@ public static class DevEndpoints
     private static readonly HashSet<string> RevisionFields = new(StringComparer.Ordinal) { "expectedRevision" };
     private static readonly HashSet<string> PlaceManyFields = new(StringComparer.Ordinal) { "expectedRevision", "count" };
     private static readonly HashSet<string> ChargeFields = new(StringComparer.Ordinal) { "expectedRevision", "amount" };
+    private static readonly HashSet<string> TurnsFields = new(StringComparer.Ordinal) { "expectedRevision", "amount" };
     private static readonly HashSet<string> LevelFields = new(StringComparer.Ordinal) { "expectedRevision", "level" };
     private static readonly HashSet<string> LegacyFields = new(StringComparer.Ordinal) { "expectedRevision", "itemId" };
 
@@ -236,6 +237,24 @@ public static class DevEndpoints
                 : ApiResults.From(await sandbox.Tools.RefillTurnsAsync(requester.PlayerId, expectedRevision, http.RequestAborted), http);
         });
 
+        dev.MapPost("/player/grant-turns", async Task<IResult> (HttpContext http) =>
+        {
+            var requester = await players.ResolveAsync(http, create: false);
+            if (requester.Denied is { } denied)
+            {
+                return denied;
+            }
+
+            var (body, error) = await ReadAsync(http, TurnsFields);
+            if (error is not null)
+            {
+                return ApiResults.Error(error, http);
+            }
+
+            return !StrictJson.TryGetInt64(body, "expectedRevision", out long expectedRevision) || !StrictJson.TryGetInt64(body, "amount", out long amount)
+                ? ApiResults.Error(GameErrors.Validation("expectedRevision and amount (integers) are required."), http)
+                : ApiResults.From(await sandbox.Tools.GrantTurnsAsync(requester.PlayerId, expectedRevision, ToInt(amount), http.RequestAborted), http);
+        });
         dev.MapPost("/player/reset", async Task<IResult> (HttpContext http) =>
         {
             var requester = await players.ResolveAsync(http, create: false);
@@ -405,3 +424,4 @@ public static class DevEndpoints
         }
     }
 }
+

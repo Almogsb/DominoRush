@@ -1,4 +1,4 @@
-// Animation event system. Converts an already committed TOPPLE run (or a PLACE result) into a
+﻿// Animation event system. Converts an already committed TOPPLE run (or a PLACE result) into a
 // renderer-agnostic, time-ordered presentation script of cues.
 //
 // Invariants (checked by the browser presentation specs):
@@ -77,6 +77,11 @@ export function deepFreeze(value) {
   }
   return value;
 }
+
+// A huge TOPPLE must still read as a quick wave: cap the whole presentation, not the committed run.
+// Fast is capped at 40% of the Normal cap so the mode ratio stays true.
+const MAX_NORMAL_PRESENTATION_MS = 2800;
+const MAX_FAST_PRESENTATION_MS = Math.round(MAX_NORMAL_PRESENTATION_MS * 0.4);
 
 /** Time scale of a mode: Normal 1, Fast the configured factor (at most 0.4), Skip 0. */
 export function speedFor(mode, fastSpeedFactor) {
@@ -630,7 +635,29 @@ export function buildToppleScript(run, options) {
     .sort((a, b) => a.cue.atMs - b.cue.atMs || order(a.cue) - order(b.cue) || (a.cue.position ?? 0) - (b.cue.position ?? 0) || a.index - b.index)
     .map((x) => x.cue);
 
-  return deepFreeze({ ...base, durationMs: finaleAt + finaleDuration, fallDurationMs: scaledFall, falls, cues: sorted });
+  const durationMs = finaleAt + finaleDuration;
+  const maxMs = options.mode === PresentationMode.Fast ? MAX_FAST_PRESENTATION_MS : MAX_NORMAL_PRESENTATION_MS;
+  const script = { ...base, durationMs, fallDurationMs: scaledFall, falls, cues: sorted };
+  // Scale every cue, fall and duration by the same factor, so order and shared times are preserved.
+  if (durationMs > maxMs) {
+    const factor = maxMs / durationMs;
+    const time = (ms) => Math.round(ms * factor);
+    const span = (ms) => Math.max(1, Math.round(ms * factor));
+    return deepFreeze({
+      ...script,
+      speed: script.speed * factor,
+      durationMs: Math.max(1, time(durationMs)),
+      fallDurationMs: span(script.fallDurationMs),
+      falls: falls.map((fall) => ({ ...fall, atMs: time(fall.atMs), durationMs: span(fall.durationMs) })),
+      cues: sorted.map((cue) => ({
+        ...cue,
+        atMs: time(cue.atMs),
+        ...(cue.durationMs === undefined ? {} : { durationMs: span(cue.durationMs) }),
+      })),
+    });
+  }
+
+  return deepFreeze(script);
 }
 
 /** PLACE: the stone is already drawn and persisted by the server; this only times its entrance. */
@@ -644,3 +671,4 @@ export function buildPlaceCue(stone, options) {
     durationMs: Math.round(options.timing.placeEntryMs * speed),
   });
 }
+

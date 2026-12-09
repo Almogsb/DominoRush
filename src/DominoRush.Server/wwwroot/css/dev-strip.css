@@ -1,4 +1,4 @@
-/* Dev sandbox strip on the game page. It stays hidden unless the server was started with --dev, or with --auth dev-users
+﻿/* Dev sandbox strip on the game page. It stays hidden unless the server was started with --dev, or with --auth dev-users
    (then it only shows the player name field). Kept apart from app.css and built only from its design tokens, so it
    follows any theme. The session note of the shared authentication modes lives here too. */
 
@@ -17,6 +17,8 @@
 .dev-strip-title { color: var(--color-topple-dark); letter-spacing: 0.08em; }
 .dev-strip-note { flex: 1 1 14rem; color: var(--color-muted); font-size: 0.85rem; }
 .dev-strip button { padding: 0.35rem 0.8rem; font-size: 0.9rem; }
+.dev-strip .dev-amount { color: var(--color-muted); font-size: 0.85rem; }
+.dev-strip .dev-amount-input { width: 6.5rem; padding: 0.35rem 0.5rem; font-size: 0.9rem; }
 .dev-strip-link { color: var(--color-accent-dark); font-weight: 700; }
 .dev-strip-link:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
 
@@ -36,3 +38,4 @@
 }
 .dev-user input:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
 .session-note { font-weight: 700; }
+

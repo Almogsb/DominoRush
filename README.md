@@ -1,4 +1,4 @@
-﻿# Domino Rush
+# Domino Rush
 
 Offline, dependency-free prototype of the Domino Rush PLACE / TOPPLE loop: Phase 0 guardrails, the Phase 1 vertical slice, Phase 2 combinations (Collection, Streak and Interaction combos, the Wild stone, the guaranteed/possible preview and versioned config snapshots), Phase 3 chain reactions (Fire, Lightning and Chain in a FIFO queue with hard caps), Phase 4 progression (Topple Charge, levels, capacity upgrades, Perfect Topple, Legacy items, the Freeze, Magnet and Legacy stones, the capped multiplier and the incentive simulation), Phase 5 hardening, and the visual and animation system of `docs/VISUAL_ANIMATION_REQUIREMENTS.md` (2.5D Canvas 2D presentation, Normal/Fast/Skip).
 
@@ -77,8 +77,8 @@ Start it with `run-dev-server.cmd`, then open:
   - combos and chain reactions: how often each combo pays per sequence length, and what combos and Fire, Lightning and Chain add per TOPPLE (sampled with the real rules, fixed seed);
   - an editor for every parameter: time per turn (minutes and seconds), starting turns and capacity, stone weights, unlock levels and rewards, Mystery outcome weights and ranges, combo tiers, rewards and priorities, Fire, Lightning and Chain rules (radius, targets, strength, eligible stones), reward value weights (what a Wild maximizes), sequence limits, safety caps and the TOPPLE pacing including the combo and reaction delays. The odds update while you type; invalid values are flagged with the same validation the game uses;
   - a seeded simulation that builds and topples sequences in memory with the real PLACE draw and TOPPLE resolver, with per-combo, Wild and per-reaction statistics (firings, depths, cap hits);
-  - dev player shortcuts: refill turns, place N stones (each costs a turn and is drawn exactly like a click), restart the dev player.
-- `http://localhost:5081/`, the game playing with the dev values, with a DEV strip (refill turns, +10 and +50 stones).
+  - dev player shortcuts: refill turns, grant N turns, place N stones (each costs a turn and is drawn exactly like a click), restart the dev player.
+- `http://localhost:5081/`, the game playing with the dev values, with a DEV strip (refill turns, a custom Amount with **Add turns** and **Place N**, and the +10/+50 presets).
 
 How it stays separate from the real game:
 
@@ -222,7 +222,7 @@ releases/                       release packages and their build output (gitigno
 | GET | `/dev/state` | Dev sandbox only: running dev config, production reference, odds analysis, dev player |
 | POST | `/dev/analyze`, `/dev/simulate` | Dev sandbox only, read-only: `{ "config" }` (+ `topples`, `stonesPerTopple`, `seed`) |
 | PUT | `/dev/config` | Dev sandbox only: `{ "expectedRevision", "config" }`; validates, saves and restarts the dev player |
-| POST | `/dev/player/refill`, `/dev/player/place-many`, `/dev/player/reset` | Dev sandbox only: `{ "expectedRevision" }` (+ `count`); revision checked |
+| POST | `/dev/player/refill`, `/dev/player/grant-turns`, `/dev/player/place-many`, `/dev/player/reset` | Dev sandbox only: `{ "expectedRevision" }` (+ `amount` or `count`); revision checked |
 | POST | `/upgrades/capacity` | Phase 4: `Idempotency-Key` header; body `{ "expectedRevision": n }`; spends Charge for one capacity step (`422 NotEnoughCharge`, `422 CapacityAtMaximum`) |
 | PUT | `/legacy-loadout` | Phase 4: `Idempotency-Key` header; body `{ "expectedRevision": n, "items": ["GoldenLegacy", ...] }`; only while the sequence is empty (`422 SequenceNotEmpty`), unknown, unowned, duplicate or too many items `400` |
 | POST | `/dev/incentive` | Dev sandbox only, read-only: `{ "config", "cycles" (at most 5000), "seed", "level"? }` |

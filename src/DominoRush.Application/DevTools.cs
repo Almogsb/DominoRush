@@ -800,6 +800,34 @@ public sealed class DevPlayerTools(GameContext context)
         return GameResult<DevPlayerView>.Ok(View(state));
     }
 
+    /// <summary>Adds turns to the dev wallet; raises capacity when the grant exceeds it.</summary>
+    public async Task<GameResult<DevPlayerView>> GrantTurnsAsync(string playerId, long expectedRevision, int amount, CancellationToken cancellationToken)
+    {
+        if (amount < 1 || amount > 10_000_000)
+        {
+            return GameErrors.Validation("amount must be between 1 and 10000000.");
+        }
+
+        await using var playerLock = await context.Repository.LockPlayerAsync(playerId, cancellationToken);
+        var (document, error) = await LoadAtRevisionAsync(playerId, expectedRevision, cancellationToken);
+        if (document is null)
+        {
+            return error!;
+        }
+
+        var wallet = TurnMath.Regenerate(document.State.TurnWallet, context.Clock.UtcNow);
+        int current = (int)Math.Min(int.MaxValue, (long)wallet.Current + amount);
+        int capacity = Math.Max(wallet.Capacity, current);
+        var state = document.State with
+        {
+            Revision = document.State.Revision + 1,
+            TurnWallet = wallet with { Current = current, Capacity = capacity },
+        };
+        InvariantGuard.Ensure(state);
+        await context.Repository.SaveAsync(document with { State = state }, document.State.Revision, cancellationToken);
+        return GameResult<DevPlayerView>.Ok(View(state));
+    }
+
     /// <summary>
     /// Runs the real PLACE rule up to <paramref name="count"/> times in one unit of work: each stone costs a
     /// turn and is drawn from its position's random context, exactly as a clicked PLACE would be.
