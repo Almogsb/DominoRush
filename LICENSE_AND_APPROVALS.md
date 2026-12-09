@@ -1,16 +1,18 @@
-# License and internal approval register
+# Dependency and license register
 
-> `free` or `open source` is not an approval. Do not use an item until the responsible internal workflow marks the exact version `APPROVED`.
+> **Policy change, 2026-12-09:** the product owner withdrew the internal approval gate. Development is open-world: public package sources, SDKs, tools, services and assets may be used under their own licenses. The `APPROVED` / `PENDING` rows below are historical records from the internal-pilot phase and no longer block work. Keep third-party notices current, review each license before shipping, and never commit secrets.
 
-## Rules
+## Working rules
 
-1. No public download or public package source.
-2. Record exact version, internal source, license, hash, owner and approval evidence.
-3. Code, build tools, database drivers, fonts, icons, images, music and sound are all dependencies.
-4. A transitive dependency requires the same review.
-5. Contributions or fixes sent outside the company require separate advance approval.
+1. Review the license of every new dependency and keep `THIRD_PARTY_NOTICES.md` current.
+2. Pin exact versions in project files where practical; record the SDK and runtime used for a release.
+3. Never commit secrets, keys, player data, backups or `.env` files.
+4. Prefer built-in framework and browser capabilities when they are sufficient.
+5. Record third-party code and assets in the repository, not only in a build machine.
 
-## Register
+## Historical register (2026-12-07 to 2026-12-09)
+
+The rows below record the internal-pilot review. They are kept for history; they are not a gate.
 
 | Component/asset | Exact version | Purpose | Internal source | License | SHA-256 | Approval owner/evidence | Status |
 |---|---|---|---|---|---|---|---|
@@ -50,10 +52,12 @@
 | 2026-12-08 | Phase 6 database readiness | No new component and nothing contacted. Player saves became a compare-and-swap on the loaded revision with a retry from a fresh load (ADR-0011), proven with an in-memory reference model of a shared store (REPO-09, DBR-01); `docs/db/postgresql-schema.sql` is a design document only. The generic database row was replaced by three `PENDING` requests from the product owner: a managed PostgreSQL service (Supabase as the candidate), PostgreSQL access from .NET (Npgsql or the provider's HTTP interface) and a public domain, DNS and hosting (Vercel as the candidate). None may be used, downloaded or contacted before approval. |
 | 2026-12-08 | Phase 6 identity and internal shared host | No new component. Authentication (`dev-users` and a built-in JWT validator for RS256, ES256 and HS256 using the runtime's cryptography), TLS (Kestrel HTTPS with a certificate from the Windows certificate store or a PFX), host filtering, forwarded headers and rate limiting (the ASP.NET Core `RateLimiting` middleware) come from the approved SDK 10.0.403 and its shared runtime `Microsoft.AspNetCore.App` 10.0.14. `Microsoft.AspNetCore.Authentication.JwtBearer`, `OpenIdConnect` and `Negotiate` are not in the SDK and were not added; no browser sign-in library was added. Signing keys are read from a local JWKS file, never fetched. New `PENDING` rows: an identity provider (Microsoft Entra ID or Supabase Auth as candidates), an internal-CA certificate with the DNS name, and an internal network host with its firewall opening. Nothing was contacted. |
 
+| 2026-12-09 | Open-world development | The product owner withdrew the internal approval gate and authorised public sources, packages, services and tools under their own licenses. The remaining `PENDING` rows above are reclassified as implementation work, not blockers. The SDK 10.0.403 was installed locally and the full suite passed on it (214/214). |
+
 ## Prototype policy
 
-Until the first two rows are approved, only planning files may be created. After approval, Phase 0 may use built-in framework/browser APIs. Do not add third-party runtime libraries merely for convenience.
+The prototype is developed in the open world. Built-in framework and browser APIs remain preferred, but a third-party package or service may be added when it clearly helps; review its license, pin the version and record it in `THIRD_PARTY_NOTICES.md`.
 
 ## Domain/hosting statement
 
-The local prototype uses `localhost` and needs no purchased domain. An internal shared deployment must use organizational DNS/certificates. A public domain, public hosting, store account or public certificate is not assumed to be free and is outside MVP scope.
+The game can run on `localhost` or a public host. A public deployment still needs an owned domain, TLS, privacy terms and hosting; those are product and operations tasks, not approvals.

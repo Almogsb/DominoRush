@@ -44,9 +44,9 @@
 - Splitter/branching tracks.
 - Production database (the architecture is ready, ADR-0011; the adapter waits for an approved database service and driver, with Supabase as the owner's candidate) and an approved identity provider with a browser sign-in client (authentication is built in, ADR-0013; Microsoft Entra ID or Supabase Auth are the candidates).
 
-## Mandatory approval unknowns
+## Development environment (open world, 2026-12-09)
 
-The exact approved SDK, test framework, database and deployment environment are not established by this pack. Do not infer approval from license or vendor. Resolve them through the responsible internal process and record evidence in the register.
+The product owner withdrew the internal approval gate. The SDK, tools, packages, services and assets may come from public sources under their own licenses. The SDK pinned by `global.json` (10.0.403) is installed and the full suite passes on it. A new dependency still needs a license review and a `THIRD_PARTY_NOTICES.md` entry, and secrets, player data and backups never enter the repository.
 
 ## Phase 4 prototype balance (config v4, configurable, not final)
 

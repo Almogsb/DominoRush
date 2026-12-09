@@ -1,0 +1,37 @@
+name: verify
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    # The project pins SDK 10.0.403 and runs the full offline-friendly suite,
+    # including Edge presentation specs and the release install/rollback specs.
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install the pinned .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.403'
+
+      - name: Show toolchain
+        shell: powershell
+        run: |
+          dotnet --version
+          $PSVersionTable.PSVersion
+          $edge = "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe"
+          if (Test-Path $edge) { (Get-Item $edge).VersionInfo.FileVersion }
+
+      - name: Verify
+        shell: powershell
+        run: .\scripts\offline-check.ps1

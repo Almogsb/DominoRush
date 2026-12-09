@@ -19,14 +19,14 @@ Offline, dependency-free prototype of the Domino Rush PLACE / TOPPLE loop: Phase
 
 ## Prerequisites
 
-- .NET SDK **10.0.403** at `C:\Program Files\dotnet`, pinned by `global.json` with `rollForward: disable`. It must match the `APPROVED` register row.
-- Windows PowerShell 5.1 and Microsoft Edge from the installed image. The spec runner starts this exact Edge version headless for the browser presentation specs (VIS-03); set `DOMINORUSH_EDGE` if `msedge.exe` is not in the default location.
-- No package manager, no package source, no network access.
+- .NET SDK **10.0.403**, pinned by `global.json` with `rollForward: disable`. The build is reproducible on that exact SDK; other SDKs need a temporary override or a `global.json` update.
+- Windows PowerShell 5.1 and Microsoft Edge. The spec runner starts the installed Edge headless for the browser presentation specs (VIS-03); set `DOMINORUSH_EDGE` if `msedge.exe` is not in the default location.
+- Network access is optional. With the pinned SDK and no package references the build restores nothing; `scripts\offline-env.ps1` can black-hole HTTP(S) for a fully offline run.
 
 ## Commands (from the repository root)
 
 ```powershell
-# Full offline check: approval inventory, clean restore/build, spec runner, URL/CDN/font scan
+# Full verification: dependency inventory, clean restore/build, spec runner, URL/CDN/font scan
 powershell -ExecutionPolicy Bypass -File scripts\offline-check.ps1
 
 # Run the local prototype on localhost only, then open http://localhost:5080/

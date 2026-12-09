@@ -1,4 +1,4 @@
-# Offline check (G-05): approval inventory -> clean offline restore/build -> assets inventory ->
+﻿# Verification check: dependency inventory -> clean offline restore/build -> assets inventory ->
 # spec runner -> URL/CDN/font scan. Exits non-zero if any stage fails.
 #   powershell -ExecutionPolicy Bypass -File scripts\offline-check.ps1
 [CmdletBinding()]
@@ -27,12 +27,12 @@ function Invoke-Stage([string]$Name, [string]$Display, [scriptblock]$Action) {
     $stages.Add([pscustomobject]@{ Stage = $Name; ExitCode = $code; Seconds = [math]::Round($watch.Elapsed.TotalSeconds, 1) })
 }
 
-Write-Host "Domino Rush offline check, repository $root"
+Write-Host "Domino Rush verification check, repository $root"
 Write-Host "SDK (global.json): $(& dotnet --version)"
 Write-Host "Telemetry opt-out=$env:DOTNET_CLI_TELEMETRY_OPTOUT, workload update check disabled=$env:DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE, HTTP(S)_PROXY=$env:HTTPS_PROXY (black hole), NO_PROXY=$env:NO_PROXY"
 Write-Host 'Note: this script does not disconnect the network adapter; it removes every package source and black-holes HTTP(S).'
 
-Invoke-Stage 'Approval inventory (static)' 'scripts\approval-inventory.ps1' {
+Invoke-Stage 'Dependency inventory (static)' 'scripts\approval-inventory.ps1' {
     & (Join-Path $PSScriptRoot 'approval-inventory.ps1') -Root $root
 }
 
@@ -44,7 +44,7 @@ Invoke-Stage 'Clean offline restore + build' 'dotnet build DominoRush.slnx -c Re
     & dotnet build DominoRush.slnx -c Release --disable-build-servers -nodeReuse:false -v:minimal
 }
 
-Invoke-Stage 'Approval inventory (restored assets)' 'scripts\approval-inventory.ps1 -AfterBuild' {
+Invoke-Stage 'Dependency inventory (restored assets)' 'scripts\approval-inventory.ps1 -AfterBuild' {
     & (Join-Path $PSScriptRoot 'approval-inventory.ps1') -Root $root -AfterBuild
 }
 
@@ -64,6 +64,7 @@ foreach ($stage in $stages) {
 }
 
 $failed = @($stages | Where-Object { $_.ExitCode -ne 0 }).Count
-Write-Host ("Offline check: {0} of {1} stages passed" -f ($stages.Count - $failed), $stages.Count)
+Write-Host ("Verification check: {0} of {1} stages passed" -f ($stages.Count - $failed), $stages.Count)
 if ($failed -gt 0) { exit 1 }
 exit 0
+

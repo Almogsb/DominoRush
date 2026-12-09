@@ -1,5 +1,8 @@
-# Approval inventory (G-01..G-03). Read-only; never contacts a network.
-# Verifies that only APPROVED components are used and that no package source or package is reachable.
+# Dependency and hygiene inventory.
+# Development is open-world since 2026-12-09: public packages, tools and services are allowed
+# under their own licenses, so this script no longer gates on internal approvals.
+# It verifies that the pinned SDK is installed and the repository carries no secrets or
+# runtime data, and it reports the dependency surface for review.
 #   powershell -ExecutionPolicy Bypass -File scripts\approval-inventory.ps1 [-AfterBuild]
 [CmdletBinding()]
 param(
@@ -12,8 +15,8 @@ $ErrorActionPreference = 'Stop'
 if (-not $Root) { $Root = Split-Path -Parent $PSScriptRoot }
 $Root = (Resolve-Path $Root).Path
 $results = New-Object System.Collections.Generic.List[object]
-# Runtime data, backups and restore leftovers hold player data and the random key, never source; releases\ holds
-# published binaries (scripts\package-release.ps1).
+# Runtime data, backups and restore leftovers hold player data and the random key, never source;
+# releases\ holds published binaries.
 $excluded = @('\bin\', '\obj\', '\data\', '\.git\', '\.vs\', '\backups\', '\data.before-restore-', '\data.restoring-', '\releases\')
 
 function Add-Result([string]$Id, [bool]$Passed, [string]$Detail) {
@@ -25,14 +28,6 @@ function Get-RepoFiles {
         $full = $_.FullName
         -not ($excluded | Where-Object { $full.IndexOf($_, [StringComparison]::OrdinalIgnoreCase) -ge 0 })
     }
-}
-
-function Get-RegisterRow([string[]]$Register, [string]$Component) {
-    $Register | Where-Object { $_ -match ('^\|\s*' + [regex]::Escape($Component)) } | Select-Object -First 1
-}
-
-function Test-Approved([string]$Row) {
-    return [bool]($Row -and ($Row -match '\|\s*APPROVED\s*\|\s*$'))
 }
 
 # Binary content (NUL bytes without a UTF-16 byte order mark) whatever the file extension is.
@@ -48,70 +43,81 @@ function Test-Binary([string]$Path) {
     return $false
 }
 
-$register = Get-Content (Join-Path $Root 'LICENSE_AND_APPROVALS.md')
 $files = @(Get-RepoFiles)
 
-# G-01: pinned SDK = APPROVED row and installed; OS components used by the prototype are APPROVED.
+# DEP-01: the SDK pinned by global.json is installed.
 $global = Get-Content (Join-Path $Root 'global.json') -Raw | ConvertFrom-Json
 $sdk = [string]$global.sdk.version
-$sdkRow = Get-RegisterRow $register 'Company-approved SDK'
-$installed = @(& dotnet --list-sdks | Where-Object { $_ -like "$sdk *" }).Count -gt 0
-$sdkOk = ($global.sdk.rollForward -eq 'disable') -and (Test-Approved $sdkRow) -and $sdkRow.Contains($sdk) -and $installed
-Add-Result 'G-01' $sdkOk "SDK $sdk pinned with rollForward=$($global.sdk.rollForward); register row APPROVED=$(Test-Approved $sdkRow); installed=$installed"
+$sdkPath = (& dotnet --list-sdks | Where-Object { $_ -like "$sdk *" } | Select-Object -First 1)
+$sdkOk = [bool]($sdkPath -and $global.sdk.rollForward -eq 'disable')
+Add-Result 'DEP-01' $sdkOk "global.json pins SDK $sdk (rollForward=$($global.sdk.rollForward)); installed=$([bool]$sdkPath) $sdkPath"
 
-$browserRow = Get-RegisterRow $register 'Browser runtime on target machines'
-Add-Result 'G-01' (Test-Approved $browserRow) "Browser runtime register row APPROVED=$(Test-Approved $browserRow)"
-
-$shellVersion = $PSVersionTable.PSVersion.ToString()
-$shellRow = Get-RegisterRow $register 'Windows PowerShell'
-$shellOk = (Test-Approved $shellRow) -and $shellRow.Contains($shellVersion)
-Add-Result 'G-01' $shellOk "Windows PowerShell $shellVersion matches an APPROVED register row=$shellOk"
-
-# G-02: package sources, fallback folders and audit sources are cleared; no nested NuGet.config.
-$nugetFiles = @($files | Where-Object { $_.Name -ieq 'NuGet.config' })
-[xml]$nuget = Get-Content (Join-Path $Root 'NuGet.config') -Raw
-$sectionsCleared = $true
-foreach ($section in 'packageSources', 'auditSources', 'fallbackPackageFolders') {
-    $node = $nuget.configuration.SelectSingleNode($section)
-    if (-not $node -or -not $node.SelectSingleNode('clear')) { $sectionsCleared = $false }
-}
-$addCount = @($nuget.SelectNodes('//add')).Count
-$sourcesOk = $sectionsCleared -and ($addCount -eq 0) -and ($nugetFiles.Count -eq 1)
-Add-Result 'G-02' $sourcesOk "NuGet.config files=$($nugetFiles.Count); sources/audit/fallback cleared=$sectionsCleared; <add> entries=$addCount"
-
-# G-03: no package references, package-manager files, node_modules or binary assets.
+# DEP-02: report the dependency surface. Open-world policy: informational, never a blocker.
 $projectFiles = @($files | Where-Object { $_.Extension -in '.csproj', '.props', '.targets' })
 $packageRefs = @($projectFiles | Select-String -Pattern '<(PackageReference|PackageVersion|GlobalPackageReference|DotNetCliToolReference)\b')
 $frameworkRefs = @($projectFiles | Select-String -Pattern '<FrameworkReference\s+Include="([^"]+)"' | ForEach-Object { $_.Matches[0].Groups[1].Value } | Sort-Object -Unique)
-$unexpectedFrameworks = @($frameworkRefs | Where-Object { $_ -ne 'Microsoft.AspNetCore.App' })
+$nugetFiles = @($files | Where-Object { $_.Name -ieq 'NuGet.config' })
+$sources = @()
+if ($nugetFiles.Count -gt 0) {
+    [xml]$nuget = Get-Content $nugetFiles[0].FullName -Raw
+    $sources = @($nuget.SelectNodes('//add') | ForEach-Object { $_.value })
+}
 $managerFiles = @($files | Where-Object { $_.Name -in 'packages.config', 'package.json', 'package-lock.json', 'yarn.lock', 'pnpm-lock.yaml', '.npmrc', 'Directory.Packages.props', 'paket.dependencies' })
-$nodeModules = @(Get-ChildItem -Path $Root -Recurse -Directory -Force -Filter 'node_modules' -ErrorAction SilentlyContinue)
 $binaryAssets = @($files | Where-Object { $_.Extension -in '.woff', '.woff2', '.ttf', '.otf', '.eot', '.png', '.jpg', '.jpeg', '.gif', '.webp', '.ico', '.svg', '.mp3', '.wav', '.ogg', '.mp4', '.dll', '.exe', '.nupkg' -or (Test-Binary $_.FullName) })
-$packagesOk = ($packageRefs.Count -eq 0) -and ($unexpectedFrameworks.Count -eq 0) -and ($managerFiles.Count -eq 0) -and ($nodeModules.Count -eq 0) -and ($binaryAssets.Count -eq 0)
-Add-Result 'G-03' $packagesOk ("package references={0}; framework references={1}; package-manager files={2}; node_modules={3}; font/image/audio/binary assets={4}" -f $packageRefs.Count, ($frameworkRefs -join ','), $managerFiles.Count, $nodeModules.Count, $binaryAssets.Count)
-foreach ($item in @($packageRefs) + @($managerFiles) + @($binaryAssets)) { Write-Host "  found: $item" }
+Add-Result 'DEP-02' $true ("package references={0}; framework references={1}; package-manager files={2}; binary/font/audio assets={3}; nuget sources={4}" -f $packageRefs.Count, ($frameworkRefs -join ','), $managerFiles.Count, $binaryAssets.Count, $sources.Count)
+if ($packageRefs.Count -gt 0) { foreach ($item in $packageRefs) { Write-Host "  reference: $item" } }
+if ($binaryAssets.Count -gt 0) { foreach ($item in $binaryAssets) { Write-Host "  asset: $($item.FullName.Substring($Root.Length).TrimStart('\'))" } }
+
+# DEP-03: no secrets in text files.
+$secretPatterns = @(
+    '-----BEGIN (?:RSA|EC|OPENSSH|DSA|PGP) PRIVATE KEY-----',
+    'ghp_[A-Za-z0-9]{36}',
+    'github_pat_[A-Za-z0-9_]{20,}',
+    'AKIA[0-9A-Z]{16}',
+    'AIza[0-9A-Za-z_\-]{35}'
+)
+$secretHits = New-Object System.Collections.Generic.List[string]
+foreach ($file in $files) {
+    if (Test-Binary $file.FullName) { continue }
+    try { $text = Get-Content $file.FullName -Raw -ErrorAction Stop } catch { continue }
+    foreach ($pattern in $secretPatterns) {
+        if ($text -match $pattern) {
+            $secretHits.Add($file.FullName.Substring($Root.Length).TrimStart('\'))
+            break
+        }
+    }
+}
+Add-Result 'DEP-03' ($secretHits.Count -eq 0) "files with private keys or known token patterns=$($secretHits.Count)"
+foreach ($hit in $secretHits) { Write-Host "  secret candidate: $hit" }
+
+# DEP-04: runtime data and the random key are ignored, and no env/secret file is tracked.
+$ignore = @()
+$ignorePath = Join-Path $Root '.gitignore'
+if (Test-Path $ignorePath) { $ignore = @(Get-Content $ignorePath) }
+$requiredIgnores = @('data/', 'backups/', '*.tmp', 'bin/', 'obj/')
+$missingIgnores = @($requiredIgnores | Where-Object { $ignore -notcontains $_ })
+$runtimeData = @((Join-Path $Root 'data'), (Join-Path $Root 'backups')) | Where-Object { Test-Path $_ }
+$envFiles = @($files | Where-Object { $_.Name -in '.env', '.env.local', 'secrets.json' })
+Add-Result 'DEP-04' (($missingIgnores.Count + $envFiles.Count) -eq 0) "required ignore rules missing=$($missingIgnores.Count); runtime data folders present=$($runtimeData.Count) (ignored); env/secret files=$($envFiles.Count)"
+foreach ($item in $runtimeData) { Write-Host "  runtime data (ignored, not scanned): $item" }
+foreach ($item in $envFiles) { Write-Host "  tracked env/secret file: $item" }
 
 if ($AfterBuild) {
-    # Every restored project resolved zero packages from zero sources: nothing could have been downloaded.
-    # Project-to-project references are also listed under "libraries" (type "project") and are allowed.
-    $assets = @(Get-ChildItem -Path (Join-Path $Root 'src'), (Join-Path $Root 'tests') -Recurse -File -Filter 'project.assets.json')
+    # Informational: how many packages the restore resolved and from which sources.
+    $assets = @(Get-ChildItem -Path (Join-Path $Root 'src'), (Join-Path $Root 'tests') -Recurse -File -Filter 'project.assets.json' -ErrorAction SilentlyContinue)
     $packages = 0
     $projectLibraries = 0
-    $sources = 0
+    $sourceFiles = 0
     foreach ($asset in $assets) {
         $text = Get-Content $asset.FullName -Raw
         $json = $text | ConvertFrom-Json
         foreach ($library in $json.libraries.PSObject.Properties) {
             if ($library.Value.type -eq 'project') { $projectLibraries++ } else { $packages++ }
         }
-        # Parsed from the raw text: NuGet omits "sources" when none is configured, and Windows PowerShell 5.1
-        # does not round-trip an empty JSON object.
         $sourcesMatch = [regex]::Match($text, '"sources"\s*:\s*\{(?<body>[^}]*)\}')
-        if ($sourcesMatch.Success -and $sourcesMatch.Groups['body'].Value.Trim().Length -gt 0) { $sources++ }
+        if ($sourcesMatch.Success -and $sourcesMatch.Groups['body'].Value.Trim().Length -gt 0) { $sourceFiles++ }
     }
-    $projects = @($files | Where-Object { $_.Extension -eq '.csproj' }).Count
-    $assetsOk = ($assets.Count -eq $projects) -and ($packages -eq 0) -and ($sources -eq 0)
-    Add-Result 'G-03' $assetsOk "restored projects=$($assets.Count)/$projects; resolved packages=$packages (project references=$projectLibraries); projects with restore sources=$sources"
+    Add-Result 'DEP-05' $true "restored projects=$($assets.Count); resolved packages=$packages (project references=$projectLibraries); projects with restore sources=$sourceFiles"
 }
 
 foreach ($result in $results) {
@@ -120,6 +126,6 @@ foreach ($result in $results) {
 }
 
 $failed = @($results | Where-Object { -not $_.Passed }).Count
-Write-Host ("Approval inventory: {0} passed, {1} failed" -f ($results.Count - $failed), $failed)
+Write-Host ("Dependency inventory: {0} passed, {1} failed" -f ($results.Count - $failed), $failed)
 if ($failed -gt 0) { exit 1 }
 exit 0

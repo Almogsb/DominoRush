@@ -1,12 +1,12 @@
-# Copilot repository instructions — Domino Rush
+﻿# Copilot repository instructions — Domino Rush
 
 ## Non-negotiable constraints
 
 - Read `COPILOT_BUILD_SPEC_HE.md` before changing code.
-- The environment is offline. Never browse, curl, clone, fetch, install, restore from, or reference a public source.
-- Never add a package, SDK, tool, CDN, font, image, audio file, telemetry service, database driver, or SaaS integration unless its exact version is marked `APPROVED` in `LICENSE_AND_APPROVALS.md` and is available from an approved internal source.
-- Prefer installed framework and browser capabilities. No external JavaScript framework is required for the prototype.
-- Do not invent approval status. `free`, `open source`, `Microsoft`, or `public domain` does not by itself mean internally approved.
+- Development is open-world (product owner decision, 2026-12-09): public sources, packages, services and tools are allowed under their own licenses.
+- Prefer built-in framework and browser capabilities when they are sufficient. A new dependency must justify itself, be pinned where practical and be recorded in `THIRD_PARTY_NOTICES.md`.
+- Never commit secrets, keys, player data, backups or `.env` files.
+- Review the license of every new dependency before shipping.
 - Game outcomes are host/server authoritative. The browser sends intents, not rewards or stone types.
 - `PLACE` consumes exactly one turn and persists one stone.
 - `TOPPLE` is free, precomputes and persists the complete outcome, grants rewards exactly once, and resets the active sequence only after successful commit.
@@ -15,7 +15,7 @@
 - Browser presentation code (`wwwroot/js/presentation`, `render`, `shared`) only presents committed results: no API client, network, storage, clocks or unseeded randomness, and the presentation layer never imports a renderer (VIS-02). UI components (`wwwroot/js/ui`) follow the same rules but may use the DOM and timers. Stone visuals live in the visual theme, keyed by `visualToken`.
 - `Mystery` outcomes are strictly positive; config validation must reject zero or negative outcomes.
 - Keep economy values in versioned config, not code.
-- No real-money purchases, ads, public hosting, chat, friends graph or Splitter. Quests, seasons, the timing skill game and asynchronous attacks are in scope only as defined in `docs/ASYNC_BATTLES_AND_PROGRESSION_SPEC.md` (product owner decision, see `docs/ASYNC_BATTLES_PLAN.md`).
+- Product scope follows `docs/ROADMAP.md` and GitHub milestones. A larger feature (groups/social, Splitter, events, engine work) needs a written spec and acceptance tests before code; it is no longer blocked by an approval.
 
 ## Development behavior
 
@@ -24,9 +24,9 @@
 3. Keep Domain free of I/O and current-time/random globals; inject `IClock` and random streams.
 4. Persist with atomic writes and return saved replays.
 5. Do not leave core behavior as TODO or placeholder.
-6. If blocked by an unapproved dependency, add a `PENDING` row and implement a built-in alternative if possible; otherwise stop that task.
-7. Run offline build, spec tests, URL scan and approval inventory before declaring a phase complete.
-8. Report exact commands, passed/failed counts and remaining approval gates. Never claim a test ran if it did not.
+6. If a dependency or external service is the simplest sound option, use it, review its license and record it.
+7. Run the build, spec tests, URL scan and dependency inventory before declaring a phase complete.
+8. Report exact commands, passed/failed counts and open issues. Never claim a test ran if it did not.
 
 ## Code style
 
@@ -35,4 +35,5 @@
 - Stable IDs and deterministic tie-breaks.
 - Structured errors without stack traces in client responses.
 - Comments explain invariants and reasons, not obvious syntax.
-- UI and visual work in every phase follows `docs/UI_STYLE_GUIDE.md`: build screens from its tokens and components (outlined display lettering, raised buttons, wood and paper panels, ribbon titles). Never copy the reference game's assets or names, and never add shop, price, ad or social elements.
+- UI and visual work follows `docs/UI_STYLE_GUIDE.md`: build screens from its tokens and components (outlined display lettering, raised buttons, wood and paper panels, ribbon titles). Never copy the reference game's assets or names; keep shop, price and ad elements out unless the roadmap explicitly adds them.
+

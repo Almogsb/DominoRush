@@ -3,6 +3,7 @@
 Complete tasks in order. Do not start a phase while its exit criteria fail.
 
 > Open work is now tracked as GitHub issues. See `docs/ROADMAP.md` for the staged plan and `STATUS.md` for the current snapshot; this file remains the historical execution record.
+> 2026-12-09: the product owner withdrew the internal approval gate. Development is open-world; the `PENDING` items below are implementation tasks, not blockers.
 
 ## Phase 0 — guardrails and skeleton
 

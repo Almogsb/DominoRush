@@ -17,7 +17,7 @@ is `docs/ROADMAP.md`; the historical execution record is `TASKS.md`.
 |---|---|
 | M1 - Baseline and verification | Repository baseline, approved build environment, CI |
 | M2 - Hardening and release candidate | Close Phase 5 evidence gaps, package an RC |
-| M3 - Shared pilot enablement | Approval-gated Phase 6 work |
+| M3 - Shared pilot enablement | Database, identity, DNS/TLS, host, service and signing |
 | M4 - Gameplay and content | Balance decisions and the deferred feature backlog |
 | M5 - Public production readiness | Legal, privacy and public hosting |
 
@@ -29,18 +29,19 @@ is `docs/ROADMAP.md`; the historical execution record is `TASKS.md`.
 | `priority:P0` | Blocks all verification |
 | `priority:P1` | Next milestone |
 | `priority:P2` | Later |
-| `status:blocked` | Waiting on an approval, a credential or an external input |
+| `status:blocked` | Waiting on a credential, a host or another external input (no approval gate) |
+| `status:ready` | Ready to pick up; no external blocker |
 | `status:needs-decision` | Needs a product-owner decision |
-| `status:out-of-scope` | Outside the agreed scope until the owner reopens it |
+| `status:out-of-scope` | No longer used after the 2026-12-09 open-world policy; kept for history |
 | `balance` | A question from `docs/BALANCING_TODO.md` |
 
 ## Issue lifecycle
 
 1. The issue states the outcome and the acceptance criteria. For a balance question it names the
-   default and the config key. For an approval item it names the register row.
+   default and the config key. For a deployment item it names the host, credential or service.
 2. Work happens on a branch. Code changes include the spec that proves them.
 3. The pull request links the issue (`Closes #N`) and lists the verification that ran.
-4. A failing spec, approval inventory or URL scan blocks the merge.
+4. A failing spec, dependency inventory or URL scan blocks the merge.
 5. When merged, the issue is closed and `STATUS.md` is updated if the state changed.
 
 ## Verification
@@ -70,3 +71,4 @@ approved Edge build and no network.
   and the next actions. Update it when a milestone starts or a blocker clears.
 - Do not rewrite `TASKS.md` history. Tick a box only when its evidence exists.
 - Issue comments carry decisions and evidence links; the roadmap stays a plan.
+
