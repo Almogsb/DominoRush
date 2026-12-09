@@ -59,12 +59,16 @@ Exit criteria:
 ### M3 - Shared pilot enablement
 
 Objective: turn the loopback pilot into a shared deployment. These are now implementation and
-operations tasks; the internal approval gate no longer applies.
+operations tasks; the internal approval gate no longer applies. The storage work starts with
+`docs/STORAGE_ADAPTER_PLAN.md` and #21-#23.
 
 | Issue | Work item |
 |---|---|
 | #8 | Database adapter (PostgreSQL/Supabase) and one-time data export |
 | #9 | Identity provider integration |
+| #21 | Storage step 1: decouple the audit ledger from the file repository |
+| #22 | Storage step 2: SQLite adapter + REPO-10/DBR-02 |
+| #23 | Storage steps 3-4: PostgreSQL adapter, migration and shared pilot |
 | #10 | DNS name and TLS certificate |
 | #11 | Network host, service account and firewall opening |
 | #12 | Unattended Windows service or scheduled start |

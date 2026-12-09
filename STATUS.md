@@ -30,8 +30,7 @@ record it in `THIRD_PARTY_NOTICES.md`; never commit secrets, player data or back
 
 The roadmap is `docs/ROADMAP.md`; the issue board is the source of truth.
 
-1. **M3 - deployment:** database adapter (#8), identity provider (#9), DNS/TLS (#10), host (#11),
-   unattended service (#12), signed packages (#13).
+1. **M3 - deployment:** start with storage #21 (decouple audit), #22 (SQLite adapter), #23 (PostgreSQL + migration), then identity (#9), DNS/TLS (#10), host (#11), unattended service (#12), signed packages (#13).
 2. **M4 - product:** balance decision B-13 (#14), balance pass (#15), groups/social (#16),
    Splitter (#17), events (#18), engine-only rendering (#20).
 3. **M2 - hardening:** protection at rest (#6), SAST/SCA (#7).
