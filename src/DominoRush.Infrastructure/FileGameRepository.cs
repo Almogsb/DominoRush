@@ -1,4 +1,4 @@
-using System.Collections.Concurrent;
+﻿using System.Collections.Concurrent;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
@@ -25,7 +25,7 @@ internal static class PersistenceJson
 /// <c>local-player.json</c>, <c>players/{playerId}/state.json</c> (+ <c>.bak</c>) and
 /// <c>players/{playerId}/runs/{runId}.json</c> (immutable).
 /// </summary>
-public sealed class FileGameRepository : IGameRepository
+public sealed class FileGameRepository : IGameRepository, IStorageLayout
 {
     private const string LocalPlayerFile = "local-player.json";
     private readonly string _root;
@@ -40,6 +40,8 @@ public sealed class FileGameRepository : IGameRepository
         _diagnostics = diagnostics ?? (_ => { });
         Directory.CreateDirectory(_root);
     }
+
+    public string DataDirectory => _root;
 
     public async Task<IAsyncDisposable> LockPlayerAsync(string playerId, CancellationToken cancellationToken)
     {

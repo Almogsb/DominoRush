@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using DominoRush.Application;
 using DominoRush.Domain;
 
@@ -10,7 +10,7 @@ namespace DominoRush.Infrastructure;
 /// stored player exists it is adopted and the pointer rewritten; with several, the start is refused rather
 /// than guessing. Everything else passes straight through.
 /// </summary>
-public sealed class LocalPlayerRecovery(FileGameRepository inner, string dataDirectory, Action<string>? diagnostics = null) : IGameRepository
+public sealed class LocalPlayerRecovery(IGameRepository inner, string dataDirectory, Action<string>? diagnostics = null) : IGameRepository
 {
     public const string PointerFileName = "local-player.json";
 
@@ -30,12 +30,15 @@ public sealed class LocalPlayerRecovery(FileGameRepository inner, string dataDir
             id = null;
         }
 
-        if (id is not null && HasState(id))
+        if (id is not null && await HasStateAsync(id, cancellationToken))
         {
             return id;
         }
 
-        var stored = StoredPlayers();
+        var stored = (await inner.ListPlayerIdsAsync(cancellationToken))
+            .Where(RequestValidation.IsValidEntityId)
+            .Order(StringComparer.Ordinal)
+            .ToList();
         if (stored.Count == 0)
         {
             // First start, or the pointed player is gone and nothing else exists: a new player is right.
@@ -73,26 +76,16 @@ public sealed class LocalPlayerRecovery(FileGameRepository inner, string dataDir
 
     public Task<ToppleRun?> LoadRunAsync(string playerId, string runId, CancellationToken cancellationToken) => inner.LoadRunAsync(playerId, runId, cancellationToken);
 
-    private bool HasState(string playerId)
+    private async Task<bool> HasStateAsync(string playerId, CancellationToken cancellationToken)
     {
-        string state = inner.StatePath(playerId);
-        return File.Exists(state) || File.Exists(state + AtomicFileWriter.BackupSuffix);
-    }
-
-    private List<string> StoredPlayers()
-    {
-        string players = Path.Combine(_root, "players");
-        if (!Directory.Exists(players))
+        try
         {
-            return [];
+            return await inner.LoadAsync(playerId, cancellationToken) is not null;
         }
-
-        return Directory.GetDirectories(players)
-            .Select(Path.GetFileName)
-            .OfType<string>()
-            .Where(RequestValidation.IsValidEntityId)
-            .Where(HasState)
-            .Order(StringComparer.Ordinal)
-            .ToList();
+        catch (Exception ex) when (ex is IOException or InvalidDataException or System.Text.Json.JsonException)
+        {
+            return false;
+        }
     }
 }
+

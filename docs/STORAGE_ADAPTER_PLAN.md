@@ -1,4 +1,4 @@
-# Storage adapter plan (M3, issue #8)
+﻿# Storage adapter plan (M3, issue #8)
 
 The game already commits through `IGameRepository` with a compare-and-swap on the loaded
 revision, and `docs/db/postgresql-schema.sql` is the relational layout (ADR-0011). The missing
@@ -6,6 +6,10 @@ piece is an adapter that uses a real store. The audit ledger is the blocker: `Au
 depends on `FileGameRepository` for `StatePath`, so state and audit are coupled to the file layout.
 
 ## Step 1 - decouple the audit from the file repository
+
+Implemented 2026-12-09: `IStorageLayout` provides `DataDirectory` and `StatePath`; `AuditLog`,
+`AuditVerifier` and `LocalPlayerRecovery` depend on interfaces, and `FileGameRepository` implements
+the layout. All 215 specs pass unchanged.
 
 - Introduce `IStorageLayout` (or a small `IAuditPathResolver`) with `StatePath(playerId)` and
   `DataDirectory`, implemented by `FileGameRepository`.

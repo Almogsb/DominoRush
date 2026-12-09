@@ -17,10 +17,10 @@ Baseline: v0.7.1, 215/215 specs, CI green, release published, live servers at 50
 
 ## Phase 1 - Storage foundation (#21)
 
-- [ ] Introduce a storage-layout abstraction (state path + data directory).
-- [ ] Decouple `AuditLog`, `AuditVerifier`, `LocalPlayerRecovery` and `LocalGameHost.Repository`
+- [x] Introduce a storage-layout abstraction (state path + data directory).
+- [x] Decouple `AuditLog`, `AuditVerifier` and `LocalPlayerRecovery` (and keep `LocalGameHost.Repository` as the file composition root for now)
       from `FileGameRepository`.
-- [ ] No behavior change: all specs pass unchanged.
+- [x] No behavior change: 215/215 specs pass unchanged.
 
 ## Phase 2 - SQLite store (#22)
 

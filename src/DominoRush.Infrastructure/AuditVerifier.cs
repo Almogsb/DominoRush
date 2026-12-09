@@ -1,4 +1,4 @@
-using System.Text;
+﻿using System.Text;
 using System.Text.Json;
 using DominoRush.Application;
 using DominoRush.Domain;
@@ -45,7 +45,7 @@ public sealed record AuditReport(
 /// Charge into capacity; a Loadout change moves no balance) and that the newest record describes the committed
 /// state. Torn or unreadable lines never stop the check.
 /// </summary>
-public sealed class AuditVerifier(FileGameRepository repository, AuditLog audit)
+public sealed class AuditVerifier(IGameRepository repository, AuditLog audit)
 {
     public async Task<AuditReport> VerifyAsync(string playerId, CancellationToken cancellationToken)
     {

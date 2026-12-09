@@ -1,4 +1,4 @@
-using System.Collections.Concurrent;
+﻿using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Encodings.Web;
@@ -260,22 +260,22 @@ public sealed class AuditLog
 
     private static readonly Regex Seal = new(",\"hash\":\"(?<hash>[0-9a-f]{64})\"}$", RegexOptions.CultureInvariant);
 
-    private readonly FileGameRepository _repository;
+    private readonly IStorageLayout _layout;
     private readonly IClock _clock;
     private readonly Action<string, AtomicWritePhase>? _faultHook;
     private readonly Action<string> _diagnostics;
     private readonly ConcurrentDictionary<string, Head> _heads = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, object> _gates = new(StringComparer.Ordinal);
 
-    public AuditLog(FileGameRepository repository, IClock clock, Action<string, AtomicWritePhase>? faultHook = null, Action<string>? diagnostics = null)
+    public AuditLog(IStorageLayout layout, IClock clock, Action<string, AtomicWritePhase>? faultHook = null, Action<string>? diagnostics = null)
     {
-        _repository = repository;
+        _layout = layout;
         _clock = clock;
         _faultHook = faultHook;
         _diagnostics = diagnostics ?? (_ => { });
     }
 
-    public string PathFor(string playerId) => Path.Combine(Path.GetDirectoryName(_repository.StatePath(playerId))!, FileName);
+    public string PathFor(string playerId) => Path.Combine(Path.GetDirectoryName(_layout.StatePath(playerId))!, FileName);
 
     /// <summary>Appends the record of one committed save. Call it after the commit, under the player lock.</summary>
     public void Append(PlayerDocument? before, PlayerDocument after)
