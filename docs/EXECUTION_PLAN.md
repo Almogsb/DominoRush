@@ -1,0 +1,124 @@
+# Execution plan - close every implementable gap
+
+Owner directive (2026-12-09): finish the project in phases, one after another, and do not leave a
+reachable gap open. Work proceeds phase by phase. Each phase is: design/spec -> code -> specs ->
+docs -> full verification -> commit/push -> CI green. `[EXT]` marks a step that needs a real
+account, domain, certificate authority, host or purchase; for those we still build the code path,
+a local simulation, the runbook and the tests, and we only stop at the external credential itself.
+
+Baseline: v0.7.1, 215/215 specs, CI green, release published, live servers at 5080/5081/5082.
+
+## Phase 0 - Baseline and tracking
+
+- [x] Open-world policy, CI, release workflow, live DEV/PRODUCTION/PILOT.
+- [x] v7 unbounded turns, replays removed, compact sequence panel.
+- [x] Quality recovery and 2.8 s TOPPLE cap; custom DEV amounts.
+- [ ] Snapshot this plan on the GitHub board and keep each phase's issue updated.
+
+## Phase 1 - Storage foundation (#21)
+
+- [ ] Introduce a storage-layout abstraction (state path + data directory).
+- [ ] Decouple `AuditLog`, `AuditVerifier`, `LocalPlayerRecovery` and `LocalGameHost.Repository`
+      from `FileGameRepository`.
+- [ ] No behavior change: all specs pass unchanged.
+
+## Phase 2 - SQLite store (#22)
+
+- [ ] Pin `Microsoft.Data.Sqlite`, add the package source allowlist and `THIRD_PARTY_NOTICES`.
+- [ ] Implement `SqliteGameRepository`: create-only insert, revision CAS, insert-only runs, local
+      pointer, ordered player list; store the audit beside the database through Phase 1.
+- [ ] Add `REPO-10` contract conformance and `DBR-02` two-instance race.
+- [ ] Add `--store sqlite --store-path ...`; keep the file store as the default; migrate-free start.
+- [ ] Add an ops/backup path for the database file.
+
+## Phase 3 - PostgreSQL store and shared pilot (#23)
+
+- [ ] Pin `Npgsql`; implement the repository against `docs/db/postgresql-schema.sql`.
+- [ ] Run the contract and two-instance specs against a real local PostgreSQL (portable binaries).
+- [ ] Add `scripts/migrate-data-to-store.ps1`; verify every replay and audit after migration.
+- [ ] Store-aware backup/restore and release rollback; update the shared-pilot runbook.
+- [ ] `[EXT]` Real shared service/region/residency purchase.
+
+## Phase 4 - Protection at rest (#6)
+
+- [ ] Encrypt `data/secrets/rng.key` and backup manifests with Windows DPAPI (or an approved
+      equivalent), with an explicit no-op path for non-Windows/tests.
+- [ ] Startup unlock, key rotation and restore-on-another-machine behaviour; keep audit exact.
+- [ ] Specs for wrong-user, tampered and missing key, and for backup/restore round trips.
+
+## Phase 5 - Identity provider (#9)
+
+- [ ] Add a standards-based OIDC configuration (issuer, audience, JWKS/keys, client id, scopes).
+- [ ] Browser sign-in with authorization-code + PKCE; token kept in memory/session only.
+- [ ] Provider-agnostic validation; keep `dev-users` for local and `jwt` for pre-issued tokens.
+- [ ] Add a local test issuer for integration tests; no production secret in the repository.
+- [ ] `[EXT]` Real tenant, users, consent and client secret.
+
+## Phase 6 - TLS, host and unattended operation (#10, #11, #12)
+
+- [ ] Local CA/certificate script for `localhost`; certificate-store and PFX start options.
+- [ ] `--allowed-hosts`, HSTS, SNI and proxy trust covered by HOST specs.
+- [ ] Hardened host runbook: locked service account, firewall rule, least privilege.
+- [ ] Windows service/scheduled-start implementation and install/uninstall scripts.
+- [ ] `[EXT]` Real DNS name, internal CA certificate, host and firewall opening.
+
+## Phase 7 - Signed packages (#13)
+
+- [ ] Sign the executable/DLLs in the package with an Authenticode certificate; verify publisher.
+- [ ] Self-signed test certificate for CI/local; pin the manifest SHA-256 in install.
+- [ ] `[EXT]` Real code-signing certificate and timestamp service.
+
+## Phase 8 - Security scanning (#7)
+
+- [ ] Add an offline-friendly dependency/secret scan to verification (no packages today).
+- [ ] Add a SAST baseline and triage; keep CI green.
+
+## Phase 9 - Balance decision and audit (#14, #15)
+
+- [ ] Make B-13 configurable (`live` vs lock at the first PLACE) with a snapshot in the sequence.
+- [ ] Audit every B-01..B-12 default, add any missing config key, and run the incentive report.
+- [ ] Ship a new config version only for real value changes; document decisions and defaults.
+
+## Phase 10 - Live events (#18)
+
+- [ ] Event config schema (window, modifiers, rewards), validation and versioning.
+- [ ] Deterministic event rules in PLACE/TOPPLE/preview; audit and replay stay exact.
+- [ ] UI banner and event schedule; specs for start/end boundaries and clock skew.
+
+## Phase 11 - Splitter and branching (#17)
+
+- [ ] Design ADR for deterministic branching (no combinatorial blow-up).
+- [ ] Implement the Splitter stone and branch caps; preview, replay, audit and renderer support.
+- [ ] Specs for branching determinism, caps and performance.
+
+## Phase 12 - Groups and social (#16)
+
+- [ ] Privacy-safe friend codes and a mutual friends list; opt-in only.
+- [ ] Public profile summary and presence; no chat and no personal data.
+- [ ] Moderation/report primitives and rate limits; threat-model update.
+- [ ] Specs for consent, block, privacy and cross-player isolation.
+
+## Phase 13 - Public production readiness (#19)
+
+- [ ] Production configuration, secrets handling, observability and runbooks.
+- [ ] `Dockerfile`/compose or service deployment artifacts; no purchase required.
+- [ ] Legal/privacy terms template, data-retention and deletion flow.
+- [ ] `[EXT]` Domain, hosting, store accounts, legal review.
+
+## Phase 14 - Engine evaluation (#20)
+
+- [ ] ADR comparing Canvas 2D with an engine; no engine is adopted without a license review.
+- [ ] Keep the renderer contract and a migration checklist; no dead engine code.
+
+## Phase 15 - Release and closure
+
+- [ ] Full verification, load/performance evidence, live smoke on all three modes.
+- [ ] Tag v1.0.0, publish release, close every completed issue, update `STATUS.md`/`ROADMAP.md`.
+- [ ] Leave only `[EXT]` steps and reopenable product decisions.
+
+## Rules
+
+- A phase ends only with full `scripts/offline-check.ps1`, CI green, docs and a commit.
+- Never edit a released config version; a value change ships as a new `game-config.vN.json`.
+- Server stays authoritative; presentation never changes outcomes; replay and audit stay exact.
+- No secrets, player data or backups in the repository.
