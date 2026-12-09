@@ -1,4 +1,9 @@
 ﻿namespace DominoRush.Infrastructure;
+public enum PlayerStoreKind
+{
+    File,
+    Sqlite,
+}
 
 /// <summary>
 /// Where a store keeps its player state and audit files. The file repository is one implementation; a
@@ -11,3 +16,4 @@ public interface IStorageLayout
 
     string StatePath(string playerId);
 }
+

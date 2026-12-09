@@ -20,6 +20,11 @@ the layout. All 215 specs pass unchanged.
 
 ## Step 2 - SQLite adapter (single host, zero external service)
 
+Implemented 2026-12-09: `SqliteGameRepository` (Microsoft.Data.Sqlite 10.0.16), `--store sqlite`,
+`REPO-10`, `DBR-02`, and the Windows native runtime in the package are in place. The audit stays
+the file ledger through `IStorageLayout`; `backup-data.ps1` refuses a hot SQLite copy until the
+server is stopped so WAL is checkpointed. See ADR-0022.
+
 - Add `Microsoft.Data.Sqlite` (pinned version, recorded in `THIRD_PARTY_NOTICES.md`).
 - Tables: `players(player_id, revision, document)`, `runs(player_id, run_id, document)`,
   `meta(key, value)`; audit stays a file beside the data root through Step 1.

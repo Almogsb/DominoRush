@@ -151,7 +151,7 @@ public sealed class TestWorld : IDisposable
 
     public string PlayerId { get; private set; } = string.Empty;
 
-    public string StatePath => Host.Repository.StatePath(PlayerId);
+    public string StatePath => Host.FileRepository!.StatePath(PlayerId);
 
     public static TestWorld Create(Action<JsonObject>? configure = null, byte[]? key = null, bool start = true)
     {

@@ -1,4 +1,4 @@
-# Backs up the runtime data directory to backups\{yyyyMMdd-HHmmss}\ with a SHA-256 manifest. Never writes
+﻿# Backs up the runtime data directory to backups\{yyyyMMdd-HHmmss}\ with a SHA-256 manifest. Never writes
 # to the data directory and may run while a server is running.
 #   powershell -ExecutionPolicy Bypass -File scripts\backup-data.ps1 [-DataDirectory data] [-BackupRoot backups]
 #
@@ -82,6 +82,11 @@ function Copy-WithRetry([string]$Source, [string]$Destination) {
 }
 
 $serverRunning = Test-ServerRunning $DataDirectory
+$sqliteDatabases = @(Get-ChildItem -LiteralPath $DataDirectory -Recurse -File -Filter '*.db' -ErrorAction SilentlyContinue)
+if ($serverRunning -and $sqliteDatabases.Count -gt 0) {
+    Write-Host "FAIL  A clean SQLite backup needs the server stopped so WAL is checkpointed. Stop it (stop-all.cmd) and retry."
+    exit 1
+}
 $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
 $target = Join-Path $BackupRoot $stamp
 for ($n = 2; Test-Path -LiteralPath $target; $n++) { $target = Join-Path $BackupRoot "$stamp-$n" }

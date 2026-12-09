@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using System.Text.Json.Serialization;
 using DominoRush.Application;
 using DominoRush.Domain;
@@ -173,7 +173,9 @@ public sealed record LocalGameHostOptions(
     int IdempotencyRetention = 500,
     string? ActiveConfigVersion = null,
     IGameConfigProvider? GameConfigs = null,
-    bool DevTools = false);
+    bool DevTools = false,
+    PlayerStoreKind Store = PlayerStoreKind.File,
+    string? DatabasePath = null);
 
 /// <summary>Composition root shared by the server and the spec runner.</summary>
 public sealed class LocalGameHost
@@ -186,8 +188,22 @@ public sealed class LocalGameHost
 
         // The dev sandbox plays with its own provider; installed configs still back validation.
         GameConfigs = options.GameConfigs ?? Configs;
-        Repository = new FileGameRepository(options.DataDirectory, writer, options.Diagnostics);
-        Audit = new AuditLog(Repository, clock, options.FaultHook, options.Diagnostics);
+        FileGameRepository? fileRepository = null;
+        IGameRepository store;
+        if (options.Store == PlayerStoreKind.Sqlite)
+        {
+            string databasePath = options.DatabasePath ?? Path.Combine(options.DataDirectory, "dominorush.db");
+            store = new SqliteGameRepository(databasePath, options.Diagnostics);
+        }
+        else
+        {
+            fileRepository = new FileGameRepository(options.DataDirectory, writer, options.Diagnostics);
+            store = fileRepository;
+        }
+        Repository = store;
+        FileRepository = fileRepository;
+        var layout = store as IStorageLayout ?? throw new InvalidOperationException("The player store must expose a storage layout for the audit ledger.");
+        Audit = new AuditLog(layout, clock, options.FaultHook, options.Diagnostics);
         AuditVerifier = new AuditVerifier(Repository, Audit);
         Snapshots = new FileConfigSnapshotStore(options.DataDirectory, Configs, writer);
 
@@ -227,8 +243,11 @@ public sealed class LocalGameHost
 
     public GameContext Context { get; }
 
-    /// <summary>The file repository itself: direct reads, paths and the player locks. Commits go through <see cref="Context"/>.</summary>
-    public FileGameRepository Repository { get; }
+    /// <summary>The active store (file or SQLite). Commits go through <see cref="Context"/>.</summary>
+    public IGameRepository Repository { get; }
+
+    /// <summary>The file repository in file mode; null for SQLite. Tests and path helpers use it directly.</summary>
+    public FileGameRepository? FileRepository { get; }
 
     /// <summary>Hash-chained ledger of every committed mutation (<c>players/{id}/audit.jsonl</c>).</summary>
     public AuditLog Audit { get; }
@@ -282,3 +301,4 @@ public sealed class LocalGameHost
     /// <summary>Seasons, quests, reward track and leaderboard (continuation spec 7).</summary>
     public SeasonFeature Seasons { get; }
 }
+

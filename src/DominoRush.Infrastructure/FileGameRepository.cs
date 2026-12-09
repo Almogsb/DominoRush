@@ -140,14 +140,7 @@ public sealed class FileGameRepository : IGameRepository, IStorageLayout
             return Task.FromResult<ToppleRun?>(null);
         }
 
-        var run = JsonSerializer.Deserialize<ToppleRun>(File.ReadAllBytes(path), PersistenceJson.Options)
-            ?? throw new InvalidDataException($"Topple run {runId} is empty.");
-        if (!string.Equals(run.RunId, runId, StringComparison.Ordinal) || !string.Equals(run.PlayerId, playerId, StringComparison.Ordinal))
-        {
-            throw new InvalidDataException($"Topple run file {runId} does not match its location.");
-        }
-
-        return Task.FromResult<ToppleRun?>(run);
+        return Task.FromResult<ToppleRun?>(PlayerDocumentCodec.ReadRun(File.ReadAllBytes(path), playerId, runId));
     }
 
     public Task<string?> GetLocalPlayerIdAsync(CancellationToken cancellationToken)
@@ -158,14 +151,14 @@ public sealed class FileGameRepository : IGameRepository, IStorageLayout
             return Task.FromResult<string?>(null);
         }
 
-        var pointer = JsonSerializer.Deserialize<LocalPlayerPointer>(File.ReadAllBytes(path), PersistenceJson.Options);
+        var pointer = JsonSerializer.Deserialize<PlayerDocumentCodec.LocalPlayerPointer>(File.ReadAllBytes(path), PersistenceJson.Options);
         return Task.FromResult(pointer is not null && RequestValidation.IsValidEntityId(pointer.PlayerId) ? pointer.PlayerId : null);
     }
 
     public Task SetLocalPlayerIdAsync(string playerId, CancellationToken cancellationToken)
     {
         EnsureId(playerId);
-        var bytes = JsonSerializer.SerializeToUtf8Bytes(new LocalPlayerPointer(playerId), PersistenceJson.Options);
+        var bytes = JsonSerializer.SerializeToUtf8Bytes(new PlayerDocumentCodec.LocalPlayerPointer(playerId), PersistenceJson.Options);
         _writer.WriteAllBytes(Path.Combine(_root, LocalPlayerFile), bytes, keepBackup: false);
         return Task.CompletedTask;
     }
@@ -231,68 +224,7 @@ public sealed class FileGameRepository : IGameRepository, IStorageLayout
         }
     }
 
-    private static PlayerDocument ReadDocument(string path)
-    {
-        var node = JsonNode.Parse(File.ReadAllBytes(path)) as JsonObject
-            ?? throw new InvalidDataException("A player document must be a JSON object.");
-        int schemaVersion;
-        try
-        {
-            schemaVersion = node["schemaVersion"]?.GetValue<int>() ?? throw new InvalidDataException("schemaVersion is missing.");
-        }
-        catch (Exception ex) when (ex is InvalidOperationException or FormatException)
-        {
-            throw new InvalidDataException("schemaVersion is not an integer.", ex);
-        }
-
-        // Explicit migrations: refuse future versions instead of guessing, never overwrite them.
-        if (schemaVersion > PlayerDocument.CurrentSchemaVersion)
-        {
-            throw new UnsupportedSchemaVersionException(schemaVersion);
-        }
-
-        if (schemaVersion == 1)
-        {
-            // 1 -> 2 only adds the optional config fingerprint of the active sequence. A schema 1 sequence has
-            // none and keeps resolving with the installed config of its version until its next PLACE stamps it.
-            node["schemaVersion"] = 2;
-            schemaVersion = 2;
-        }
-
-        if (schemaVersion == 2)
-        {
-            // 2 -> 3 adds progression (Phase 4). Every new member has a neutral default: no Charge, no items, no target
-            // yet (the next mutation stores one), an empty Freeze bank, a sequence without a locked loadout.
-            node["schemaVersion"] = 3;
-            schemaVersion = 3;
-        }
-
-        if (schemaVersion == 3)
-        {
-            // 3 -> 4 adds the continuation spec (ledger, battle, daily gift, Machine, Empire, season, relics,
-            // notifications). Every new member has a neutral default: an empty ledger, no charges or shields, nothing
-            // claimed, built or queued yet.
-            node["schemaVersion"] = 4;
-            schemaVersion = 4;
-        }
-
-        if (schemaVersion < PlayerDocument.CurrentSchemaVersion)
-        {
-            throw new InvalidDataException($"No migration is defined for player schema version {schemaVersion}.");
-        }
-
-        var document = node.Deserialize<PlayerDocument>(PersistenceJson.Options)
-            ?? throw new InvalidDataException("A player document is empty.");
-
-        // Valid JSON that breaks a section 9.2 invariant is corruption too, so it takes the backup path.
-        var violations = StateInvariants.Check(document.State);
-        if (violations.Count > 0)
-        {
-            throw new InvalidDataException("Player state violates invariants: " + string.Join("; ", violations));
-        }
-
-        return document;
-    }
+    private static PlayerDocument ReadDocument(string path) => PlayerDocumentCodec.Read(File.ReadAllBytes(path));
 
     /// <summary>
     /// The committed revision on disk: the main file, or its backup when only that is readable (as <see cref="LoadAsync"/>
@@ -382,7 +314,6 @@ public sealed class FileGameRepository : IGameRepository, IStorageLayout
         }
     }
 
-    private sealed record LocalPlayerPointer(string PlayerId);
 
     private sealed class Releaser(SemaphoreSlim gate) : IAsyncDisposable
     {
@@ -406,3 +337,4 @@ public sealed class UnsupportedSchemaVersionException(int schemaVersion)
 {
     public int SchemaVersion { get; } = schemaVersion;
 }
+

@@ -129,7 +129,7 @@ internal static class RepositorySpecs
             Check.True(await world.Host.Repository.LoadRunAsync(world.PlayerId, runId, CancellationToken.None) is null, $"repository returns nothing for '{runId}'");
         }
 
-        Check.Throws<ArgumentException>(() => world.Host.Repository.RunPath(world.PlayerId, "../escape"), "the path guard rejects traversal");
+        Check.Throws<ArgumentException>(() => world.Host.FileRepository!.RunPath(world.PlayerId, "../escape"), "the path guard rejects traversal");
     }
 
     [Spec("REPO-07", "A saved run whose contents were altered is never served")]
@@ -139,7 +139,7 @@ internal static class RepositorySpecs
         await world.PlaceManyAsync(5);
         var before = world.State();
         var response = Check.Ok(await world.ToppleAsync("tamper-key"), "topple");
-        string runFile = world.Host.Repository.RunPath(world.PlayerId, response.RunId);
+        string runFile = world.Host.FileRepository!.RunPath(world.PlayerId, response.RunId);
         var node = JsonNode.Parse(File.ReadAllText(runFile))!;
         node["rewardLedger"]![0]!["amount"] = 999_999;
         File.WriteAllText(runFile, node.ToJsonString());

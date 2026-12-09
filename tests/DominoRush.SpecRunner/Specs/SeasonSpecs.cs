@@ -250,7 +250,7 @@ internal static class SeasonSpecs
             await world.Host.Repository.SaveAsync(new PlayerDocument(PlayerDocument.CurrentSchemaVersion, other, []), null, CancellationToken.None);
         }
 
-        string bad = world.Host.Repository.StatePath("player_bad");
+        string bad = world.Host.FileRepository!.StatePath("player_bad");
         Directory.CreateDirectory(Path.GetDirectoryName(bad)!);
         File.WriteAllText(bad, "not json");
 

@@ -13,7 +13,7 @@ Baseline: v0.7.1, 215/215 specs, CI green, release published, live servers at 50
 - [x] Open-world policy, CI, release workflow, live DEV/PRODUCTION/PILOT.
 - [x] v7 unbounded turns, replays removed, compact sequence panel.
 - [x] Quality recovery and 2.8 s TOPPLE cap; custom DEV amounts.
-- [ ] Snapshot this plan on the GitHub board and keep each phase's issue updated.
+- [x] Snapshot this plan on the GitHub board and keep each phase's issue updated.
 
 ## Phase 1 - Storage foundation (#21)
 
@@ -24,12 +24,12 @@ Baseline: v0.7.1, 215/215 specs, CI green, release published, live servers at 50
 
 ## Phase 2 - SQLite store (#22)
 
-- [ ] Pin `Microsoft.Data.Sqlite`, add the package source allowlist and `THIRD_PARTY_NOTICES`.
-- [ ] Implement `SqliteGameRepository`: create-only insert, revision CAS, insert-only runs, local
+- [x] Pin `Microsoft.Data.Sqlite`, add the package source allowlist and `THIRD_PARTY_NOTICES`.
+- [x] Implement `SqliteGameRepository`: create-only insert, revision CAS, insert-only runs, local
       pointer, ordered player list; store the audit beside the database through Phase 1.
-- [ ] Add `REPO-10` contract conformance and `DBR-02` two-instance race.
-- [ ] Add `--store sqlite --store-path ...`; keep the file store as the default; migrate-free start.
-- [ ] Add an ops/backup path for the database file.
+- [x] Add `REPO-10` contract conformance and `DBR-02` two-instance race.
+- [x] Add `--store sqlite --database ...`; keep the file store as the default; migrate-free start.
+- [x] Add an ops/backup path: `backup-data.ps1` refuses a hot SQLite copy until the server is stopped.
 
 ## Phase 3 - PostgreSQL store and shared pilot (#23)
 

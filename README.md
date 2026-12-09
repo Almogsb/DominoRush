@@ -1,4 +1,4 @@
-# Domino Rush
+﻿# Domino Rush
 
 Offline, dependency-free prototype of the Domino Rush PLACE / TOPPLE loop: Phase 0 guardrails, the Phase 1 vertical slice, Phase 2 combinations (Collection, Streak and Interaction combos, the Wild stone, the guaranteed/possible preview and versioned config snapshots), Phase 3 chain reactions (Fire, Lightning and Chain in a FIFO queue with hard caps), Phase 4 progression (Topple Charge, levels, capacity upgrades, Perfect Topple, Legacy items, the Freeze, Magnet and Legacy stones, the capped multiplier and the incentive simulation), Phase 5 hardening, and the visual and animation system of `docs/VISUAL_ANIMATION_REQUIREMENTS.md` (2.5D Canvas 2D presentation, Normal/Fast/Skip).
 
@@ -37,6 +37,9 @@ powershell -ExecutionPolicy Bypass -File scripts\run-server.ps1 [-Port 5080] [-D
 # Run the DEV SANDBOX instead (development only, see below): http://localhost:5081/dev/
 # Shortcut: double-click run-dev-server.cmd in the repository root.
 powershell -ExecutionPolicy Bypass -File scripts\run-server.ps1 -Dev [-Port 5081]
+
+# Optional: single-host SQLite store instead of the per-player file layout (default is file)
+dotnet src\DominoRush.Server\bin\Release\net10.0\DominoRush.Server.dll --port 5080 --store sqlite --database data\dominorush.db
 
 # Specs only (after a build); --filter runs one group, for example TOP, CMB, SCN, VIS or DEV
 . .\scripts\offline-env.ps1

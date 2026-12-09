@@ -1,4 +1,4 @@
-using System.Collections.Concurrent;
+﻿using System.Collections.Concurrent;
 using System.Globalization;
 using DominoRush.Application;
 using DominoRush.Domain;
@@ -153,6 +153,69 @@ internal static class DatabaseReadinessSpecs
 
         await repository.SetLocalPlayerIdAsync(playerId, ct);
         Check.Equal(playerId, await repository.GetLocalPlayerIdAsync(ct), $"{name}: the local player pointer");
+    }
+
+    [Spec("REPO-10", "SQLite repository honours the same contract: create-only, compare-and-swap, insert-only runs and the local pointer")]
+    public static async Task SqliteContract()
+    {
+        string root = Path.Combine(Path.GetTempPath(), "DominoRushSpecs", Guid.NewGuid().ToString("N"));
+        try
+        {
+            Directory.CreateDirectory(root);
+            var sqlite = new SqliteGameRepository(Path.Combine(root, "store.db"));
+            await ConformsAsync("sqlite", sqlite, ConfigCases.Shipped);
+        }
+        finally
+        {
+            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+            try { Directory.Delete(root, recursive: true); } catch (IOException) { }
+        }
+    }
+
+    [Spec("DBR-02", "Two server instances sharing one SQLite database: one commit per revision, one stone and one turn per success, never a lost update")]
+    public static async Task SqliteTwoInstances()
+    {
+        using var world = TestWorld.Create();
+        string root = Path.Combine(Path.GetTempPath(), "DominoRushSpecs", Guid.NewGuid().ToString("N"));
+        try
+        {
+            Directory.CreateDirectory(root);
+            string database = Path.Combine(root, "store.db");
+            var a = new SqliteGameRepository(database);
+            var b = new SqliteGameRepository(database);
+            var snapshotsA = new ReferenceSnapshotStore(world.Host.Context.Configs);
+            var snapshotsB = new ReferenceSnapshotStore(world.Host.Context.Configs);
+            var contextA = new GameContext(a, world.Host.Context.Configs, world.Clock, new HmacRandomStreamFactory(world.Key), world.Ids, new GameOptions(), snapshotsA);
+            var contextB = new GameContext(b, world.Host.Context.Configs, world.Clock, new HmacRandomStreamFactory(world.Key), world.Ids, new GameOptions(), snapshotsB);
+            var ct = CancellationToken.None;
+            string playerId = await new EnsureLocalPlayer(contextA).ExecuteAsync(ct);
+            Check.Equal(playerId, await new EnsureLocalPlayer(contextB).ExecuteAsync(ct), "both instances serve the one player");
+
+            var start = (await a.LoadAsync(playerId, ct))!.State;
+            var outcomes = new List<GameResult<PlaceResponse>>();
+            for (int i = 0; i < 20; i++)
+            {
+                long revision = (await a.LoadAsync(playerId, ct))!.State.Revision;
+                outcomes.AddRange(await Task.WhenAll(
+                    new PlaceStone(contextA).ExecuteAsync(playerId, new PlaceCommand($"sqlite-a-{i}", revision), ct),
+                    new PlaceStone(contextB).ExecuteAsync(playerId, new PlaceCommand($"sqlite-b-{i}", revision), ct)));
+            }
+
+            Check.Equal(20, outcomes.Count(r => r.IsSuccess), "one commit per race");
+            Check.Equal(20, outcomes.Count(r => !r.IsSuccess && r.Error.Code == GameErrorCode.RevisionConflict), "the loser reloads and refuses the stale intent");
+            var final = (await b.LoadAsync(playerId, ct))!.State;
+            Check.Equal(start.Revision + 20, final.Revision, "exactly twenty commits");
+            Check.Equal(start.ActiveSequence.Stones.Count + 20, final.ActiveSequence.Stones.Count, "exactly twenty stones");
+            Check.Equal(start.TurnWallet.Current - 20, final.TurnWallet.Current, "exactly twenty turns");
+            Check.Empty(StateInvariants.Check(final), "state invariants");
+            Check.Equal(playerId, await b.GetLocalPlayerIdAsync(ct), "the shared local pointer");
+            Check.Equal(1, (await b.ListPlayerIdsAsync(ct)).Count, "one stored player");
+        }
+        finally
+        {
+            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+            try { Directory.Delete(root, recursive: true); } catch (IOException) { }
+        }
     }
 
     private static GameContext Instance(TestWorld world, ReferenceStore store, IConfigSnapshotStore snapshots, string name) =>

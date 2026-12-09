@@ -1,15 +1,26 @@
 # Third-party notices
 
-No third-party code, package, font, image, icon, audio or other asset is included in or redistributed by this repository.
+One third-party package is included in the build and redistributed in the release package. Everything else is a
+platform prerequisite of the target machine (not redistributed here).
 
-The project builds and runs on platform components that are prerequisites of the target machine and are not redistributed here:
+| Component | Exact version | Role | License |
+|---|---|---|---|
+| Microsoft.Data.Sqlite | 10.0.16 | SQLite ADO.NET provider (`--store sqlite`) | MIT |
+| Microsoft.Data.Sqlite.Core | 10.0.16 | Provider core | MIT |
+| SQLitePCLRaw.bundle_e_sqlite3 | 2.1.14 | Native SQLite bundle | Apache-2.0 |
+| SQLitePCLRaw.core | 2.1.14 | SQLitePCLRaw core | Apache-2.0 |
+| SQLitePCLRaw.lib.e_sqlite3 | 2.1.14 | SQLite native library | Apache-2.0; SQLite itself is public domain |
+| SQLitePCLRaw.provider.e_sqlite3 | 2.1.14 | SQLite provider | Apache-2.0 |
+
+The licenses are bundled with each NuGet package in the local package cache; the release package carries
+`runtimes/win-x64/native/e_sqlite3.dll` for the optional SQLite store.
+
+Platform prerequisites:
 
 | Component | Exact version | Role | License location |
 |---|---|---|---|
-| .NET SDK, including the `Microsoft.NETCore.App` and `Microsoft.AspNetCore.App` 10.0.14 shared frameworks | 10.0.403 | Build and runtime | `C:\Program Files\dotnet\LICENSE.txt`, `C:\Program Files\dotnet\ThirdPartyNotices.txt` |
+| .NET SDK, including the `Microsoft.NETCore.App` and `Microsoft.AspNetCore.App` shared frameworks | 10.0.403 | Build and runtime | `C:\Program Files\dotnet\LICENSE.txt`, `C:\Program Files\dotnet\ThirdPartyNotices.txt` |
 | Microsoft Edge | 158.0.4370.61 | Browser runtime for the local UI | Installed image |
 | Windows PowerShell | 5.1.26100.9711 | Local scripts | Installed OS image |
 
-This file must list every approved third-party component that is later added, with its exact version, copyright notice, license text or location and required attribution. The data must match `LICENSE_AND_APPROVALS.md` and the output of `scripts\approval-inventory.ps1`.
-
-Last reviewed: 2026-12-08 (Phase 5 final review). Unchanged: the audit ledger, backups and reports use only the components above (SHA-256 of the .NET SDK, Windows PowerShell built-ins).
+Last reviewed: 2026-12-09 (SQLite store added). Keep this table in step with `scripts\approval-inventory.ps1`.

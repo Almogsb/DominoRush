@@ -168,7 +168,7 @@ internal static class BackupSpecs
         await world.PlaceManyAsync(5);
         var before = world.State();
         var topple = Check.Ok(await world.ToppleAsync("bak04-topple"), "topple");
-        string runFile = world.Host.Repository.RunPath(world.PlayerId, topple.RunId);
+        string runFile = world.Host.FileRepository!.RunPath(world.PlayerId, topple.RunId);
         string run = File.ReadAllText(runFile);
         File.Delete(runFile);
         await Check.ThrowsAsync<InvalidOperationException>(() => world.Host.GetToppleReplay.ExecuteAsync(world.PlayerId, topple.RunId, CancellationToken.None), "replay of a missing run");

@@ -19,6 +19,7 @@ $excluded = @('\bin\', '\obj\', '\data\', '\.git\', '\.vs\', '\node_modules\', '
 
 $urlPattern = '(?i)\b(?:https?|wss?|ftp)://([^\s/''"`)<>]+)'
 $loopbackPattern = '^(?i)(localhost|127\.0\.0\.1|\[::1\])(:(\d+|\$\w+))?$'
+$packageFeedPattern = '^(?i)api\.nuget\.org$'
 $protocolRelativePattern = '(?i)(?:\b(?:src|href|action)\s*=\s*["'']//)|(?:url\(\s*["'']?//)|(?:\bfrom\s+["'']//)|(?:\bimport\(\s*["'']//)'
 $cssExternalPattern = '(?i)@import\b|@font-face\b'
 $cdnPattern = '(?i)\b(?:cdn\.|cdnjs|jsdelivr|unpkg|googleapis|gstatic|bootstrapcdn|fontawesome|typekit|cloudflare|jquery\.com)'
@@ -62,6 +63,9 @@ foreach ($file in $files) {
             if ($isRuntime) {
                 $violations.Add("${relative}:${lineNumber} URL in runtime file: $($match.Value)")
             }
+            elseif ($relative -ieq 'NuGet.config' -and $urlHost -match $packageFeedPattern) {
+                # allowed package source
+            }
             elseif ($urlHost -notmatch $loopbackPattern) {
                 $violations.Add("${relative}:${lineNumber} non-loopback URL: $($match.Value)")
             }
@@ -84,4 +88,5 @@ if ($violations.Count -eq 0) {
 
 Write-Host "FAIL  G-04  URL/CDN/font scan: $scanned text files scanned ($runtimeScanned runtime), $($binaries.Count) binary skipped, $($violations.Count) violation(s)"
 exit 1
+
 

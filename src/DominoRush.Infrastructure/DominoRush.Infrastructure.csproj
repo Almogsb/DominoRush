@@ -3,6 +3,9 @@
     <RootNamespace>DominoRush.Infrastructure</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.16" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\DominoRush.Domain\DominoRush.Domain.csproj" />
     <ProjectReference Include="..\DominoRush.Application\DominoRush.Application.csproj" />
   </ItemGroup>

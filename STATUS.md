@@ -8,14 +8,15 @@
 |---|---|
 | .NET SDK (`global.json` pin) | **10.0.403** installed and used |
 | Release build (`dotnet build DominoRush.slnx -c Release`) | succeeded, 0 warnings, 0 errors |
-| Spec suite (`DominoRush.SpecRunner`) | **215 / 215 passed** |
+| Spec suite (`DominoRush.SpecRunner`) | **217 / 217 passed** |
 | Active config | **v7**: unbounded turn capacity, 2,000-stone technical cap |
+| Player store | File (default) or **SQLite** (`--store sqlite`); REPO-10 and DBR-02 pass |
 | Graphics | Adaptive quality restores the ceiling after 2 s idle and after each TOPPLE; a huge TOPPLE finishes in at most 2.8 s |
 | DEV tools | Custom **Amount**: Add turns / Place N (verified with 600 stones) |
 | Product UI | Replay control removed; compact sequence strip with an explicit All stones grid |
 | Dependency/hygiene inventory | **4/4** static, **5/5** after build |
-| Runtime URL/CDN/font scan | 288 text files, 0 violations |
-| Full wrapper (`scripts\offline-check.ps1`) | **5 of 5 stages passed** |
+| Runtime URL/CDN/font scan | 304 text files, 0 violations |
+| Full wrapper (`scripts\offline-check.ps1`) | **7 of 7 stages passed** |
 | CI (`.github/workflows/verify.yml`) | green on `main` |
 | Release (`.github/workflows/release.yml`) | **v0.7.1** published with the zip and manifest |
 | Live production | http://localhost:5080/ (v0.7.1, config v7) |

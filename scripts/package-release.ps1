@@ -1,4 +1,4 @@
-# Builds a release package of the server, offline, with the approved SDK only.
+﻿# Builds a release package of the server, offline, with the approved SDK only.
 #   powershell -ExecutionPolicy Bypass -File scripts\package-release.ps1 [-Version 0.7.1] [-Output releases] [-Force]
 #   powershell -ExecutionPolicy Bypass -File scripts\package-release.ps1 -AppDirectory src\DominoRush.Server\bin\Release\net10.0 [-Version <its version>]
 #
@@ -87,12 +87,22 @@ try {
     New-Item -ItemType Directory -Path $staging -Force | Out-Null
 
     # app\: the server and its project assemblies only. The apphost exe, IIS web.config and static web asset manifests
-    # are not used (the scripts run dotnet.exe; static files come from wwwroot\); anything else unexpected stops here.
-    $app = Join-Path $staging 'app'
+    # app\: the server, its project assemblies and the SQLite native runtime. The apphost exe, IIS web.config and
+    # static web asset manifests are not used (the scripts run dotnet.exe; static files come from wwwroot\).
     New-Item -ItemType Directory -Path $app -Force | Out-Null
     foreach ($item in @(Get-ChildItem -LiteralPath $appSource -Force)) {
         if ($item.PSIsContainer) {
             if ($item.Name -ieq 'wwwroot') { continue }
+            if ($item.Name -ieq 'runtimes') {
+                # Microsoft.Data.Sqlite carries native SQLite under runtimes; the Windows x64 pilot needs this one.
+                $native = Join-Path $item.FullName 'win-x64\native\e_sqlite3.dll'
+                if (Test-Path -LiteralPath $native) {
+                    $nativeTarget = Join-Path $app 'runtimes\win-x64\native'
+                    New-Item -ItemType Directory -Path $nativeTarget -Force | Out-Null
+                    Copy-Item -LiteralPath $native -Destination $nativeTarget
+                }
+                continue
+            }
             Exit-Package "unexpected directory $($item.FullName) in the server output; a framework-dependent build without packages has none."
         }
         if ($item.Name -match '(?i)\.(exe)$' -or $item.Name -ieq 'web.config' -or $item.Name -match '(?i)\.staticwebassets\..*json$') { continue }

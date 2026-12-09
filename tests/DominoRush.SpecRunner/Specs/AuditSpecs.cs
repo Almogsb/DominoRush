@@ -143,7 +143,7 @@ internal static class AuditSpecs
         await ExpectAsync("reordered records", l => { (l[4], l[5]) = (l[5], l[4]); return l; }, "ChainBroken", "SequenceBroken");
         await ExpectAsync("edited newest record", l => Replace(l, l.Count - 1, AuditFile.WithTurns(l[^1], +5)), "HeadMismatch");
 
-        string runFile = world.Host.Repository.RunPath(world.PlayerId, topple.RunId);
+        string runFile = world.Host.FileRepository!.RunPath(world.PlayerId, topple.RunId);
         string run = File.ReadAllText(runFile);
         var node = JsonNode.Parse(run)!;
         node["rewardLedger"]![0]!["amount"] = node["rewardLedger"]![0]!["amount"]!.GetValue<long>() + 7;

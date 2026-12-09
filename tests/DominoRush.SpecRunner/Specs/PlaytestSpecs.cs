@@ -30,7 +30,7 @@ internal static class PlaytestSpecs
         }
 
         // Later phases add fields (reaction ledger entries, ability depth, progression) and may drop others.
-        string runsDirectory = Path.GetDirectoryName(world.Host.Repository.RunPath(world.PlayerId, runs[^1].RunId))!;
+        string runsDirectory = Path.GetDirectoryName(world.Host.FileRepository!.RunPath(world.PlayerId, runs[^1].RunId))!;
         EditRun(runsDirectory, runs[^1].RunId, run =>
         {
             run["progression"] = new JsonObject { ["charge"] = 12, ["perfectTopple"] = true };

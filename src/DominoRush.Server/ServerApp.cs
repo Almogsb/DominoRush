@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Net;
 using System.Security.Authentication;
 using System.Security.Cryptography.X509Certificates;
@@ -43,6 +43,10 @@ public sealed partial class ServerOptions
     public bool Quiet { get; init; }
 
     public int IdempotencyRetention { get; init; } = 500;
+    /// <summary>Player store: the file layout (default) or the SQLite database.</summary>
+    public PlayerStoreKind Store { get; init; } = PlayerStoreKind.File;
+    /// <summary>SQLite database path; null means &lt;DataDirectory&gt;/dominorush.db.</summary>
+    public string? DatabasePath { get; init; }
 
     public IClock? Clock { get; init; }
 
@@ -58,6 +62,8 @@ public sealed partial class ServerOptions
         string? config = null;
         string? webRoot = null;
         string? devConfig = null;
+        string? store = null;
+        string? database = null;
         int? port = null;
         bool devAdmin = false;
         bool dev = false;
@@ -77,19 +83,32 @@ public sealed partial class ServerOptions
                 case "--dev-admin": devAdmin = true; break;
                 case "--dev": dev = true; break;
                 case "--dev-config": devConfig = Value(args, ref i); break;
+                case "--store": store = Value(args, ref i); break;
+                case "--database": database = Value(args, ref i); break;
                 default:
                     if (shared.TryParse(args, ref i))
                     {
                         break;
                     }
 
-                    throw new ServerConfigurationException($"Unknown argument '{args[i]}'. Use --data, --config, --webroot, --port, --dev-admin, --dev, --dev-config, {SharedHostArguments.Usage}.");
+                    throw new ServerConfigurationException($"Unknown argument '{args[i]}'. Use --data, --config, --webroot, --port, --dev-admin, --dev, --dev-config, --store file|sqlite, --database, {SharedHostArguments.Usage}.");
             }
         }
 
         if (devConfig is not null && !dev)
         {
             throw new ServerConfigurationException("--dev-config requires --dev.");
+        }
+
+        PlayerStoreKind storeKind = store?.ToLowerInvariant() switch
+        {
+            null or "file" => PlayerStoreKind.File,
+            "sqlite" => PlayerStoreKind.Sqlite,
+            _ => throw new ServerConfigurationException("--store must be file or sqlite."),
+        };
+        if (database is not null && storeKind != PlayerStoreKind.Sqlite)
+        {
+            throw new ServerConfigurationException("--database requires --store sqlite.");
         }
 
         shared.CheckCommandLine(portGiven: port is not null);
@@ -107,6 +126,8 @@ public sealed partial class ServerOptions
             EnableDevAdmin = devAdmin || dev,
             DevMode = dev,
             DevConfigFile = devConfig,
+            Store = storeKind,
+            DatabasePath = database,
             HostMode = shared.HostMode,
             Auth = shared.Auth,
             Listen = shared.Listen,
@@ -249,7 +270,9 @@ public static class ServerApp
                 options.RandomKey,
                 options.FaultHook,
                 message => storageLogger.LogWarning("{StorageMessage}", message),
-                options.IdempotencyRetention);
+                options.IdempotencyRetention,
+                Store: options.Store,
+                DatabasePath: options.DatabasePath);
 
             LocalGameHost host;
             string? localPlayerId = null;
@@ -359,3 +382,6 @@ public static class ServerApp
         }
     }
 }
+
+
+

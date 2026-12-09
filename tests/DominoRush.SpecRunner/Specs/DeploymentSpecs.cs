@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Globalization;
 using System.IO.Compression;
 using System.Net;
@@ -388,12 +388,24 @@ internal static class DeploymentSpecs
         return manifest;
     }
 
-    private static List<string> ServerBuildFiles() =>
-        [.. Directory.GetFiles(ReleaseFixture.ServerBuildDirectory)
+    private static List<string> ServerBuildFiles()
+    {
+        string root = ReleaseFixture.ServerBuildDirectory;
+        var files = Directory.GetFiles(root)
             .Select(Path.GetFileName)
             .OfType<string>()
             .Where(n => !n.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) && !n.Contains(".staticwebassets.", StringComparison.OrdinalIgnoreCase))
-            .Order(StringComparer.Ordinal)];
+            .ToList();
+        // Microsoft.Data.Sqlite ships its Windows native library under runtimes\\.
+        string native = Path.Combine(root, "runtimes", "win-x64", "native", "e_sqlite3.dll");
+        if (File.Exists(native))
+        {
+            files.Add("runtimes/win-x64/native/e_sqlite3.dll");
+        }
+
+        files.Sort(StringComparer.Ordinal);
+        return files;
+    }
 
     private static async Task ExpectRolledBack(Deployment deployment, string version, string what)
     {
