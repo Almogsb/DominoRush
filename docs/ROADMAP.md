@@ -83,6 +83,7 @@ Objective: decide the open balance questions and approve (or keep deferring) the
 | #16 | Groups and social systems (out of scope until approved) |
 | #17 | Splitter stone and branching tracks (out of scope until approved) |
 | #18 | Live events (out of scope until approved) |
+| #20 | Engine-only rendering features (blocked until an engine is approved) |
 
 Exit criteria:
 - Every balance question is decided or explicitly kept as a prototype default.
