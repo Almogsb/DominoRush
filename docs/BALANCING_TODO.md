@@ -1,6 +1,6 @@
 # Balancing questions (open)
 
-Values chosen as defaults in config `v5` until the product owner decides. Each is a config value unless noted.
+Values chosen as defaults in config `v6` (which keeps the v5 values) until the product owner decides. Each is a config value unless noted.
 
 | # | Question | Default chosen | Where |
 |---|---|---|---|
