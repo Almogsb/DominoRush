@@ -1,0 +1,38 @@
+/* Dev sandbox strip on the game page. It stays hidden unless the server was started with --dev, or with --auth dev-users
+   (then it only shows the player name field). Kept apart from app.css and built only from its design tokens, so it
+   follows any theme. The session note of the shared authentication modes lives here too. */
+
+.dev-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.55rem 1rem;
+  border-radius: var(--radius);
+  background: repeating-linear-gradient(135deg, rgba(255, 157, 28, 0.18) 0 14px, rgba(255, 157, 28, 0.07) 14px 28px);
+  border: 2px dashed var(--color-topple);
+}
+
+.dev-strip[hidden] { display: none; }
+.dev-strip-title { color: var(--color-topple-dark); letter-spacing: 0.08em; }
+.dev-strip-note { flex: 1 1 14rem; color: var(--color-muted); font-size: 0.85rem; }
+.dev-strip button { padding: 0.35rem 0.8rem; font-size: 0.9rem; }
+.dev-strip-link { color: var(--color-accent-dark); font-weight: 700; }
+.dev-strip-link:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
+
+/* dev-users mode (ADR-0013): the player name each tab plays as, on a local multi-player pilot. */
+.dev-user { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; }
+.dev-user[hidden] { display: none; }
+.dev-user label { font-weight: 800; color: var(--color-text); }
+.dev-user input {
+  width: 9rem;
+  min-height: 2rem;
+  padding: 0.3rem 0.5rem;
+  font: 700 0.95rem var(--font-ui);
+  color: var(--ink);
+  background: var(--paper-light);
+  border: 2px solid var(--paper-edge);
+  border-radius: 10px;
+}
+.dev-user input:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
+.session-note { font-weight: 700; }

@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Pure domain: no project, package or framework references beyond the base class library. -->
+  <PropertyGroup>
+    <RootNamespace>DominoRush.Domain</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- I/O and network namespaces are not implicitly available to domain code. -->
+    <Using Remove="System.IO" />
+    <Using Remove="System.Net.Http" />
+  </ItemGroup>
+</Project>

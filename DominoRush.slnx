@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/DominoRush.Domain/DominoRush.Domain.csproj" />
+    <Project Path="src/DominoRush.Application/DominoRush.Application.csproj" />
+    <Project Path="src/DominoRush.Infrastructure/DominoRush.Infrastructure.csproj" />
+    <Project Path="src/DominoRush.Server/DominoRush.Server.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/DominoRush.SpecRunner/DominoRush.SpecRunner.csproj" />
+  </Folder>
+</Solution>

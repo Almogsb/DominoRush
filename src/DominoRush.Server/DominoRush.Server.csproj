@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <!-- Uses only the Microsoft.AspNetCore.App shared framework that ships with the approved SDK. -->
+  <PropertyGroup>
+    <RootNamespace>DominoRush.Server</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\DominoRush.Infrastructure\DominoRush.Infrastructure.csproj" />
+  </ItemGroup>
+</Project>

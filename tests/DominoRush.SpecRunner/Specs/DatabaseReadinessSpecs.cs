@@ -1,0 +1,203 @@
+using System.Collections.Concurrent;
+using System.Globalization;
+using DominoRush.Application;
+using DominoRush.Domain;
+using DominoRush.Infrastructure;
+
+namespace DominoRush.SpecRunner;
+
+/// <summary>
+/// Phase 6 database readiness (ADR-0011): the persistence contract every adapter honours, and two server instances
+/// sharing one store through it.
+/// </summary>
+internal static class DatabaseReadinessSpecs
+{
+    private static readonly TimeSpan RaceTimeout = TimeSpan.FromSeconds(10);
+
+    [Spec("REPO-09", "Every repository honours the contract a database adapter must keep: create-only, compare-and-swap on the loaded revision, insert-only runs, the local player pointer")]
+    public static async Task RepositoryContract()
+    {
+        var config = ConfigCases.Shipped;
+        string root = Path.Combine(Path.GetTempPath(), "DominoRushSpecs", Guid.NewGuid().ToString("N"));
+        try
+        {
+            var file = new FileGameRepository(root, new AtomicFileWriter());
+            await ConformsAsync("file", file, config);
+            await ConformsAsync("reference", new ReferenceRepository(new ReferenceStore(), "a"), config);
+
+            // A damaged main file: the file store compares with its backup, which is exactly what a load would recover.
+            var ct = CancellationToken.None;
+            var current = (await file.LoadAsync(SpecData.PlayerId, ct))!;
+            File.WriteAllText(file.StatePath(SpecData.PlayerId), "{ damaged");
+            var next = current with { State = current.State with { Revision = current.State.Revision + 1 } };
+            var conflict = await Check.ThrowsAsync<PlayerConflictException>(() => file.SaveAsync(next, current.State.Revision, ct), "file: the damaged main file's revision is not the stored one");
+            Check.Equal(current.State.Revision - 1, conflict.StoredRevision, "file: the backup holds the previous commit");
+            Check.Equal(current.State.Revision - 1, (await file.LoadAsync(SpecData.PlayerId, ct))!.State.Revision, "file: a load recovers that backup");
+        }
+        finally
+        {
+            try
+            {
+                Directory.Delete(root, recursive: true);
+            }
+            catch (IOException)
+            {
+                // Best effort.
+            }
+        }
+    }
+
+    [Spec("DBR-01", "Two server instances sharing one store: a lost compare-and-swap is retried from a fresh load, so a double submit gets one answer, a stale intent gets 409 and nothing is granted twice")]
+    public static async Task TwoInstances()
+    {
+        using var world = TestWorld.Create();
+        var store = new ReferenceStore();
+        var snapshots = new ReferenceSnapshotStore(world.Host.Context.Configs);
+        var a = Instance(world, store, snapshots, "a");
+        var b = Instance(world, store, snapshots, "b");
+        var ct = CancellationToken.None;
+        string playerId = await new EnsureLocalPlayer(a).ExecuteAsync(ct);
+        Check.Equal(playerId, await new EnsureLocalPlayer(b).ExecuteAsync(ct), "both instances serve the one player");
+        var start = store.Player(playerId)!.State;
+
+        // 1. Two different intents on one revision: a commits first, b loses the compare-and-swap, reloads and refuses.
+        var (placedByA, refusedOnB) = await RaceAsync(
+            store,
+            () => new PlaceStone(a).ExecuteAsync(playerId, new PlaceCommand("place-on-a", start.Revision), ct),
+            () => new PlaceStone(b).ExecuteAsync(playerId, new PlaceCommand("place-on-b", start.Revision), ct));
+        Check.Ok(placedByA, "a commits");
+        Check.Fails(refusedOnB, GameErrorCode.RevisionConflict, "b reloads after losing the race and refuses its now stale intent");
+        Check.Equal(1, store.Conflicts, "one lost compare-and-swap");
+        Check.Equal(start.Revision + 1, store.Player(playerId)!.State.Revision, "one commit");
+
+        // 2. One intent delivered to both instances (a double submit behind a load balancer): one commit, one answer.
+        long revision = store.Player(playerId)!.State.Revision;
+        var (onA, onB) = await RaceAsync(
+            store,
+            () => new PlaceStone(a).ExecuteAsync(playerId, new PlaceCommand("place-twice", revision), ct),
+            () => new PlaceStone(b).ExecuteAsync(playerId, new PlaceCommand("place-twice", revision), ct));
+        Check.Equal(SpecJson.Serialize(Check.Ok(onA, "a")), SpecJson.Serialize(Check.Ok(onB, "b")), "both instances answer with the one committed PLACE");
+        Check.Equal(2, store.Conflicts, "b lost the race and found the stored answer on its retry");
+        var placed = store.Player(playerId)!.State;
+        Check.Equal("2 2", $"{placed.ActiveSequence.Stones.Count} {start.TurnWallet.Current - placed.TurnWallet.Current}", "two stones placed, two turns spent");
+
+        // 3. One TOPPLE on both instances: one ledger, one answer; the losing attempt's run is an orphan nobody serves.
+        var (toppledOnA, toppledOnB) = await RaceAsync(
+            store,
+            () => new ToppleSequence(a).ExecuteAsync(playerId, new ToppleCommand("topple-twice", placed.Revision, placed.ActiveSequence.SequenceId, AnimationModes.Skip), ct),
+            () => new ToppleSequence(b).ExecuteAsync(playerId, new ToppleCommand("topple-twice", placed.Revision, placed.ActiveSequence.SequenceId, AnimationModes.Skip), ct));
+        var committed = Check.Ok(toppledOnA, "a topples");
+        Check.Equal(SpecJson.Serialize(committed), SpecJson.Serialize(Check.Ok(toppledOnB, "b")), "both instances answer with the committed run");
+        var toppled = store.Player(playerId)!.State;
+        Check.Equal(committed.RunId, toppled.ToppleHistory.Single().RunId, "one TOPPLE committed");
+        Check.Equal(Amounts(WalletMath.Sum(placed.Wallet.Concat(committed.LedgerSummary.Totals))), Amounts(toppled.Wallet), "the wallet gained the committed ledger once");
+        string orphan = store.RunIds(playerId).Single(id => id != committed.RunId);
+        Check.Fails(await new GetToppleReplay(b).ExecuteAsync(playerId, orphan, ct), GameErrorCode.NotFound, "the orphan run of the losing attempt is never served");
+        Check.Ok(await new GetToppleReplay(b).ExecuteAsync(playerId, committed.RunId, ct), "the committed run replays on the other instance");
+
+        // 4. No forcing: workers on both instances keep placing at the revision they last read; most of them lose races.
+        var outcomes = new ConcurrentDictionary<string, int>(StringComparer.Ordinal);
+        int conflictsBefore = store.Conflicts;
+        var before = store.Player(playerId)!.State;
+        await Task.WhenAll(Enumerable.Range(0, 12).Select(worker => Task.Run(async () =>
+        {
+            var context = worker % 2 == 0 ? a : b;
+            for (int i = 0; i < 8; i++)
+            {
+                long seen = store.Player(playerId)!.State.Revision;
+                var result = await new PlaceStone(context).ExecuteAsync(playerId, new PlaceCommand(string.Create(CultureInfo.InvariantCulture, $"load-{worker}-{i}"), seen), ct);
+                outcomes.AddOrUpdate(result.IsSuccess ? "ok" : result.Error.Code.ToString(), 1, (_, n) => n + 1);
+            }
+        })));
+        int ok = outcomes.GetValueOrDefault("ok");
+        Check.Empty(outcomes.Keys.Where(k => k is not ("ok" or nameof(GameErrorCode.RevisionConflict) or nameof(GameErrorCode.NoTurnsAvailable))), "only commits, stale revisions and an empty turn wallet");
+        var final = store.Player(playerId)!.State;
+        Check.Equal(before.Revision + ok, final.Revision, "every successful PLACE is exactly one commit");
+        Check.Equal(before.ActiveSequence.Stones.Count + ok, final.ActiveSequence.Stones.Count, "and exactly one stone");
+        Check.Equal(before.TurnWallet.Current - ok, final.TurnWallet.Current, "and exactly one turn");
+        Check.Empty(StateInvariants.Check(final), "state invariants");
+        Measurements.Record("DBR-01", string.Create(
+            CultureInfo.InvariantCulture,
+            $"forced races: 3 lost compare-and-swaps, each retried correctly; free contention: 12 workers x 8 PLACEs on 2 instances -> {string.Join(", ", outcomes.OrderBy(o => o.Key, StringComparer.Ordinal).Select(o => $"{o.Key} {o.Value}"))}, {store.Conflicts - conflictsBefore} lost compare-and-swaps retried"));
+    }
+
+    private static async Task ConformsAsync(string name, IGameRepository repository, GameConfig config)
+    {
+        var ct = CancellationToken.None;
+        string playerId = SpecData.PlayerId;
+        Check.True(await repository.LoadAsync(playerId, ct) is null, $"{name}: a missing player loads as null");
+        Check.True(await repository.GetLocalPlayerIdAsync(ct) is null, $"{name}: no local player yet");
+
+        var state = PlayerFactory.Create(playerId, "seq_conformance", config, TestWorld.Epoch);
+        var created = new PlayerDocument(PlayerDocument.CurrentSchemaVersion, state, []);
+        await repository.SaveAsync(created, expectedRevision: null, ct);
+        Check.Equal(state.Revision, (await repository.LoadAsync(playerId, ct))!.State.Revision, $"{name}: created");
+        var duplicate = await Check.ThrowsAsync<PlayerConflictException>(() => repository.SaveAsync(created, expectedRevision: null, ct), $"{name}: creation is create-only");
+        Check.Equal(state.Revision, duplicate.StoredRevision, $"{name}: the conflict reports the stored revision");
+
+        var next = created with { State = state with { Revision = state.Revision + 1 } };
+        await repository.SaveAsync(next, state.Revision, ct);
+        Check.Equal(state.Revision + 1, (await repository.LoadAsync(playerId, ct))!.State.Revision, $"{name}: replaced at the loaded revision");
+        var stale = next with { State = state with { Revision = state.Revision + 5 } };
+        await Check.ThrowsAsync<PlayerConflictException>(() => repository.SaveAsync(stale, state.Revision, ct), $"{name}: a stale revision is refused");
+        Check.Equal(state.Revision + 1, (await repository.LoadAsync(playerId, ct))!.State.Revision, $"{name}: a refused save changes nothing");
+
+        var snapshot = SpecData.Snapshot(config, ["Gold", "Gem", "Gold"], "seq_conformance");
+        var outcome = ToppleResolver.Resolve(snapshot, config, "run_conformance", new HmacRandomStreamFactory(TestWorld.DefaultKey));
+        var run = ToppleCommit.Apply(state with { ActiveSequence = snapshot.Sequence }, outcome, "seq_conformance_next", TestWorld.Epoch, AnimationModes.Normal).Run;
+        await repository.SaveRunAsync(run, ct);
+        Check.Equal(SpecJson.Serialize(run), SpecJson.Serialize(await repository.LoadRunAsync(playerId, run.RunId, ct)), $"{name}: a run reads back unchanged");
+        await Check.ThrowsAsync<IOException>(() => repository.SaveRunAsync(run with { RequestedAnimationMode = AnimationModes.Skip }, ct), $"{name}: runs are insert-only");
+        Check.Equal(SpecJson.Serialize(run), SpecJson.Serialize(await repository.LoadRunAsync(playerId, run.RunId, ct)), $"{name}: the first run is kept");
+        Check.True(await repository.LoadRunAsync("player_other", run.RunId, ct) is null, $"{name}: runs belong to their player");
+
+        await repository.SetLocalPlayerIdAsync(playerId, ct);
+        Check.Equal(playerId, await repository.GetLocalPlayerIdAsync(ct), $"{name}: the local player pointer");
+    }
+
+    private static GameContext Instance(TestWorld world, ReferenceStore store, IConfigSnapshotStore snapshots, string name) =>
+        new(new ReferenceRepository(store, name), world.Host.Context.Configs, world.Clock, new HmacRandomStreamFactory(world.Key), world.Ids, new GameOptions(), snapshots);
+
+    /// <summary>
+    /// Runs <paramref name="onA"/> on instance a and <paramref name="onB"/> on instance b so that both load the same
+    /// revision and a commits before b saves: b's first save always loses the compare-and-swap.
+    /// </summary>
+    private static async Task<(TA, TB)> RaceAsync<TA, TB>(ReferenceStore store, Func<Task<TA>> onA, Func<Task<TB>> onB)
+    {
+        var bLoaded = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var aSaved = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        store.Hook = async (instance, step) =>
+        {
+            switch ((instance, step))
+            {
+                case ("b", "loaded"):
+                    bLoaded.TrySetResult();
+                    break;
+                case ("a", "saving"):
+                    await bLoaded.Task.WaitAsync(RaceTimeout);
+                    break;
+                case ("a", "saved"):
+                    aSaved.TrySetResult();
+                    break;
+                case ("b", "saving"):
+                    await aSaved.Task.WaitAsync(RaceTimeout);
+                    break;
+            }
+        };
+
+        try
+        {
+            var first = Task.Run(onA);
+            var second = Task.Run(onB);
+            await Task.WhenAll(first, second).WaitAsync(RaceTimeout * 2);
+            return (first.Result, second.Result);
+        }
+        finally
+        {
+            store.Hook = null;
+        }
+    }
+
+    private static string Amounts(IEnumerable<RewardAmount> amounts) =>
+        string.Join(",", amounts.Where(a => a.Amount != 0).OrderBy(a => a.RewardType, StringComparer.Ordinal).Select(a => $"{a.Amount} {a.RewardType}"));
+}

@@ -1,0 +1,17 @@
+# Runtime data (player state, server random key) never goes to source control.
+data/
+# The Phase 1 compatibility fixture is committed test data, not runtime data (SNAP-03).
+!tests/fixtures/phase1-save/data/
+!tests/fixtures/phase1-save/data/**
+# Backups and restore leftovers hold the same data, including the random key (scripts/backup-data.ps1, restore-data.ps1).
+backups/
+data.before-restore-*/
+data.restoring-*/
+bin/
+obj/
+*.tmp
+.vs/
+# Previous dev sandbox config kept by Apply in the dev panel.
+config/dev/*.bak
+# Release packages and their build output (scripts/package-release.ps1): published binaries, never source.
+releases/

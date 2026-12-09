@@ -1,0 +1,178 @@
+/* Feature screens of the continuation spec: the screen buttons under the HUD, the sheet that opens over the game, and
+   toasts. Built only from the design tokens in app.css (docs/UI_STYLE_GUIDE.md): wood and paper panels, outlined
+   display lettering and raised buttons. Each feature adds its own rules in css/features/<feature>.css. */
+
+.feature-nav {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+  margin: 0.6rem auto 0;
+  padding: 0 0.75rem;
+  max-width: 1100px;
+}
+
+.feature-nav[hidden] { display: none; }
+
+.feature-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2.6rem;
+  padding: 0.35rem 1.1rem;
+  font: 800 1rem var(--font-display);
+  letter-spacing: 0.02em;
+  color: #fff;
+  text-shadow: 0 2px 0 var(--wood-ink), 0 0 3px var(--wood-ink);
+  background: linear-gradient(180deg, var(--wood-light), var(--wood) 55%, var(--wood-dark));
+  border: 3px solid var(--wood-ink);
+  border-radius: 999px;
+  box-shadow: 0 4px 0 var(--wood-ink), inset 0 2px 0 rgba(255, 255, 255, 0.35);
+  cursor: pointer;
+  transition: transform 0.08s ease, box-shadow 0.08s ease;
+}
+
+.feature-tab:hover { transform: translateY(-1px); }
+.feature-tab:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--wood-ink), inset 0 2px 0 rgba(255, 255, 255, 0.35); }
+.feature-tab:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 3px; }
+.feature-tab.active { background: linear-gradient(180deg, var(--gold-light), var(--gold) 55%, var(--gold-dark)); border-color: var(--gold-ink); box-shadow: 0 4px 0 var(--gold-ink); }
+.feature-tab[hidden] { display: none; }
+
+.feature-badge {
+  min-width: 1.4rem;
+  padding: 0 0.35rem;
+  font: 800 0.85rem var(--font-ui);
+  line-height: 1.4rem;
+  text-align: center;
+  text-shadow: none;
+  color: #fff;
+  background: var(--berry);
+  border: 2px solid #fff;
+  border-radius: 999px;
+}
+
+.feature-badge[hidden] { display: none; }
+
+.feature-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: rgba(20, 30, 60, 0.55);
+  backdrop-filter: blur(2px);
+}
+
+.feature-layer[hidden] { display: none; }
+
+.feature-sheet {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: min(920px, 100%);
+  max-height: calc(100vh - 2rem);
+  background: var(--paper);
+  border: 4px solid var(--wood-ink);
+  border-radius: var(--radius-large);
+  box-shadow: 0 10px 0 var(--wood-ink), var(--shadow-card);
+  overflow: hidden;
+}
+
+.feature-sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.7rem 3rem;
+  background: linear-gradient(180deg, var(--wood-light), var(--wood) 60%, var(--wood-dark));
+  border-bottom: 4px solid var(--wood-ink);
+}
+
+.feature-title {
+  margin: 0;
+  font: 900 1.7rem var(--font-display);
+  letter-spacing: 0.03em;
+  color: #fff;
+  text-shadow: 0 3px 0 var(--wood-ink), 0 0 4px var(--wood-ink);
+}
+
+.feature-sheet-head .close-x { position: absolute; top: 0.6rem; right: 0.7rem; }
+
+.feature-body {
+  padding: 1rem 1.2rem 1.4rem;
+  overflow-y: auto;
+  color: var(--color-text);
+}
+
+.feature-screen[hidden] { display: none; }
+
+.feature-note { margin: 0.3rem 0 0.8rem; color: var(--color-muted); }
+
+.feature-subtitle {
+  margin: 1rem 0 0.5rem;
+  font: 900 1.15rem var(--font-display);
+  color: var(--wood-ink);
+}
+
+.card-paper {
+  background: var(--paper-light);
+  border: 3px solid var(--paper-edge);
+  border-radius: var(--radius);
+  box-shadow: 0 3px 0 var(--paper-edge);
+}
+
+.feature-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 0.75rem;
+}
+
+.toast-stack {
+  position: fixed;
+  left: 50%;
+  bottom: 1.2rem;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.4rem;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.toast {
+  max-width: min(90vw, 520px);
+  padding: 0.55rem 1rem;
+  font: 700 1rem var(--font-ui);
+  color: #fff;
+  background: var(--night);
+  border: 3px solid #fff;
+  border-radius: 999px;
+  box-shadow: var(--shadow-card);
+  animation: toast-in 0.25s ease-out;
+}
+
+.toast-success { background: var(--leaf-dark); }
+.toast-error { background: var(--berry-dark); }
+
+@keyframes toast-in {
+  from { opacity: 0; transform: translateY(0.6rem) scale(0.96); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast { animation: none; }
+  .feature-tab { transition: none; }
+}
+
+/* Gems screen (economy.js). */
+.gem-packs { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 0.75rem; }
+.gem-pack { display: grid; gap: 0.35rem; justify-items: center; padding: 0.8rem; text-align: center; }
+.gem-pack-name { font: 900 1.05rem var(--font-display); color: var(--royal-ink); }
+.gem-pack-gives { font-weight: 700; color: var(--color-muted); }
+.ledger-list { margin: 0; padding: 0; list-style: none; }
+.ledger-list li { display: grid; grid-template-columns: 1fr auto auto; gap: 0.75rem; padding: 0.35rem 0.2rem; border-bottom: 1px dashed var(--paper-edge); }
+.ledger-credit .ledger-amount { color: var(--leaf-dark); font-weight: 800; }
+.ledger-debit .ledger-amount { color: var(--berry-dark); font-weight: 800; }
+.ledger-balance { color: var(--color-muted); }

@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#1f5fc4">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>Domino Rush - local prototype</title>
+  <link rel="stylesheet" href="/css/app.css">
+  <link rel="stylesheet" href="/css/dev-strip.css">
+  <link rel="stylesheet" href="/css/combos.css">
+  <link rel="stylesheet" href="/css/progression.css">
+  <link rel="stylesheet" href="/css/features.css">
+  <link rel="stylesheet" href="/css/features/economy.css">
+  <link rel="stylesheet" href="/css/features/battle.css">
+  <link rel="stylesheet" href="/css/features/daily.css">
+  <link rel="stylesheet" href="/css/features/machine.css">
+  <link rel="stylesheet" href="/css/features/empire.css">
+  <link rel="stylesheet" href="/css/features/season.css">
+  <link rel="stylesheet" href="/css/layout.css">
+  <script type="module" src="/js/app.js"></script>
+</head>
+<body class="game">
+  <!-- Portrait phone layout: one screen that never scrolls. Game panels open from the left rail and feature screens from
+       the right rail as sheets over the game; only a sheet's own content may scroll. -->
+  <header class="hud" aria-label="Player status">
+    <div class="hud-item" id="hud-coins" data-tip="Coins: earned by every TOPPLE">
+      <span class="hud-icon icon-coin" aria-hidden="true"></span>
+      <span class="hud-text">
+        <span class="hud-label">Coins</span>
+        <span class="hud-value" id="coins">0</span>
+      </span>
+    </div>
+    <div class="hud-item" id="hud-gems" data-tip="Gems: rare rewards">
+      <span class="hud-icon icon-gem" aria-hidden="true"></span>
+      <span class="hud-text">
+        <span class="hud-label">Gems</span>
+        <span class="hud-value" id="gems">0</span>
+      </span>
+    </div>
+    <div class="hud-item" id="hud-charge" data-tip="Charge: spend on upgrades. The badge is your level" hidden>
+      <span class="hud-icon icon-charge" aria-hidden="true"></span>
+      <span id="hud-level" class="hud-level" aria-hidden="true">1</span>
+      <span class="hud-text">
+        <span class="hud-label" id="charge-label">Charge</span>
+        <span class="hud-value" id="charge">0</span>
+      </span>
+    </div>
+    <div class="hud-item" id="hud-turns" data-tip="Turns: one per PLACE, they refill over time and on level-up">
+      <span class="hud-icon icon-turn" aria-hidden="true"></span>
+      <span class="hud-text">
+        <span class="hud-label">Turns</span>
+        <span class="hud-value" id="turns">-</span>
+        <span class="hud-next"><span class="visually-hidden">next turn in</span> <span id="next-turn">-</span></span>
+      </span>
+    </div>
+  </header>
+
+  <section id="dev-strip" class="dev-strip" aria-label="Dev sandbox shortcuts" hidden>
+    <strong id="dev-strip-title" class="dev-strip-title">DEV sandbox</strong>
+    <span id="dev-strip-note" class="dev-strip-note">Dev config and dev player only; the real game is untouched.</span>
+    <form id="dev-user-form" class="dev-user" hidden>
+      <label for="dev-user">Player</label>
+      <input id="dev-user" name="dev-user" type="text" maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="dev-user-hint" required>
+      <button id="dev-user-play" type="submit" class="secondary">Play as</button>
+      <span id="dev-user-hint" class="dev-strip-note">1-32 letters, digits, - or _. Each name is its own player, remembered in this tab.</span>
+    </form>
+    <button id="dev-refill" type="button" class="secondary">Refill turns</button>
+    <button id="dev-place-10" type="button" class="secondary">+10 stones</button>
+    <button id="dev-place-50" type="button" class="secondary">+50 stones</button>
+    <a id="dev-panel-link" class="dev-strip-link" href="/dev/">Odds and parameters</a>
+  </section>
+
+  <main class="stage">
+    <section class="track-panel" aria-labelledby="track-title">
+      <h1 id="track-title" class="visually-hidden">Domino track</h1>
+      <canvas id="track" class="track" width="960" height="320" role="img" aria-label="Domino sequence"></canvas>
+      <div id="sequence-panel" class="sequence-panel">
+        <div class="sequence-head">
+          <button id="sequence-toggle" class="sequence-toggle" type="button" aria-expanded="false" aria-controls="sequence-pop" disabled>
+            <span class="sequence-chevron" aria-hidden="true"></span>
+            <span>Placed stones</span>
+            <span id="sequence-count" class="sequence-count">0</span>
+          </button>
+          <ul id="sequence-types" class="sequence-types" aria-label="Placed stones by type"></ul>
+        </div>
+        <div id="sequence-strip" class="sequence-strip" role="img" aria-label="No stones placed yet">
+          <div id="sequence-strip-track" class="sequence-track"><canvas id="sequence-canvas" class="sequence-canvas" aria-hidden="true"></canvas></div>
+        </div>
+        <div id="sequence-pop" class="sequence-pop" hidden>
+          <p id="sequence-detail" class="sequence-detail" aria-live="polite"></p>
+          <div id="sequence-grid" class="sequence-grid" tabindex="0" role="group" aria-label="All placed stones. Arrow keys select a stone." aria-describedby="sequence-detail">
+            <div id="sequence-grid-track" class="sequence-track"><canvas id="sequence-grid-canvas" class="sequence-grid-canvas" aria-hidden="true"></canvas></div>
+          </div>
+        </div>
+      </div>
+      <p id="sequence-caption" class="caption visually-hidden"></p>
+    </section>
+
+    <!-- Left rail: the game's own panels. Each opens a sheet over the game. -->
+    <nav id="game-rail" class="rail rail-left" aria-label="Game panels">
+      <button id="rail-level" type="button" class="rail-button rail-level" data-panel="panel-level" data-tip="Level road: what the next levels give" hidden>
+        <span class="rail-glyph" aria-hidden="true"></span><span id="rail-level-value" class="rail-badge">1</span><span class="rail-label">Level</span>
+      </button>
+      <button id="rail-cards" type="button" class="rail-button rail-cards" data-panel="panel-cards" data-tip="Legacy cards: bonuses in your 3 slots" hidden>
+        <span class="rail-glyph" aria-hidden="true"></span><span id="rail-cards-value" class="rail-badge" hidden></span><span class="rail-label">Cards</span>
+      </button>
+      <button id="rail-perfect" type="button" class="rail-button rail-perfect" data-panel="panel-perfect" data-tip="Perfect target: meet it, then TOPPLE for a bonus" hidden>
+        <span class="rail-glyph" aria-hidden="true"></span><span id="rail-perfect-value" class="rail-badge" hidden></span><span class="rail-label">Perfect</span>
+      </button>
+      <button id="rail-preview" type="button" class="rail-button rail-preview" data-panel="panel-preview" data-tip="What a TOPPLE now would pay">
+        <span class="rail-glyph" aria-hidden="true"></span><span class="rail-label">Bonus</span>
+      </button>
+      <button id="replay-last-button" type="button" class="rail-button rail-replay" data-tip="Watch the last TOPPLE again" disabled>
+        <span class="rail-glyph" aria-hidden="true"></span><span class="rail-label">Replay</span><span class="visually-hidden"> last topple</span>
+      </button>
+      <button id="rail-settings" type="button" class="rail-button rail-settings" data-panel="panel-settings" data-tip="Sound, graphics and speed">
+        <span class="rail-glyph" aria-hidden="true"></span><span class="rail-label">Settings</span>
+      </button>
+    </nav>
+
+    <!-- Right rail: feature screens (continuation spec); the buttons appear when the server offers the feature. -->
+    <nav id="feature-nav" class="feature-nav rail rail-right" aria-label="Game screens" hidden></nav>
+  </main>
+
+  <div class="console">
+    <div id="retry-bar" class="retry-bar" role="alert" hidden>
+      <span id="retry-message"></span>
+      <button id="retry-button" type="button">Retry</button>
+      <button id="dismiss-button" type="button" class="secondary">Dismiss</button>
+    </div>
+
+    <p id="status" class="status" role="status" aria-live="polite"></p>
+    <div id="flash" class="flash" aria-hidden="true" hidden></div>
+
+    <section class="controls" aria-label="Actions">
+      <button id="place-button" class="primary place" type="button" aria-describedby="place-hint"><span id="place-label" class="place-label">PLACE</span><span id="place-hint" class="place-hint">HOLD = AUTO</span></button>
+      <button id="topple-button" class="primary topple" type="button">TOPPLE</button>
+      <fieldset class="modes" data-tip="Topple animation: normal, fast or skip. Results are the same">
+        <legend class="visually-hidden">Animation</legend>
+        <label><input type="radio" name="animation-mode" value="Normal" aria-label="Normal" checked><span class="mode-normal"></span></label>
+        <label><input type="radio" name="animation-mode" value="Fast" aria-label="Fast"><span class="mode-fast"></span></label>
+        <label><input type="radio" name="animation-mode" value="Skip" aria-label="Skip"><span class="mode-skip"></span></label>
+      </fieldset>
+    </section>
+  </div>
+
+  <!-- Sheets of the left rail. Same pattern as the feature sheets: one panel shows at a time. -->
+  <div id="panel-layer" class="feature-layer panel-layer" hidden>
+    <section id="panel-sheet" class="feature-sheet panel-sheet" role="dialog" aria-modal="true" aria-labelledby="panel-sheet-title">
+      <header class="feature-sheet-head">
+        <h2 id="panel-sheet-title" class="feature-title"></h2>
+        <button id="panel-close" type="button" class="close-x" aria-label="Close"></button>
+      </header>
+      <div class="feature-body panel-body">
+        <section id="panel-level" class="panel-screen" aria-labelledby="progress-title" data-title="Level" hidden>
+          <div id="progress-panel" class="progress-panel" hidden>
+            <h3 id="progress-title" class="visually-hidden">Level and upgrades</h3>
+            <div class="progress-grid">
+              <div class="preview-card progress-card level-card">
+                <h3>Level <span id="level-value" class="level-badge">1</span></h3>
+                <div id="level-meter" class="charge-meter" role="img" aria-label="Lifetime Charge towards the next level"><span class="charge-meter-text" id="level-meter-text"></span></div>
+                <ol id="level-road" class="level-road" aria-label="The next levels and what each gives"></ol>
+                <p id="level-note" class="progress-note visually-hidden"></p>
+                <p id="multiplier-note" class="progress-note multiplier-note visually-hidden"></p>
+                <div id="level-stats" class="level-stats"></div>
+              </div>
+              <div class="preview-card progress-card upgrade-card">
+                <h3>Turn capacity <span id="capacity-value" class="level-badge">30</span></h3>
+                <p id="upgrade-note" class="progress-note"></p>
+                <button id="upgrade-button" class="primary small" type="button" disabled>Upgrade</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section id="panel-perfect" class="panel-screen" aria-labelledby="perfect-title" data-title="Perfect Topple" hidden>
+          <div class="progress-grid">
+            <div class="preview-card progress-card perfect-card">
+              <h3 id="perfect-title">Perfect Topple</h3>
+              <p id="perfect-target" class="perfect-target"></p>
+              <p id="perfect-progress" class="progress-note"></p>
+              <p id="perfect-reward" class="progress-note"></p>
+            </div>
+            <div class="preview-card progress-card frozen-card" id="frozen-card" hidden>
+              <h3>Freeze bank</h3>
+              <p id="frozen-note" class="progress-note"></p>
+            </div>
+          </div>
+        </section>
+
+        <section id="panel-cards" class="panel-screen" aria-labelledby="cards-title" data-title="Legacy cards" hidden>
+          <div class="legacy-area" id="legacy-area" hidden>
+            <h3 id="cards-title" class="visually-hidden">Legacy cards</h3>
+            <ul class="cards-help">
+              <li>Cards work only in your slots.</li>
+              <li>Legacy stones (5+ stone TOPPLE) give cards.</li>
+              <li>Copies level a card up, without end.</li>
+            </ul>
+            <h3 id="loadout-title">Slots</h3>
+            <p id="loadout-note" class="progress-note"></p>
+            <ul id="loadout-slots" class="loadout-slots" aria-labelledby="loadout-title"></ul>
+            <h3 id="inventory-title">Your cards</h3>
+            <ul id="legacy-inventory" class="legacy-inventory" aria-labelledby="inventory-title"></ul>
+          </div>
+        </section>
+
+        <section id="panel-preview" class="panel-screen" aria-labelledby="preview-title" data-title="Sequence bonus" hidden>
+          <h3 id="preview-title" class="visually-hidden">Sequence preview</h3>
+          <div class="preview-columns">
+            <div class="preview-card">
+              <h3>Guaranteed</h3>
+              <ul id="preview-guaranteed" class="reward-list"></ul>
+            </div>
+            <div class="preview-card possible-card">
+              <h3>Possible bonus</h3>
+              <ul id="preview-possible" class="reward-list"></ul>
+            </div>
+          </div>
+        </section>
+
+        <section id="panel-settings" class="panel-screen settings" aria-label="Presentation settings" data-title="Settings" hidden>
+          <label class="toggle"><input type="checkbox" id="sound-toggle"><span>Sound effects</span></label>
+          <label class="select">
+            <span>Graphics</span>
+            <select id="quality-select">
+              <option value="auto">Auto</option>
+              <option value="high">High</option>
+              <option value="medium">Medium</option>
+              <option value="low">Low</option>
+            </select>
+          </label>
+          <span id="session-note" class="settings-note session-note" hidden></span>
+          <span class="settings-note">Settings never change results.</span>
+        </section>
+      </div>
+    </section>
+  </div>
+
+  <dialog id="summary-dialog" aria-labelledby="summary-title">
+    <form method="dialog" class="dialog-close"><button type="submit" class="close-x" aria-label="Close"></button></form>
+    <h2 id="summary-title">Topple summary</h2>
+    <div id="summary-body"></div>
+    <div class="dialog-actions">
+      <button id="summary-replay" type="button" class="secondary">Replay</button>
+      <button id="summary-close" type="button" class="primary small" autofocus>Continue</button>
+    </div>
+  </dialog>
+
+  <div id="feature-layer" class="feature-layer" hidden>
+    <section id="feature-sheet" class="feature-sheet" role="dialog" aria-modal="true" aria-labelledby="feature-title">
+      <header class="feature-sheet-head">
+        <h2 id="feature-title" class="feature-title"></h2>
+        <button id="feature-close" type="button" class="close-x" aria-label="Close"></button>
+      </header>
+      <div id="feature-body" class="feature-body"></div>
+    </section>
+  </div>
+  <div id="toast-stack" class="toast-stack" role="status" aria-live="polite"></div>
+
+  <canvas id="fx-overlay" class="fx-overlay" aria-hidden="true"></canvas>
+</body>
+</html>

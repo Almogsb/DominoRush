@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>DominoRush.Infrastructure</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\DominoRush.Domain\DominoRush.Domain.csproj" />
+    <ProjectReference Include="..\DominoRush.Application\DominoRush.Application.csproj" />
+  </ItemGroup>
+</Project>

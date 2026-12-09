@@ -1,0 +1,38 @@
+{
+  "id": "dragon-awakening-2027-02",
+  "displayName": "Dragon Awakening",
+  "themeId": "dragon-awakening",
+  "startsAt": "2027-02-01T00:00:00Z",
+  "endsAt": "2027-03-01T00:00:00Z",
+  "collection": {
+    "displayName": "Dragon scales",
+    "pieces": [
+      { "id": "piece-1", "displayName": "Ember scale" },
+      { "id": "piece-2", "displayName": "Claw charm" },
+      { "id": "piece-3", "displayName": "Fire pearl" },
+      { "id": "piece-4", "displayName": "Wing bone" },
+      { "id": "piece-5", "displayName": "Dragon eye" },
+      { "id": "piece-6", "displayName": "Smoke horn" },
+      { "id": "piece-7", "displayName": "Lava stone" },
+      { "id": "piece-8", "displayName": "Tail spike" },
+      { "id": "piece-9", "displayName": "Hoard coin" },
+      { "id": "piece-10", "displayName": "Heart flame" }
+    ],
+    "rewards": [ { "rewardType": "Coins", "amount": 1500 }, { "rewardType": "Gems", "amount": 15 } ]
+  },
+  "track": [
+    { "points": 50, "rewards": [ { "rewardType": "Coins", "amount": 200 } ] },
+    { "points": 120, "rewards": [ { "rewardType": "Gems", "amount": 3 } ] },
+    { "points": 200, "rewards": [ { "rewardType": "Coins", "amount": 400 } ] },
+    { "points": 300, "rewards": [ { "rewardType": "Gems", "amount": 5 } ] },
+    { "points": 420, "rewards": [ { "rewardType": "Coins", "amount": 700 } ] },
+    { "points": 560, "rewards": [ { "rewardType": "Gems", "amount": 8 } ] },
+    { "points": 720, "rewards": [ { "rewardType": "Coins", "amount": 1000 } ] },
+    { "points": 900, "rewards": [ { "rewardType": "Gems", "amount": 10 } ] },
+    { "points": 1100, "rewards": [ { "rewardType": "Coins", "amount": 1500 } ] },
+    { "points": 1300, "rewards": [ { "rewardType": "Gems", "amount": 15 } ] }
+  ],
+  "completion": { "points": 1000, "rewards": [ { "rewardType": "Coins", "amount": 3000 }, { "rewardType": "Gems", "amount": 25 } ] },
+  "relic": { "id": "dragon-tamer", "displayName": "Dragon Tamer", "kind": "Badge" },
+  "linkedFrom": { "seasonId": "space-invasion-2027-01", "displayName": "Starlit dragon wings" }
+}

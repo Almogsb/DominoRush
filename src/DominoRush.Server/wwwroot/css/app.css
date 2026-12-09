@@ -1,0 +1,981 @@
+/* Domino Rush UI in the casual cartoon style of docs/UI_STYLE_GUIDE.md: wooden and paper panels,
+   glossy raised buttons, ribbon titles and chunky outlined lettering. System fonts only; every shape
+   is drawn with CSS (no images, icon fonts or font files). */
+:root {
+  /* Palette (style guide section 3) */
+  --sky-top: #1f86ea;
+  --sky-mid: #56b7ff;
+  --sky-low: #c9efff;
+  --wood-light: #c98b4b;
+  --wood: #a9672e;
+  --wood-dark: #74411a;
+  --wood-ink: #3e1f08;
+  --paper-light: #fff6e3;
+  --paper: #f8e4c2;
+  --paper-edge: #e0b47c;
+  --leaf-light: #a6f26a;
+  --leaf: #5cc626;
+  --leaf-dark: #349111;
+  --leaf-ink: #175207;
+  --hero-light: #ffc04d;
+  --hero: #ff6b1f;
+  --hero-dark: #d93a0d;
+  --hero-ink: #6e1a00;
+  --sea-light: #9be2ff;
+  --sea: #2f9bff;
+  --sea-dark: #1663d6;
+  --sea-ink: #0b347f;
+  --royal-light: #c995ff;
+  --royal: #8a3cf0;
+  --royal-dark: #5b1db8;
+  --royal-ink: #2c0b66;
+  --candy-light: #ff9fd0;
+  --candy: #ff4fa3;
+  --candy-dark: #c91c7d;
+  --candy-ink: #6b0a41;
+  --gold-light: #fff3a8;
+  --gold: #ffcc33;
+  --gold-dark: #f39a00;
+  --gold-ink: #6b3a00;
+  --berry: #ef3b3b;
+  --berry-dark: #a81414;
+  --energy: #2ee6ff;
+  --energy-dark: #0a9fc4;
+  --night: #163f9e;
+  --night-dark: #0c2463;
+  --ink: #3b2412;
+  --ink-soft: #7a5636;
+
+  /* Type (style guide section 4): heavy faces that ship with Windows, then generic fallbacks. */
+  --font-display: "Segoe UI Black", "Arial Black", "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-ui: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+
+  /* Semantic tokens shared with the lab, the dev panel and feature stylesheets. */
+  --color-bg: var(--sky-mid);
+  --color-panel: var(--paper);
+  --color-panel-solid: var(--paper-light);
+  --color-panel-tint: var(--paper);
+  --color-panel-edge: var(--paper-edge);
+  --color-text: var(--ink);
+  --color-muted: var(--ink-soft);
+  --color-accent: var(--sea);
+  --color-accent-dark: var(--sea-dark);
+  --color-topple: var(--hero);
+  --color-topple-dark: var(--hero-dark);
+  --color-danger: var(--berry);
+  /* Focus rings need 3:1 against what surrounds them (WCAG 1.4.11): dark ink on sky and paper, light
+     gold on the night console, the berry retry bar and the dialog frame (docs/accessibility.md). */
+  --color-focus: var(--sea-ink);
+  --color-focus-on-dark: var(--gold-light);
+  --color-gold: var(--gold);
+  --color-frame: var(--gold);
+  --color-gem: #2ec4b6;
+  --color-mystery: var(--royal);
+  --gradient-hud: linear-gradient(180deg, rgba(14, 92, 196, 0.94), rgba(31, 134, 234, 0.86));
+  --shadow-card: 0 4px 0 var(--wood-dark), 0 10px 22px rgba(18, 60, 140, 0.25);
+  --track-height: clamp(280px, 44vh, 440px);
+  --radius: 16px;
+  --radius-small: 12px;
+  --radius-large: 22px;
+  --lift: 5px;
+}
+
+* { box-sizing: border-box; }
+
+html { background: var(--sky-mid); }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  font-family: var(--font-ui);
+  font-weight: 600;
+  color: var(--color-text);
+  line-height: 1.4;
+  background:
+    radial-gradient(110px 40px at 9% 20%, rgba(255, 255, 255, 0.9), transparent 70%),
+    radial-gradient(80px 34px at 15% 16%, rgba(255, 255, 255, 0.85), transparent 70%),
+    radial-gradient(140px 46px at 89% 32%, rgba(255, 255, 255, 0.85), transparent 70%),
+    radial-gradient(90px 36px at 82% 28%, rgba(255, 255, 255, 0.8), transparent 70%),
+    radial-gradient(160px 50px at 30% 82%, rgba(255, 255, 255, 0.6), transparent 70%),
+    radial-gradient(130px 44px at 76% 90%, rgba(255, 255, 255, 0.55), transparent 70%),
+    linear-gradient(180deg, var(--sky-top) 0%, var(--sky-mid) 38%, var(--sky-low) 82%, #e8f9ff 100%);
+  background-attachment: fixed;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* ---- HUD: wooden resource pills ----------------------------------------------------------- */
+
+.hud {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.7rem;
+  padding: 0.55rem max(1rem, calc((100% - 1040px) / 2)) 0.7rem;
+  background: var(--gradient-hud);
+  border-bottom: 3px solid rgba(255, 255, 255, 0.6);
+  box-shadow: 0 6px 18px rgba(10, 50, 130, 0.35);
+  backdrop-filter: blur(4px);
+}
+
+.hud-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  min-height: 50px;
+  margin-left: 12px;
+  padding: 0.25rem 0.9rem 0.3rem 0.35rem;
+  border-radius: 999px;
+  background: linear-gradient(180deg, var(--wood-light) 0%, var(--wood) 48%, var(--wood-dark) 100%);
+  border: 2px solid var(--wood-ink);
+  box-shadow: inset 0 2px 0 rgba(255, 226, 184, 0.55), inset 0 -3px 0 rgba(0, 0, 0, 0.22), 0 3px 0 var(--wood-ink), 0 6px 12px rgba(8, 40, 100, 0.35);
+}
+
+.hud-text { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; }
+
+.hud-label {
+  font: 900 0.64rem/1.15 var(--font-display);
+  color: #ffe7c2;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  /* No light colour reaches 4.5:1 on the light wood, so the label gets an ink outline like the value. */
+  -webkit-text-stroke: 3px var(--wood-ink);
+  paint-order: stroke fill;
+  text-shadow: 0 1px 0 var(--wood-ink);
+}
+
+.hud-value {
+  margin: -2px -3px;
+  padding: 2px 3px;
+  font: 900 1.3rem/1.15 var(--font-display);
+  font-variant-numeric: tabular-nums;
+  color: var(--gold-light);
+  -webkit-text-stroke: 4px var(--wood-ink);
+  paint-order: stroke fill;
+  text-shadow: 0 2px 0 var(--wood-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Turns meter: the fill fraction comes from the authoritative turn wallet (--fill, 0..1). */
+.hud-item#hud-turns .hud-text::after {
+  content: "";
+  display: block;
+  height: 7px;
+  margin-top: 3px;
+  border-radius: 999px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.55), transparent 65%) no-repeat,
+    linear-gradient(90deg, var(--energy) 0 calc(var(--fill, 1) * 100%), transparent 0) no-repeat,
+    rgba(40, 18, 4, 0.6);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.55), 0 1px 0 rgba(255, 226, 184, 0.35);
+}
+
+.hud-icon {
+  position: relative;
+  flex: 0 0 auto;
+  width: 36px;
+  height: 36px;
+  margin-left: -16px;
+  filter: drop-shadow(0 2px 0 rgba(62, 31, 8, 0.65));
+}
+
+.icon-coin {
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fffbe0 0 10%, var(--gold) 40%, var(--gold-dark) 78%, #b86b00 100%);
+  box-shadow: inset 0 0 0 3px #b86b00, inset 0 0 0 6px rgba(255, 246, 200, 0.75), inset 0 -3px 4px rgba(120, 60, 0, 0.35);
+}
+
+.icon-coin::after {
+  content: "";
+  position: absolute;
+  inset: 12px;
+  border-radius: 3px;
+  background: linear-gradient(135deg, #ffe680, #d98a00);
+  box-shadow: 0 0 0 1.5px #b86b00;
+  transform: rotate(45deg);
+}
+
+.icon-gem {
+  width: 28px;
+  height: 28px;
+  margin: 4px 4px 4px -12px;
+  border-radius: 6px;
+  transform: rotate(45deg);
+  background: linear-gradient(135deg, #e6fffb 0%, #7cf0df 32%, var(--color-gem) 62%, #0f6f68 100%);
+  box-shadow: inset 0 0 0 2px #08403b, inset 4px 4px 0 rgba(255, 255, 255, 0.45);
+}
+
+/* A small domino: one turn is one stone. */
+.icon-turn {
+  width: 22px;
+  height: 36px;
+  margin-left: -10px;
+  margin-right: 4px;
+  border-radius: 6px;
+  transform: rotate(-8deg);
+  background:
+    radial-gradient(circle at 50% 26%, var(--ink) 0 3px, transparent 3.6px),
+    radial-gradient(circle at 50% 74%, var(--ink) 0 3px, transparent 3.6px),
+    linear-gradient(160deg, #ffffff 0%, #f4ebd8 60%, #d8c4a0 100%);
+  box-shadow: inset 0 0 0 2px var(--wood-ink), inset -2px -3px 0 rgba(0, 0, 0, 0.12);
+}
+
+.icon-turn::after {
+  content: "";
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  top: 17px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--wood-ink);
+}
+
+.icon-clock {
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 35%, #ffffff 0 32%, #dff5ff 58%, var(--sea-light) 100%);
+  box-shadow: inset 0 0 0 3px var(--sea-dark), inset 0 0 0 5px #ffffff, 0 0 0 2px var(--sea-ink);
+}
+
+.icon-clock::before,
+.icon-clock::after {
+  content: "";
+  position: absolute;
+  left: 16.5px;
+  bottom: 18px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--sea-ink);
+  transform-origin: bottom center;
+}
+
+.icon-clock::before { height: 10px; }
+.icon-clock::after { height: 8px; transform: rotate(110deg); }
+
+.bump { animation: bump 320ms cubic-bezier(0.3, 1.6, 0.5, 1); }
+
+@keyframes bump {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.12); filter: brightness(1.15) saturate(1.3); }
+  100% { transform: scale(1); }
+}
+
+/* ---- Layout and panels ---------------------------------------------------------------------- */
+
+main {
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 1rem;
+  display: grid;
+  /* minmax(0, 1fr): the canvas drawing buffer must never widen the column (grid blowout). */
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.1rem;
+}
+
+/* Paper panel in a wooden frame. */
+.preview-panel,
+.settings {
+  background: linear-gradient(180deg, var(--paper-light), var(--paper));
+  border: 3px solid var(--wood);
+  border-radius: var(--radius-large);
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.6), 0 4px 0 var(--wood-dark), 0 10px 22px rgba(18, 60, 140, 0.25);
+}
+
+/* The scene in a thick wooden frame. */
+.track-panel {
+  position: relative;
+  padding: 6px;
+  overflow: hidden;
+  border-radius: var(--radius-large);
+  background: linear-gradient(180deg, var(--wood-light), var(--wood) 45%, var(--wood-dark));
+  border: 2px solid var(--wood-ink);
+  box-shadow: inset 0 2px 0 rgba(255, 226, 184, 0.6), 0 5px 0 var(--wood-ink), 0 14px 28px rgba(14, 50, 130, 0.35);
+}
+
+.track {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  height: var(--track-height);
+  border-radius: 15px 15px 0 0;
+  touch-action: manipulation;
+}
+
+.caption {
+  margin: 0;
+  padding: 0.45rem 1rem 0.55rem;
+  color: var(--ink);
+  font-size: 0.9rem;
+  font-weight: 700;
+  background: var(--paper-light);
+  border-top: 2px solid var(--paper-edge);
+  border-radius: 0 0 15px 15px;
+}
+
+.fx-overlay {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 30;
+}
+
+/* Ribbon title centred on the top edge of its panel; the folded tails sit behind it. */
+.preview-panel > h2,
+#summary-title {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  z-index: 1;
+  margin: 0;
+  padding: 0.32rem 1.7rem 0.42rem;
+  white-space: nowrap;
+  font: 900 1.2rem/1.2 var(--font-display);
+  letter-spacing: 0.03em;
+  color: #ffffff;
+  -webkit-text-stroke: 5px var(--candy-ink);
+  paint-order: stroke fill;
+  text-shadow: 0 3px 0 var(--candy-ink);
+  background: linear-gradient(180deg, var(--candy-light) 0%, var(--candy) 50%, var(--candy-dark) 100%);
+  border: 3px solid var(--candy-ink);
+  border-radius: 12px;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.55), inset 0 -3px 0 rgba(0, 0, 0, 0.18), 0 4px 0 var(--candy-ink);
+  transform: translate(-50%, -58%);
+}
+
+.preview-panel > h2::before,
+.preview-panel > h2::after,
+#summary-title::before,
+#summary-title::after {
+  content: "";
+  position: absolute;
+  top: 10px;
+  width: 24px;
+  height: calc(100% - 4px);
+  background: linear-gradient(180deg, var(--candy-dark), var(--candy-ink));
+}
+
+.preview-panel > h2::before,
+#summary-title::before { left: -27px; clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 42% 50%); }
+
+.preview-panel > h2::after,
+#summary-title::after { right: -27px; clip-path: polygon(0 0, 100% 0, 58% 50%, 100% 100%, 0 100%); }
+
+/* ---- Placed-stones panel -------------------------------------------------------------------- */
+
+.sequence-panel {
+  position: relative;
+  background: linear-gradient(180deg, var(--paper), var(--paper-light));
+  border-top: 3px solid var(--wood-dark);
+}
+
+.sequence-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.6rem;
+  padding: 0.5rem 0.7rem 0.1rem;
+}
+
+button.sequence-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 38px;
+  padding: 0.3rem 0.4rem 0.35rem 0.75rem;
+  border-radius: 999px;
+  font-size: 0.9rem;
+}
+
+.sequence-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.7rem;
+  height: 1.7rem;
+  padding: 0 0.35rem;
+  border-radius: 999px;
+  background: radial-gradient(circle at 40% 30%, #ff9a8c 0 14%, var(--berry) 55%, var(--berry-dark) 100%);
+  border: 2px solid #ffffff;
+  box-shadow: 0 2px 0 rgba(80, 0, 0, 0.45);
+  color: #ffffff;
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+  -webkit-text-stroke: 3px var(--berry-dark);
+  text-shadow: none;
+}
+
+button:disabled .sequence-count { background: linear-gradient(180deg, #c9c9c9, #8d8d8d); -webkit-text-stroke-color: #5f5f5f; }
+
+.sequence-chevron {
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-top: 0.2rem;
+  border-right: 3px solid currentColor;
+  border-bottom: 3px solid currentColor;
+  filter: drop-shadow(0 1px 0 var(--sea-ink));
+  transform: rotate(-135deg);
+  transition: transform 160ms ease, margin 160ms ease;
+}
+
+.sequence-panel.open .sequence-chevron { margin-top: -0.2rem; transform: rotate(45deg); }
+
+.sequence-types { display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0; padding: 0; list-style: none; }
+
+.type-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.14rem 0.55rem 0.14rem 0.3rem;
+  border-radius: 999px;
+  background: var(--paper-light);
+  border: 2px solid var(--paper-edge);
+  box-shadow: 0 2px 0 var(--paper-edge);
+  font: 900 0.78rem var(--font-display);
+  color: var(--ink);
+}
+
+.type-chip b { color: var(--wood-dark); font-variant-numeric: tabular-nums; }
+.type-icon { display: block; width: 14px; height: 22px; }
+
+.sequence-strip {
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+  cursor: pointer;
+}
+
+.sequence-track { position: relative; }
+
+.sequence-canvas,
+.sequence-grid-canvas {
+  position: sticky;
+  top: 0;
+  left: 0;
+  display: block;
+}
+
+.sequence-pop {
+  position: absolute;
+  left: 0.6rem;
+  right: 0.6rem;
+  bottom: calc(100% + 0.5rem);
+  z-index: 5;
+  padding: 0.4rem 0.4rem 0.3rem;
+  border-radius: 18px;
+  background: linear-gradient(180deg, var(--paper-light), var(--paper));
+  border: 3px solid var(--gold-dark);
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.7), 0 5px 0 var(--wood-dark), 0 16px 32px rgba(14, 40, 110, 0.35);
+  transform-origin: 50% 100%;
+  animation: pop-in 200ms cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+
+.sequence-pop[hidden] { display: none; }
+
+@keyframes pop-in {
+  from { opacity: 0; transform: translateY(10px) scale(0.94); }
+  to { opacity: 1; transform: none; }
+}
+
+.sequence-detail {
+  margin: 0.15rem 0.5rem 0.3rem;
+  min-height: 1.3rem;
+  font: 900 0.85rem var(--font-display);
+  color: var(--ink);
+}
+
+.sequence-grid {
+  max-height: min(300px, calc(var(--track-height) - 70px));
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  border-radius: 12px;
+}
+
+/* ---- Buttons: glossy and raised; they press down when used --------------------------------- */
+
+button {
+  position: relative;
+  min-height: 40px;
+  padding: 0.5rem 1.05rem 0.6rem;
+  font-family: var(--font-display);
+  font-size: 0.95rem;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  color: #ffffff;
+  -webkit-text-stroke: 3px var(--sea-ink);
+  paint-order: stroke fill;
+  text-shadow: 0 2px 0 var(--sea-ink);
+  border: 2px solid var(--sea-ink);
+  border-radius: var(--radius-small);
+  background: linear-gradient(180deg, var(--sea-light) 0%, var(--sea) 52%, var(--sea-dark) 100%);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.6), inset 0 -3px 0 rgba(0, 0, 0, 0.16), 0 4px 0 var(--sea-ink), 0 7px 12px rgba(10, 40, 100, 0.28);
+  cursor: pointer;
+  transition: transform 80ms ease, box-shadow 80ms ease, filter 120ms ease;
+}
+
+/* Gloss streak at the top left. */
+button::before {
+  content: "";
+  position: absolute;
+  left: 8px;
+  top: 4px;
+  width: 16px;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.85);
+  transform: rotate(-10deg);
+  pointer-events: none;
+}
+
+button:hover:not(:disabled) { filter: brightness(1.06) saturate(1.1); }
+
+button:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.45), inset 0 -2px 0 rgba(0, 0, 0, 0.16), 0 1px 0 var(--sea-ink), 0 3px 6px rgba(10, 40, 100, 0.25);
+}
+
+button.primary,
+#retry-button {
+  border-color: var(--leaf-ink);
+  -webkit-text-stroke-color: var(--leaf-ink);
+  text-shadow: 0 2px 0 var(--leaf-ink);
+  background: linear-gradient(180deg, var(--leaf-light) 0%, var(--leaf) 50%, var(--leaf-dark) 100%);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.55), inset 0 -4px 0 rgba(0, 0, 0, 0.16), 0 4px 0 var(--leaf-ink), 0 8px 14px rgba(10, 60, 20, 0.3);
+}
+
+button.primary {
+  min-height: 60px;
+  padding: 0.85rem 2.1rem 0.95rem;
+  font-size: 1.3rem;
+  letter-spacing: 0.08em;
+  border-width: 3px;
+  border-radius: var(--radius);
+  -webkit-text-stroke-width: 5px;
+  text-shadow: 0 3px 0 var(--leaf-ink);
+  box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.55), inset 0 -5px 0 rgba(0, 0, 0, 0.16), 0 var(--lift) 0 var(--leaf-ink), 0 10px 18px rgba(10, 60, 20, 0.35);
+}
+
+button.primary::before { left: 12px; top: 6px; width: 26px; height: 9px; }
+
+button.primary:active:not(:disabled),
+#retry-button:active:not(:disabled) {
+  transform: translateY(4px);
+  box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.45), inset 0 -3px 0 rgba(0, 0, 0, 0.16), 0 1px 0 var(--leaf-ink), 0 3px 8px rgba(10, 60, 20, 0.3);
+}
+
+/* The hero action: the loudest button on the screen, with a slow shine while it is available. */
+button.primary.topple {
+  overflow: hidden;
+  font-size: 1.5rem;
+  border-color: var(--hero-ink);
+  -webkit-text-stroke-color: var(--hero-ink);
+  text-shadow: 0 3px 0 var(--hero-ink);
+  background: linear-gradient(180deg, var(--hero-light) 0%, var(--hero) 48%, var(--hero-dark) 100%);
+  box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.6), inset 0 -5px 0 rgba(0, 0, 0, 0.16), 0 var(--lift) 0 var(--hero-ink), 0 10px 18px rgba(110, 26, 0, 0.35);
+}
+
+button.primary.topple:active:not(:disabled) {
+  box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.45), inset 0 -3px 0 rgba(0, 0, 0, 0.16), 0 1px 0 var(--hero-ink), 0 3px 8px rgba(110, 26, 0, 0.3);
+}
+
+button.primary.topple:not(:disabled)::after {
+  content: "";
+  position: absolute;
+  top: -10%;
+  bottom: -10%;
+  left: 0;
+  width: 38%;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+  transform: translateX(-160%) skewX(-18deg);
+  animation: shine 3.6s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes shine {
+  0%, 60% { transform: translateX(-160%) skewX(-18deg); }
+  100% { transform: translateX(330%) skewX(-18deg); }
+}
+
+button.primary.small { min-height: 46px; padding: 0.6rem 1.4rem 0.7rem; font-size: 1rem; -webkit-text-stroke-width: 4px; }
+
+/* HOLD FOR AUTO on PLACE: the label sits over a small hint, and a gold bar fills while the press is held.
+   A long press must not select text or open the touch callout. */
+button.primary.place {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.05;
+  overflow: hidden;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.place-hint {
+  margin-top: 0.2rem;
+  font-size: 0.62rem;
+  letter-spacing: 0.06em;
+  -webkit-text-stroke-width: 3px;
+  text-shadow: 0 1px 0 var(--leaf-ink);
+}
+
+button.primary.place::after {
+  content: "";
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 7px;
+  height: 6px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, var(--gold-light), var(--gold), var(--gold-dark));
+  box-shadow: 0 0 0 1px var(--gold-ink);
+  transform: scaleX(0);
+  transform-origin: left center;
+  opacity: 0;
+  pointer-events: none;
+}
+
+button.primary.place.hold-charging::after {
+  opacity: 1;
+  animation: hold-fill var(--hold-ms, 1500ms) linear forwards;
+}
+
+@keyframes hold-fill {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+/* AUTO on: the button turns gold and becomes STOP. */
+button.primary.place.auto-on {
+  border-color: var(--gold-ink);
+  -webkit-text-stroke-color: var(--gold-ink);
+  text-shadow: 0 3px 0 var(--gold-ink);
+  background: linear-gradient(180deg, var(--gold-light) 0%, var(--gold) 50%, var(--gold-dark) 100%);
+  box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.55), inset 0 -5px 0 rgba(0, 0, 0, 0.16), 0 var(--lift) 0 var(--gold-ink), 0 10px 18px rgba(107, 58, 0, 0.35);
+}
+
+button.primary.place.auto-on .place-hint { text-shadow: 0 1px 0 var(--gold-ink); }
+
+button.primary.place.auto-on::after {
+  opacity: 1;
+  transform: scaleX(1);
+  animation: auto-pulse 0.5s ease-in-out infinite alternate;
+}
+
+@keyframes auto-pulse {
+  from { opacity: 0.35; }
+  to { opacity: 1; }
+}
+
+/* The Perfect target became claimable: a golden burst on the Perfect rail and on TOPPLE (AUTO keeps placing). */
+.perfect-burst { animation: perfect-burst 1.1s cubic-bezier(0.3, 1.6, 0.5, 1) 2; }
+
+@keyframes perfect-burst {
+  0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(255, 214, 64, 0.9); }
+  35% { transform: scale(1.12); box-shadow: 0 0 0 10px rgba(255, 214, 64, 0.45); }
+  100% { transform: scale(1); box-shadow: 0 0 0 22px rgba(255, 214, 64, 0); }
+}
+
+button:disabled,
+button.primary:disabled,
+#retry-button:disabled {
+  cursor: not-allowed;
+  color: #f6f6f6;
+  -webkit-text-stroke-color: #707070;
+  text-shadow: 0 2px 0 #707070;
+  border-color: #707070;
+  background: linear-gradient(180deg, #ececec 0%, #c7c7c7 55%, #a5a5a5 100%);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.65), inset 0 -3px 0 rgba(0, 0, 0, 0.1), 0 4px 0 #707070;
+  filter: none;
+}
+
+button:focus-visible,
+select:focus-visible,
+input[type="checkbox"]:focus-visible,
+.modes input:focus-visible + span,
+.sequence-grid:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 3px; }
+
+.controls :focus-visible,
+.modes input:focus-visible + span,
+.retry-bar :focus-visible,
+.dialog-close :focus-visible { outline-color: var(--color-focus-on-dark); }
+
+/* Behind the retry bar and the dialog close button the colours run from light to dark, so no single ring
+   colour reaches 3:1 everywhere: the light ring sits between two dark bands instead. */
+#retry-button:focus-visible,
+.retry-bar button:focus-visible,
+button.close-x:focus-visible { box-shadow: 0 0 0 9px var(--color-focus); }
+
+/* Round close button: berry red with a white ring and a white cross. */
+.dialog-close { position: absolute; top: -18px; right: -18px; z-index: 2; margin: 0; }
+
+button.close-x {
+  width: 46px;
+  height: 46px;
+  min-height: 0;
+  padding: 0;
+  border: 3px solid #ffffff;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 32%, #ff9a8c 0 16%, var(--berry) 55%, var(--berry-dark) 100%);
+  box-shadow: 0 0 0 2px var(--berry-dark), 0 4px 0 2px #5c0707, 0 8px 14px rgba(60, 0, 0, 0.35);
+}
+
+button.close-x::before,
+button.close-x::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 22px;
+  height: 6px;
+  border-radius: 3px;
+  background: #ffffff;
+  transform: translate(-50%, -50%) rotate(45deg);
+}
+
+button.close-x::after { transform: translate(-50%, -50%) rotate(-45deg); }
+
+button.close-x:active:not(:disabled) { box-shadow: 0 0 0 2px var(--berry-dark), 0 1px 0 2px #5c0707, 0 3px 6px rgba(60, 0, 0, 0.3); }
+
+/* ---- Action console ------------------------------------------------------------------------- */
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 1rem 1.1rem 1.1rem;
+  border-radius: var(--radius-large);
+  background: linear-gradient(180deg, #2a62d6 0%, var(--night) 55%, var(--night-dark) 100%);
+  border: 3px solid var(--night-dark);
+  box-shadow: inset 0 2px 0 rgba(150, 200, 255, 0.45), inset 0 -4px 0 rgba(0, 0, 0, 0.25), 0 5px 0 #081a4a, 0 14px 28px rgba(10, 30, 90, 0.35);
+}
+
+.modes {
+  display: flex;
+  gap: 0.2rem;
+  margin: 0;
+  padding: 0.25rem;
+  border: 2px solid #081a4a;
+  border-radius: 999px;
+  background: rgba(6, 20, 64, 0.55);
+  box-shadow: inset 0 3px 6px rgba(0, 0, 0, 0.4), 0 1px 0 rgba(150, 200, 255, 0.35);
+}
+
+.modes legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.modes label { position: relative; }
+.modes input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+
+.modes span {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0.45rem 0.95rem;
+  border-radius: 999px;
+  font: 900 0.95rem var(--font-display);
+  color: #cfe0ff;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.35);
+}
+
+.modes input:checked + span {
+  color: var(--gold-ink);
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.6);
+  background: linear-gradient(180deg, var(--gold-light), var(--gold) 55%, var(--gold-dark));
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.7), 0 3px 0 var(--gold-ink);
+}
+
+.retry-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  border-radius: var(--radius);
+  background: linear-gradient(180deg, #ff8b7e, var(--berry) 60%, var(--berry-dark));
+  border: 3px solid #5c0707;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.45), 0 4px 0 #5c0707;
+  color: #ffffff;
+  font: 900 0.95rem var(--font-display);
+  -webkit-text-stroke: 3px #5c0707;
+  paint-order: stroke fill;
+}
+
+.retry-bar[hidden] { display: none; }
+#retry-message { flex: 1; }
+#retry-button { min-height: 44px; }
+
+/* Status line: white outlined lettering on the sky. */
+.status {
+  margin: 0;
+  min-height: 1.4rem;
+  padding: 0 0.25rem;
+  font: 900 1rem/1.4 var(--font-display);
+  color: #ffffff;
+  -webkit-text-stroke: 4px var(--sea-ink);
+  paint-order: stroke fill;
+  text-shadow: 0 2px 0 var(--sea-ink);
+}
+
+/* ---- Preview and settings ------------------------------------------------------------------- */
+
+.preview-panel {
+  position: relative;
+  isolation: isolate;
+  margin-top: 0.9rem;
+  padding: 1.9rem 1rem 1rem;
+}
+
+.preview-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 0.8rem; }
+
+.preview-card {
+  padding: 0.6rem 0.85rem 0.7rem;
+  border-radius: var(--radius);
+  background: var(--paper-light);
+  border: 3px solid var(--gold);
+  box-shadow: inset 0 -3px 0 rgba(160, 100, 40, 0.12), 0 3px 0 var(--gold-dark);
+}
+
+.preview-card h3 {
+  margin: 0 0 0.35rem;
+  font: 900 0.85rem var(--font-display);
+  color: var(--wood-dark);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.possible-card { border-color: var(--royal-light); box-shadow: inset 0 -3px 0 rgba(90, 30, 180, 0.1), 0 3px 0 var(--royal); }
+.reward-list { min-height: 1.5rem; margin: 0; padding-left: 1.1rem; color: var(--ink); font-weight: 700; }
+.reward-list li.possible, .reveal-list li.possible { color: var(--royal-dark); }
+
+.settings {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1.2rem;
+  padding: 0.6rem 1rem;
+  font-size: 0.9rem;
+}
+
+.settings .toggle, .settings .select { display: flex; align-items: center; gap: 0.45rem; font-weight: 800; }
+
+.settings select {
+  padding: 0.3rem 0.6rem;
+  font: 800 0.9rem var(--font-ui);
+  color: var(--ink);
+  background: var(--paper-light);
+  border: 2px solid var(--paper-edge);
+  border-radius: 10px;
+}
+
+.settings input[type="checkbox"] { width: 1.15rem; height: 1.15rem; accent-color: var(--leaf-dark); }
+.settings-note { flex-basis: 100%; color: var(--ink-soft); font-size: 0.8rem; }
+
+/* ---- Summary dialog: paper in a wooden frame, gold ribbon title and a close button ---------- */
+
+dialog {
+  width: calc(100% - 2.5rem);
+  max-width: 540px;
+  padding: 2.4rem 1.2rem 1.2rem;
+  overflow: visible;
+  color: var(--ink);
+  background: linear-gradient(180deg, var(--paper-light), var(--paper));
+  border: 4px solid var(--wood);
+  border-radius: 24px;
+  box-shadow: inset 0 0 0 3px rgba(255, 255, 255, 0.65), 0 0 0 3px var(--wood-ink), 0 8px 0 3px var(--wood-ink), 0 30px 60px rgba(8, 30, 90, 0.45);
+}
+
+dialog[open] { animation: dialog-in 280ms cubic-bezier(0.3, 1.4, 0.5, 1); }
+
+@keyframes dialog-in {
+  from { opacity: 0; transform: scale(0.85); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+dialog::backdrop { background: radial-gradient(circle at 50% 40%, rgba(20, 60, 150, 0.35), rgba(6, 20, 60, 0.72)); }
+
+#summary-title {
+  -webkit-text-stroke-color: var(--gold-ink);
+  text-shadow: 0 3px 0 var(--gold-ink);
+  background: linear-gradient(180deg, var(--gold-light) 0%, var(--gold) 45%, var(--gold-dark) 100%);
+  border-color: var(--gold-ink);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.65), inset 0 -3px 0 rgba(0, 0, 0, 0.15), 0 4px 0 var(--gold-ink);
+}
+
+#summary-title::before,
+#summary-title::after { background: linear-gradient(180deg, var(--gold-dark), #a85a00); }
+
+#summary-body { max-height: min(56vh, 460px); padding: 0 0.2rem; overflow-y: auto; }
+.dialog-actions { display: flex; justify-content: flex-end; gap: 0.75rem; margin-top: 1rem; }
+
+.summary-totals {
+  font: 900 1.35rem/1.3 var(--font-display);
+  color: var(--gold-light);
+  -webkit-text-stroke: 5px var(--wood-ink);
+  paint-order: stroke fill;
+  text-shadow: 0 3px 0 var(--wood-ink);
+}
+
+.summary-meta { color: var(--ink-soft); font-size: 0.78rem; word-break: break-all; }
+
+/* ---- Visual lab ----------------------------------------------------------------------------- */
+
+.lab-note {
+  margin: 0;
+  font: 900 0.95rem/1.4 var(--font-display);
+  color: #ffffff;
+  -webkit-text-stroke: 3px var(--sea-ink);
+  paint-order: stroke fill;
+}
+
+.lab-title .hud-value { font-size: 1.1rem; }
+.lab-types { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0.6rem; }
+
+.lab-type {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.5rem 0.6rem 0.6rem;
+  border-radius: var(--radius-small);
+  background: var(--paper-light);
+  border: 3px solid var(--gold);
+  box-shadow: 0 3px 0 var(--gold-dark);
+}
+
+.lab-type strong { flex-basis: 100%; font: 900 0.95rem var(--font-display); color: var(--wood-dark); }
+.lab-type button { min-height: 34px; padding: 0.3rem 0.65rem 0.4rem; font-size: 0.85rem; }
+
+/* ---- Responsive and accessibility ----------------------------------------------------------- */
+
+@media (max-width: 640px) {
+  :root { --track-height: clamp(240px, 38vh, 320px); }
+  .hud { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.45rem 0.6rem; padding: 0.5rem 0.6rem 0.6rem; }
+  .hud-value { font-size: 1.1rem; }
+  .preview-columns { grid-template-columns: 1fr; }
+  .controls { gap: 0.6rem; padding: 0.8rem; }
+  .controls button.primary { flex: 1 1 40%; padding-inline: 0.5rem; }
+  .modes { flex: 1 1 100%; justify-content: center; }
+  dialog { padding-inline: 0.9rem; }
+  .dialog-close { right: -10px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  /* Without the fill animation a held PLACE still shows that the hold is counting. */
+  button.primary.place.hold-charging::after { transform: scaleX(0.5); }
+}

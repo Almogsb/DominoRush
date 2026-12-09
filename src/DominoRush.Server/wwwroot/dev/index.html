@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Domino Rush - DEV sandbox</title>
+  <link rel="stylesheet" href="/css/app.css">
+  <link rel="stylesheet" href="/dev/dev.css">
+  <script type="module" src="/dev/dev.js"></script>
+</head>
+<body class="dev-page">
+  <header class="hud dev-hud" aria-label="Dev sandbox player">
+    <div class="hud-item dev-title">
+      <span class="hud-text">
+        <span class="hud-label">Domino Rush</span>
+        <span class="hud-value">DEV sandbox</span>
+      </span>
+    </div>
+    <div class="hud-item">
+      <span class="hud-icon icon-turn" aria-hidden="true"></span>
+      <span class="hud-text">
+        <span class="hud-label">Dev turns</span>
+        <span class="hud-value" id="hud-turns">-</span>
+      </span>
+    </div>
+    <div class="hud-item">
+      <span class="hud-text">
+        <span class="hud-label">Dev sequence</span>
+        <span class="hud-value" id="hud-sequence">-</span>
+      </span>
+    </div>
+    <div class="hud-item">
+      <span class="hud-icon icon-coin" aria-hidden="true"></span>
+      <span class="hud-text">
+        <span class="hud-label">Dev wallet</span>
+        <span class="hud-value" id="hud-wallet">-</span>
+      </span>
+    </div>
+  </header>
+
+  <main class="dev-main">
+    <section class="dev-panel dev-intro" aria-label="About the dev sandbox">
+      <p>
+        <strong>Development only.</strong> This server plays with its own config
+        (<code id="config-file">-</code>) and its own player data. The real game config and player are never touched.
+        Edit the values below, watch the odds update, then <em>Apply</em>: the file is saved and the dev player
+        restarts with the new values.
+      </p>
+      <div class="dev-actions">
+        <a class="dev-link-button" href="/">Open the game (dev)</a>
+        <a class="dev-link-button" href="/lab.html">Visual lab: every effect without spending turns</a>
+      </div>
+      <div id="file-banner" class="dev-banner" hidden>
+        <span id="file-banner-text"></span>
+        <button id="load-file" type="button">Load the file into the editor</button>
+      </div>
+    </section>
+
+    <section class="dev-panel" aria-labelledby="odds-title">
+      <h2 id="odds-title">Odds and possible results <span id="draft-badge" class="dev-badge" hidden>unsaved draft</span></h2>
+      <p id="odds-note" class="dev-note"></p>
+      <div class="dev-columns">
+        <div>
+          <h3>Chance of each stone per PLACE</h3>
+          <table class="dev-table" id="stone-table"></table>
+        </div>
+        <div>
+          <h3>Every possible result of one PLACE</h3>
+          <table class="dev-table" id="outcome-table"></table>
+        </div>
+      </div>
+      <h3>Expected rewards</h3>
+      <table class="dev-table" id="expected-table"></table>
+      <h3>Turns</h3>
+      <p id="turn-economy"></p>
+      <h3>By sequence length: rewards, chances and TOPPLE animation length</h3>
+      <div class="dev-scroll">
+        <table class="dev-table" id="length-table"></table>
+      </div>
+      <p class="dev-note" id="length-note"></p>
+      <div id="combo-odds" hidden>
+        <h3>Combos and chain reactions: how often each pays, by sequence length</h3>
+        <div class="dev-scroll">
+          <table class="dev-table" id="combo-table"></table>
+        </div>
+        <p class="dev-note" id="combo-note"></p>
+      </div>
+      <div id="level-odds" hidden>
+        <h3>By level: which stones can be drawn, their chances and the possible Perfect targets</h3>
+        <div class="dev-scroll">
+          <table class="dev-table" id="level-table"></table>
+        </div>
+        <p class="dev-note" id="level-note"></p>
+      </div>
+    </section>
+
+    <section class="dev-panel" aria-labelledby="params-title">
+      <h2 id="params-title">Parameters</h2>
+      <p class="dev-note">Every field shows the production value for comparison. Odds update while you type; nothing is saved until you press Apply.</p>
+      <div id="param-groups"></div>
+      <ul id="issues" class="dev-issues" aria-live="polite"></ul>
+      <div class="dev-actions">
+        <button id="apply" type="button" class="primary small">Apply and restart the dev player</button>
+        <button id="discard" type="button">Discard changes</button>
+        <button id="load-production" type="button">Load production values</button>
+      </div>
+      <details class="dev-raw">
+        <summary>Advanced: edit the whole config as JSON (add stones, rewards, pools...)</summary>
+        <textarea id="raw-json" spellcheck="false" aria-label="Draft config JSON"></textarea>
+        <div class="dev-actions">
+          <button id="use-json" type="button">Use this JSON as the draft</button>
+        </div>
+      </details>
+    </section>
+
+    <section class="dev-panel" aria-labelledby="sim-title">
+      <h2 id="sim-title">Simulation</h2>
+      <p class="dev-note">Builds and topples sequences in memory with the real PLACE draw and TOPPLE resolver, using the draft above. A seed always gives the same report; nothing is saved.</p>
+      <div class="dev-actions">
+        <label class="dev-field-inline">Topples <input id="sim-topples" class="dev-input" type="number" min="1" max="10000" step="1" value="1000"></label>
+        <label class="dev-field-inline">Stones per topple <input id="sim-stones" class="dev-input" type="number" min="1" max="500" step="1" value="25"></label>
+        <label class="dev-field-inline">Seed <input id="sim-seed" class="dev-input" type="number" step="1" value="1"></label>
+        <label class="dev-field-inline">Level <input id="sim-level" class="dev-input" type="number" min="1" step="1" value="1"></label>
+        <button id="run-sim" type="button" class="primary small">Run simulation</button>
+      </div>
+      <div id="sim-results"></div>
+    </section>
+
+    <section class="dev-panel" aria-labelledby="incentive-title">
+      <h2 id="incentive-title">Incentive simulation (TOPPLE habits)</h2>
+      <p class="dev-note">Compares players who place the same 100 stones with different TOPPLE habits: 1 x 100, 2 x 50, 4 x 25, 10 x 10 and spam of 1-4 stones. Each cycle is a new player with the real PLACE draw, TOPPLE resolver and progression (Charge, levels, multiplier, Perfect targets, Legacy, Freeze), using the draft above. The panel runs up to 5,000 cycles; the full 100,000-cycle report comes from <code>scripts\incentive-simulation.ps1</code>.</p>
+      <div class="dev-actions">
+        <label class="dev-field-inline">Cycles <input id="incentive-cycles" class="dev-input" type="number" min="1" max="5000" step="1" value="500"></label>
+        <label class="dev-field-inline">Seed <input id="incentive-seed" class="dev-input" type="number" step="1" value="1"></label>
+        <label class="dev-field-inline">Starting level <input id="incentive-level" class="dev-input" type="number" min="1" step="1" value="1"></label>
+        <button id="run-incentive" type="button" class="primary small">Run incentive simulation</button>
+      </div>
+      <div id="incentive-results"></div>
+    </section>
+
+    <section class="dev-panel" aria-labelledby="player-title">
+      <h2 id="player-title">Dev player shortcuts</h2>
+      <p id="player-summary" class="dev-note"></p>
+      <div class="dev-actions">
+        <button id="refill" type="button">Refill turns</button>
+        <label class="dev-field-inline">Place <input id="place-count" class="dev-input" type="number" min="1" max="500" step="1" value="25"> stones</label>
+        <button id="place-many" type="button">Place now</button>
+        <button id="reset-player" type="button">Restart the dev player</button>
+        <a class="dev-link-button" href="/">Open the game to TOPPLE</a>
+      </div>
+      <div class="dev-actions" id="progress-shortcuts">
+        <label class="dev-field-inline">Grant <input id="charge-amount" class="dev-input" type="number" min="1" max="1000000" step="1" value="100"> Charge</label>
+        <button id="grant-charge" type="button">Grant Charge</button>
+        <label class="dev-field-inline">Level <input id="set-level-value" class="dev-input" type="number" min="1" step="1" value="1"></label>
+        <button id="set-level" type="button">Set level</button>
+        <label class="dev-field-inline">Legacy item <select id="legacy-item" class="dev-input dev-select"></select></label>
+        <button id="give-legacy" type="button">Give one rank</button>
+        <button id="new-target" type="button">New Perfect target</button>
+      </div>
+      <p class="dev-note">Shortcuts run the real PLACE rule (each stone costs a turn and is drawn exactly as a click would draw it). Restart gives a fresh player with the applied values. The progression shortcuts are dev tools only (audited as kind Other): granted Charge counts as earned (balance and lifetime), a lower set level rises again at the next TOPPLE to what lifetime Charge reaches, and a new Perfect target replaces the current one at once.</p>
+    </section>
+
+    <p id="status" class="status" role="status" aria-live="polite"></p>
+  </main>
+</body>
+</html>

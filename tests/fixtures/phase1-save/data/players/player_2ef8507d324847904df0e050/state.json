@@ -1,0 +1,778 @@
+{
+  "schemaVersion": 1,
+  "state": {
+    "playerId": "player_2ef8507d324847904df0e050",
+    "revision": 16,
+    "createdAt": "2026-12-07T20:47:52.3554057+00:00",
+    "configVersion": "v1",
+    "wallet": [
+      {
+        "rewardType": "Coins",
+        "amount": 90
+      },
+      {
+        "rewardType": "Gems",
+        "amount": 3
+      }
+    ],
+    "turnWallet": {
+      "current": 17,
+      "capacity": 30,
+      "regenerationIntervalSeconds": 180,
+      "lastRegenerationAt": "2026-12-07T20:47:52.3554057+00:00"
+    },
+    "activeSequence": {
+      "sequenceId": "seq_2e53020df2f3b23a577db8ad",
+      "createdAt": "2026-12-07T20:48:17.8781086+00:00",
+      "status": "Building",
+      "configVersion": "v1",
+      "stones": [
+        {
+          "instanceId": "seq_2e53020df2f3b23a577db8ad.0",
+          "definitionId": "Gold",
+          "position": 0,
+          "placedAt": "2026-12-07T20:48:17.9075657+00:00",
+          "placeCommandId": "6aff0693-ec1b-4cb5-ac43-0d76becceccd",
+          "randomContextId": "place|player_2ef8507d324847904df0e050|seq_2e53020df2f3b23a577db8ad|0",
+          "visibleAttributes": {
+            "abilityId": "BaseReward",
+            "rarity": "Common",
+            "visualToken": "stone-gold",
+            "isMystery": false,
+            "baseRewards": [
+              {
+                "rewardType": "Coins",
+                "amount": 10
+              }
+            ],
+            "mysteryPoolId": null
+          },
+          "hiddenResolutionToken": null
+        },
+        {
+          "instanceId": "seq_2e53020df2f3b23a577db8ad.1",
+          "definitionId": "Mystery",
+          "position": 1,
+          "placedAt": "2026-12-07T20:48:17.9177861+00:00",
+          "placeCommandId": "56f5953c-49e6-4ac3-aa74-0a7d8cd519e0",
+          "randomContextId": "place|player_2ef8507d324847904df0e050|seq_2e53020df2f3b23a577db8ad|1",
+          "visibleAttributes": {
+            "abilityId": "MysteryResolve",
+            "rarity": "Rare",
+            "visualToken": "stone-mystery",
+            "isMystery": true,
+            "baseRewards": [],
+            "mysteryPoolId": "mystery-basic"
+          },
+          "hiddenResolutionToken": "2495e8310d3244c35279386ab45f9953"
+        }
+      ]
+    },
+    "progression": {
+      "level": 1
+    },
+    "toppleHistory": [
+      {
+        "runId": "run_bb0a91469979e73b08921c18",
+        "sequenceId": "seq_89546d36a798a09c4e9c3d99",
+        "revisionAfter": 10,
+        "createdAt": "2026-12-07T20:48:08.1935952+00:00",
+        "stoneCount": 8,
+        "totals": [
+          {
+            "rewardType": "Coins",
+            "amount": 70
+          },
+          {
+            "rewardType": "Gems",
+            "amount": 1
+          }
+        ],
+        "outcomeHash": "c0de2e743ebb6283c01969495099fb7e74e1944587c56f20042e2ad7fc310ab7"
+      },
+      {
+        "runId": "run_fddd1fa5d5e8190baa97debf",
+        "sequenceId": "seq_f4c627d9378501649a04e58d",
+        "revisionAfter": 14,
+        "createdAt": "2026-12-07T20:48:17.8781086+00:00",
+        "stoneCount": 3,
+        "totals": [
+          {
+            "rewardType": "Coins",
+            "amount": 20
+          },
+          {
+            "rewardType": "Gems",
+            "amount": 2
+          }
+        ],
+        "outcomeHash": "fd17c251c1a47b163bd513078f16d407f45c4867b168d72721e59aa5ea58f047"
+      }
+    ]
+  },
+  "idempotency": [
+    {
+      "key": "e30de172-5ca0-47ae-a4fd-e4c3b3a9d4ea",
+      "operation": "place",
+      "requestFingerprint": "d678e64a094033ef0ba3cdb79a0bc926b429b9e5f7d2acbfb488b1deb0f6475b",
+      "resultRevision": 2,
+      "createdAt": "2026-12-07T20:48:08.0870261+00:00",
+      "placeResponse": {
+        "revision": 2,
+        "turnWallet": {
+          "current": 29,
+          "capacity": 30,
+          "regenerationIntervalSeconds": 180,
+          "nextTurnAt": "2026-12-07T20:50:52.3554057+00:00"
+        },
+        "placedStone": {
+          "instanceId": "seq_89546d36a798a09c4e9c3d99.0",
+          "definitionId": "Gem",
+          "position": 0,
+          "placedAt": "2026-12-07T20:48:08.0870261+00:00",
+          "rarity": "Uncommon",
+          "visualToken": "stone-gem",
+          "isMystery": false,
+          "guaranteedRewards": [
+            {
+              "rewardType": "Gems",
+              "amount": 1
+            }
+          ]
+        },
+        "sequencePreview": {
+          "length": 1,
+          "minimumQualifyingLength": 5,
+          "isQualifying": false,
+          "maxLength": 500,
+          "guaranteed": [
+            {
+              "rewardType": "Gems",
+              "amount": 1
+            }
+          ],
+          "possible": []
+        }
+      },
+      "runId": null
+    },
+    {
+      "key": "e7523422-c9f1-4b09-ad09-8f23d272bcb0",
+      "operation": "place",
+      "requestFingerprint": "e87aee28756729e26ba0f373550ae3288e4c3cceddd310e0104d9b0496f62257",
+      "resultRevision": 3,
+      "createdAt": "2026-12-07T20:48:08.1214733+00:00",
+      "placeResponse": {
+        "revision": 3,
+        "turnWallet": {
+          "current": 28,
+          "capacity": 30,
+          "regenerationIntervalSeconds": 180,
+          "nextTurnAt": "2026-12-07T20:50:52.3554057+00:00"
+        },
+        "placedStone": {
+          "instanceId": "seq_89546d36a798a09c4e9c3d99.1",
+          "definitionId": "Gold",
+          "position": 1,
+          "placedAt": "2026-12-07T20:48:08.1214733+00:00",
+          "rarity": "Common",
+          "visualToken": "stone-gold",
+          "isMystery": false,
+          "guaranteedRewards": [
+            {
+              "rewardType": "Coins",
+              "amount": 10
+            }
+          ]
+        },
+        "sequencePreview": {
+          "length": 2,
+          "minimumQualifyingLength": 5,
+          "isQualifying": false,
+          "maxLength": 500,
+          "guaranteed": [
+            {
+              "rewardType": "Coins",
+              "amount": 10
+            },
+            {
+              "rewardType": "Gems",
+              "amount": 1
+            }
+          ],
+          "possible": []
+        }
+      },
+      "runId": null
+    },
+    {
+      "key": "9784f102-ba55-4bea-ba14-cd9e787cc0dd",
+      "operation": "place",
+      "requestFingerprint": "f95fad75f0458608928f4ec740a461b39db80881d062cc9ccf1f21933affeb95",
+      "resultRevision": 4,
+      "createdAt": "2026-12-07T20:48:08.1307944+00:00",
+      "placeResponse": {
+        "revision": 4,
+        "turnWallet": {
+          "current": 27,
+          "capacity": 30,
+          "regenerationIntervalSeconds": 180,
+          "nextTurnAt": "2026-12-07T20:50:52.3554057+00:00"
+        },
+        "placedStone": {
+          "instanceId": "seq_89546d36a798a09c4e9c3d99.2",
+          "definitionId": "Gold",
+          "position": 2,
+          "placedAt": "2026-12-07T20:48:08.1307944+00:00",
+          "rarity": "Common",
+          "visualToken": "stone-gold",
+          "isMystery": false,
+          "guaranteedRewards": [
+            {
+              "rewardType": "Coins",
+              "amount": 10
+            }
+          ]
+        },
+        "sequencePreview": {
+          "length": 3,
+          "minimumQualifyingLength": 5,
+          "isQualifying": false,
+          "maxLength": 500,
+          "guaranteed": [
+            {
+              "rewardType": "Coins",
+              "amount": 20
+            },
+            {
+              "rewardType": "Gems",
+              "amount": 1
+            }
+          ],
+          "possible": []
+        }
+      },
+      "runId": null
+    },
+    {
+      "key": "fb77b6b4-e670-4a80-bed3-b309bca3d1a7",
+      "operation": "place",
+      "requestFingerprint": "2e7fe396d532829058e94575e1e67a38f69d1e6793618bdcc33d26ec3a5ae64b",
+      "resultRevision": 5,
+      "createdAt": "2026-12-07T20:48:08.139374+00:00",
+      "placeResponse": {
+        "revision": 5,
+        "turnWallet": {
+          "current": 26,
+          "capacity": 30,
+          "regenerationIntervalSeconds": 180,
+          "nextTurnAt": "2026-12-07T20:50:52.3554057+00:00"
+        },
+        "placedStone": {
+          "instanceId": "seq_89546d36a798a09c4e9c3d99.3",
+          "definitionId": "Gold",
+          "position": 3,
+          "placedAt": "2026-12-07T20:48:08.139374+00:00",
+          "rarity": "Common",
+          "visualToken": "stone-gold",
+          "isMystery": false,
+          "guaranteedRewards": [
+            {
+              "rewardType": "Coins",
+              "amount": 10
+            }
+          ]
+        },
+        "sequencePreview": {
+          "length": 4,
+          "minimumQualifyingLength": 5,
+          "isQualifying": false,
+          "maxLength": 500,
+          "guaranteed": [
+            {
+              "rewardType": "Coins",
+              "amount": 30
+            },
+            {
+              "rewardType": "Gems",
+              "amount": 1
+            }
+          ],
+          "possible": []
+        }
+      },
+      "runId": null
+    },
+    {
+      "key": "b84d22f2-a882-489b-b37d-63af72c77f0c",
+      "operation": "place",
+      "requestFingerprint": "abec13de7dc747f7a365eca9cb68a9710c5a0c66df92f4f23c84277ccdbadc8d",
+      "resultRevision": 6,
+      "createdAt": "2026-12-07T20:48:08.1470916+00:00",
+      "placeResponse": {
+        "revision": 6,
+        "turnWallet": {
+          "current": 25,
+          "capacity": 30,
+          "regenerationIntervalSeconds": 180,
+          "nextTurnAt": "2026-12-07T20:50:52.3554057+00:00"
+        },
+        "placedStone": {
+          "instanceId": "seq_89546d36a798a09c4e9c3d99.4",
+          "definitionId": "Gold",
+          "position": 4,
+          "placedAt": "2026-12-07T20:48:08.1470916+00:00",
+          "rarity": "Common",
+          "visualToken": "stone-gold",
+          "isMystery": false,
+          "guaranteedRewards": [
+            {
+              "rewardType": "Coins",
+              "amount": 10
+            }
+          ]
+        },
+        "sequencePreview": {
+          "length": 5,
+          "minimumQualifyingLength": 5,
+          "isQualifying": true,
+          "maxLength": 500,
+          "guaranteed": [
+            {
+              "rewardType": "Coins",
+              "amount": 40
+            },
+            {
+              "rewardType": "Gems",
+              "amount": 1
+            }
+          ],
+          "possible": []
+        }
+      },
+      "runId": null
+    },
+    {
+      "key": "d48f8d6b-abd6-43ea-93b0-33c33945a0db",
+      "operation": "place",
+      "requestFingerprint": "02081dbabbe2c321768f723c68a59b4515f3046e4109289920f6733990f457ed",
+      "resultRevision": 7,
+      "createdAt": "2026-12-07T20:48:08.1557169+00:00",
+      "placeResponse": {
+        "revision": 7,
+        "turnWallet": {
+          "current": 24,
+          "capacity": 30,
+          "regenerationIntervalSeconds": 180,
+          "nextTurnAt": "2026-12-07T20:50:52.3554057+00:00"
+        },
+        "placedStone": {
+          "instanceId": "seq_89546d36a798a09c4e9c3d99.5",
+          "definitionId": "Gold",
+          "position": 5,
+          "placedAt": "2026-12-07T20:48:08.1557169+00:00",
+          "rarity": "Common",
+          "visualToken": "stone-gold",
+          "isMystery": false,
+          "guaranteedRewards": [
+            {
+              "rewardType": "Coins",
+              "amount": 10
+            }
+          ]
+        },
+        "sequencePreview": {
+          "length": 6,
+          "minimumQualifyingLength": 5,
+          "isQualifying": true,
+          "maxLength": 500,
+          "guaranteed": [
+            {
+              "rewardType": "Coins",
+              "amount": 50
+            },
+            {
+              "rewardType": "Gems",
+              "amount": 1
+            }
+          ],
+          "possible": []
+        }
+      },
+      "runId": null
+    },
+    {
+      "key": "661d1afe-9675-4e63-b386-50b62ef4ce9f",
+      "operation": "place",
+      "requestFingerprint": "ce81b49a9c725cf4659df3ddb42d95363ef653faa188184cfa7beeb5bc9686ef",
+      "resultRevision": 8,
+      "createdAt": "2026-12-07T20:48:08.1626319+00:00",
+      "placeResponse": {
+        "revision": 8,
+        "turnWallet": {
+          "current": 23,
+          "capacity": 30,
+          "regenerationIntervalSeconds": 180,
+          "nextTurnAt": "2026-12-07T20:50:52.3554057+00:00"
+        },
+        "placedStone": {
+          "instanceId": "seq_89546d36a798a09c4e9c3d99.6",
+          "definitionId": "Gold",
+          "position": 6,
+          "placedAt": "2026-12-07T20:48:08.1626319+00:00",
+          "rarity": "Common",
+          "visualToken": "stone-gold",
+          "isMystery": false,
+          "guaranteedRewards": [
+            {
+              "rewardType": "Coins",
+              "amount": 10
+            }
+          ]
+        },
+        "sequencePreview": {
+          "length": 7,
+          "minimumQualifyingLength": 5,
+          "isQualifying": true,
+          "maxLength": 500,
+          "guaranteed": [
+            {
+              "rewardType": "Coins",
+              "amount": 60
+            },
+            {
+              "rewardType": "Gems",
+              "amount": 1
+            }
+          ],
+          "possible": []
+        }
+      },
+      "runId": null
+    },
+    {
+      "key": "853c73fa-1d2b-49d1-8981-4e6a4c938ade",
+      "operation": "place",
+      "requestFingerprint": "e502701f6afd472ff4508582031e28cbab4496da204828d094a0f956ff687000",
+      "resultRevision": 9,
+      "createdAt": "2026-12-07T20:48:08.1703622+00:00",
+      "placeResponse": {
+        "revision": 9,
+        "turnWallet": {
+          "current": 22,
+          "capacity": 30,
+          "regenerationIntervalSeconds": 180,
+          "nextTurnAt": "2026-12-07T20:50:52.3554057+00:00"
+        },
+        "placedStone": {
+          "instanceId": "seq_89546d36a798a09c4e9c3d99.7",
+          "definitionId": "Gold",
+          "position": 7,
+          "placedAt": "2026-12-07T20:48:08.1703622+00:00",
+          "rarity": "Common",
+          "visualToken": "stone-gold",
+          "isMystery": false,
+          "guaranteedRewards": [
+            {
+              "rewardType": "Coins",
+              "amount": 10
+            }
+          ]
+        },
+        "sequencePreview": {
+          "length": 8,
+          "minimumQualifyingLength": 5,
+          "isQualifying": true,
+          "maxLength": 500,
+          "guaranteed": [
+            {
+              "rewardType": "Coins",
+              "amount": 70
+            },
+            {
+              "rewardType": "Gems",
+              "amount": 1
+            }
+          ],
+          "possible": []
+        }
+      },
+      "runId": null
+    },
+    {
+      "key": "26b1be37-9fb6-4018-833e-23d17523fd45",
+      "operation": "topple",
+      "requestFingerprint": "ce24245c3d5f2c9cce73235ad8ad35ab4b27b948d03a12113c9964e48f28aad9",
+      "resultRevision": 10,
+      "createdAt": "2026-12-07T20:48:08.1935952+00:00",
+      "placeResponse": null,
+      "runId": "run_bb0a91469979e73b08921c18"
+    },
+    {
+      "key": "2e89d621-df7f-4102-b777-2ae1c63f8a9c",
+      "operation": "place",
+      "requestFingerprint": "f66202c1969d4fc45276042ae472f23a4424afc5cd7a11f570560ef4f211cdca",
+      "resultRevision": 11,
+      "createdAt": "2026-12-07T20:48:08.2735687+00:00",
+      "placeResponse": {
+        "revision": 11,
+        "turnWallet": {
+          "current": 21,
+          "capacity": 30,
+          "regenerationIntervalSeconds": 180,
+          "nextTurnAt": "2026-12-07T20:50:52.3554057+00:00"
+        },
+        "placedStone": {
+          "instanceId": "seq_f4c627d9378501649a04e58d.0",
+          "definitionId": "Gold",
+          "position": 0,
+          "placedAt": "2026-12-07T20:48:08.2735687+00:00",
+          "rarity": "Common",
+          "visualToken": "stone-gold",
+          "isMystery": false,
+          "guaranteedRewards": [
+            {
+              "rewardType": "Coins",
+              "amount": 10
+            }
+          ]
+        },
+        "sequencePreview": {
+          "length": 1,
+          "minimumQualifyingLength": 5,
+          "isQualifying": false,
+          "maxLength": 500,
+          "guaranteed": [
+            {
+              "rewardType": "Coins",
+              "amount": 10
+            }
+          ],
+          "possible": []
+        }
+      },
+      "runId": null
+    },
+    {
+      "key": "03520941-df94-4af5-a286-0aca61ce9544",
+      "operation": "place",
+      "requestFingerprint": "8c6119b1e36097fe4beb8accb944169fb21dc3828fb4c666f84039c500df7f62",
+      "resultRevision": 12,
+      "createdAt": "2026-12-07T20:48:08.2805509+00:00",
+      "placeResponse": {
+        "revision": 12,
+        "turnWallet": {
+          "current": 20,
+          "capacity": 30,
+          "regenerationIntervalSeconds": 180,
+          "nextTurnAt": "2026-12-07T20:50:52.3554057+00:00"
+        },
+        "placedStone": {
+          "instanceId": "seq_f4c627d9378501649a04e58d.1",
+          "definitionId": "Gold",
+          "position": 1,
+          "placedAt": "2026-12-07T20:48:08.2805509+00:00",
+          "rarity": "Common",
+          "visualToken": "stone-gold",
+          "isMystery": false,
+          "guaranteedRewards": [
+            {
+              "rewardType": "Coins",
+              "amount": 10
+            }
+          ]
+        },
+        "sequencePreview": {
+          "length": 2,
+          "minimumQualifyingLength": 5,
+          "isQualifying": false,
+          "maxLength": 500,
+          "guaranteed": [
+            {
+              "rewardType": "Coins",
+              "amount": 20
+            }
+          ],
+          "possible": []
+        }
+      },
+      "runId": null
+    },
+    {
+      "key": "53f8614a-10ad-4c71-aa27-59688e7d6387",
+      "operation": "place",
+      "requestFingerprint": "6e033bdc39ed82279369b5c4cf85701b761a26008762022b08d601f6cc4327f1",
+      "resultRevision": 13,
+      "createdAt": "2026-12-07T20:48:08.2892023+00:00",
+      "placeResponse": {
+        "revision": 13,
+        "turnWallet": {
+          "current": 19,
+          "capacity": 30,
+          "regenerationIntervalSeconds": 180,
+          "nextTurnAt": "2026-12-07T20:50:52.3554057+00:00"
+        },
+        "placedStone": {
+          "instanceId": "seq_f4c627d9378501649a04e58d.2",
+          "definitionId": "Mystery",
+          "position": 2,
+          "placedAt": "2026-12-07T20:48:08.2892023+00:00",
+          "rarity": "Rare",
+          "visualToken": "stone-mystery",
+          "isMystery": true,
+          "guaranteedRewards": []
+        },
+        "sequencePreview": {
+          "length": 3,
+          "minimumQualifyingLength": 5,
+          "isQualifying": false,
+          "maxLength": 500,
+          "guaranteed": [
+            {
+              "rewardType": "Coins",
+              "amount": 20
+            }
+          ],
+          "possible": [
+            {
+              "source": "Mystery",
+              "poolId": "mystery-basic",
+              "label": "Positive surprise",
+              "stoneCount": 1,
+              "outcomes": [
+                {
+                  "outcomeId": "coins-bonus",
+                  "rewardType": "Coins",
+                  "minimumValue": 15,
+                  "maximumValue": 40
+                },
+                {
+                  "outcomeId": "gems-bonus",
+                  "rewardType": "Gems",
+                  "minimumValue": 1,
+                  "maximumValue": 3
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "runId": null
+    },
+    {
+      "key": "8ac589ff-6178-4357-bc5f-49f87d6b723b",
+      "operation": "topple",
+      "requestFingerprint": "5f9b0d26040a8243e838fd7cfba20accef3a767f4781317fbe97de51837c8976",
+      "resultRevision": 14,
+      "createdAt": "2026-12-07T20:48:17.8781086+00:00",
+      "placeResponse": null,
+      "runId": "run_fddd1fa5d5e8190baa97debf"
+    },
+    {
+      "key": "6aff0693-ec1b-4cb5-ac43-0d76becceccd",
+      "operation": "place",
+      "requestFingerprint": "18f27dc63088b3ddc2dfc2ac2e8c3f8243e2d9bd81b1b7baad08388979b2294e",
+      "resultRevision": 15,
+      "createdAt": "2026-12-07T20:48:17.9075657+00:00",
+      "placeResponse": {
+        "revision": 15,
+        "turnWallet": {
+          "current": 18,
+          "capacity": 30,
+          "regenerationIntervalSeconds": 180,
+          "nextTurnAt": "2026-12-07T20:50:52.3554057+00:00"
+        },
+        "placedStone": {
+          "instanceId": "seq_2e53020df2f3b23a577db8ad.0",
+          "definitionId": "Gold",
+          "position": 0,
+          "placedAt": "2026-12-07T20:48:17.9075657+00:00",
+          "rarity": "Common",
+          "visualToken": "stone-gold",
+          "isMystery": false,
+          "guaranteedRewards": [
+            {
+              "rewardType": "Coins",
+              "amount": 10
+            }
+          ]
+        },
+        "sequencePreview": {
+          "length": 1,
+          "minimumQualifyingLength": 5,
+          "isQualifying": false,
+          "maxLength": 500,
+          "guaranteed": [
+            {
+              "rewardType": "Coins",
+              "amount": 10
+            }
+          ],
+          "possible": []
+        }
+      },
+      "runId": null
+    },
+    {
+      "key": "56f5953c-49e6-4ac3-aa74-0a7d8cd519e0",
+      "operation": "place",
+      "requestFingerprint": "1f387eb5fd603da236c7bb7d784d1e384ad4de998abd97a12d37518d8d8686db",
+      "resultRevision": 16,
+      "createdAt": "2026-12-07T20:48:17.9177861+00:00",
+      "placeResponse": {
+        "revision": 16,
+        "turnWallet": {
+          "current": 17,
+          "capacity": 30,
+          "regenerationIntervalSeconds": 180,
+          "nextTurnAt": "2026-12-07T20:50:52.3554057+00:00"
+        },
+        "placedStone": {
+          "instanceId": "seq_2e53020df2f3b23a577db8ad.1",
+          "definitionId": "Mystery",
+          "position": 1,
+          "placedAt": "2026-12-07T20:48:17.9177861+00:00",
+          "rarity": "Rare",
+          "visualToken": "stone-mystery",
+          "isMystery": true,
+          "guaranteedRewards": []
+        },
+        "sequencePreview": {
+          "length": 2,
+          "minimumQualifyingLength": 5,
+          "isQualifying": false,
+          "maxLength": 500,
+          "guaranteed": [
+            {
+              "rewardType": "Coins",
+              "amount": 10
+            }
+          ],
+          "possible": [
+            {
+              "source": "Mystery",
+              "poolId": "mystery-basic",
+              "label": "Positive surprise",
+              "stoneCount": 1,
+              "outcomes": [
+                {
+                  "outcomeId": "coins-bonus",
+                  "rewardType": "Coins",
+                  "minimumValue": 15,
+                  "maximumValue": 40
+                },
+                {
+                  "outcomeId": "gems-bonus",
+                  "rewardType": "Gems",
+                  "minimumValue": 1,
+                  "maximumValue": 3
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "runId": null
+    }
+  ]
+}

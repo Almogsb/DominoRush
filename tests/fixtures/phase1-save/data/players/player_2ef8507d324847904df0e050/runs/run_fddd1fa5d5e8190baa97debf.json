@@ -1,0 +1,248 @@
+{
+  "runSchemaVersion": 1,
+  "runId": "run_fddd1fa5d5e8190baa97debf",
+  "playerId": "player_2ef8507d324847904df0e050",
+  "sequenceId": "seq_f4c627d9378501649a04e58d",
+  "stateRevisionBefore": 13,
+  "stateRevisionAfter": 14,
+  "configVersion": "v1",
+  "randomContextId": "topple|run_fddd1fa5d5e8190baa97debf",
+  "outcomeHash": "fd17c251c1a47b163bd513078f16d407f45c4867b168d72721e59aa5ea58f047",
+  "stones": [
+    {
+      "instanceId": "seq_f4c627d9378501649a04e58d.0",
+      "definitionId": "Gold",
+      "position": 0,
+      "placedAt": "2026-12-07T20:48:08.2735687+00:00",
+      "placeCommandId": "2e89d621-df7f-4102-b777-2ae1c63f8a9c",
+      "randomContextId": "place|player_2ef8507d324847904df0e050|seq_f4c627d9378501649a04e58d|0",
+      "visibleAttributes": {
+        "abilityId": "BaseReward",
+        "rarity": "Common",
+        "visualToken": "stone-gold",
+        "isMystery": false,
+        "baseRewards": [
+          {
+            "rewardType": "Coins",
+            "amount": 10
+          }
+        ],
+        "mysteryPoolId": null
+      },
+      "hiddenResolutionToken": null
+    },
+    {
+      "instanceId": "seq_f4c627d9378501649a04e58d.1",
+      "definitionId": "Gold",
+      "position": 1,
+      "placedAt": "2026-12-07T20:48:08.2805509+00:00",
+      "placeCommandId": "03520941-df94-4af5-a286-0aca61ce9544",
+      "randomContextId": "place|player_2ef8507d324847904df0e050|seq_f4c627d9378501649a04e58d|1",
+      "visibleAttributes": {
+        "abilityId": "BaseReward",
+        "rarity": "Common",
+        "visualToken": "stone-gold",
+        "isMystery": false,
+        "baseRewards": [
+          {
+            "rewardType": "Coins",
+            "amount": 10
+          }
+        ],
+        "mysteryPoolId": null
+      },
+      "hiddenResolutionToken": null
+    },
+    {
+      "instanceId": "seq_f4c627d9378501649a04e58d.2",
+      "definitionId": "Mystery",
+      "position": 2,
+      "placedAt": "2026-12-07T20:48:08.2892023+00:00",
+      "placeCommandId": "53f8614a-10ad-4c71-aa27-59688e7d6387",
+      "randomContextId": "place|player_2ef8507d324847904df0e050|seq_f4c627d9378501649a04e58d|2",
+      "visibleAttributes": {
+        "abilityId": "MysteryResolve",
+        "rarity": "Rare",
+        "visualToken": "stone-mystery",
+        "isMystery": true,
+        "baseRewards": [],
+        "mysteryPoolId": "mystery-basic"
+      },
+      "hiddenResolutionToken": "2f93af1f63cdf5e81a03936024d4f028"
+    }
+  ],
+  "mysteryResolutions": [
+    {
+      "stoneInstanceId": "seq_f4c627d9378501649a04e58d.2",
+      "poolId": "mystery-basic",
+      "outcomeId": "gems-bonus",
+      "rewardType": "Gems",
+      "amount": 2
+    }
+  ],
+  "abilityEvents": [
+    {
+      "sequence": 0,
+      "abilityId": "BaseReward",
+      "sourceStoneId": "seq_f4c627d9378501649a04e58d.0",
+      "targetStoneId": "seq_f4c627d9378501649a04e58d.0",
+      "depth": 0,
+      "ruleId": "ability:BaseReward"
+    },
+    {
+      "sequence": 1,
+      "abilityId": "BaseReward",
+      "sourceStoneId": "seq_f4c627d9378501649a04e58d.1",
+      "targetStoneId": "seq_f4c627d9378501649a04e58d.1",
+      "depth": 0,
+      "ruleId": "ability:BaseReward"
+    },
+    {
+      "sequence": 2,
+      "abilityId": "MysteryResolve",
+      "sourceStoneId": "seq_f4c627d9378501649a04e58d.2",
+      "targetStoneId": "seq_f4c627d9378501649a04e58d.2",
+      "depth": 0,
+      "ruleId": "ability:MysteryResolve"
+    }
+  ],
+  "rewardLedger": [
+    {
+      "entryId": "run_fddd1fa5d5e8190baa97debf:0000",
+      "rewardType": "Coins",
+      "amount": 10,
+      "sourceType": "Stone",
+      "sourceId": "seq_f4c627d9378501649a04e58d.0",
+      "ruleId": "base:Gold",
+      "isGuaranteed": true
+    },
+    {
+      "entryId": "run_fddd1fa5d5e8190baa97debf:0001",
+      "rewardType": "Coins",
+      "amount": 10,
+      "sourceType": "Stone",
+      "sourceId": "seq_f4c627d9378501649a04e58d.1",
+      "ruleId": "base:Gold",
+      "isGuaranteed": true
+    },
+    {
+      "entryId": "run_fddd1fa5d5e8190baa97debf:0002",
+      "rewardType": "Gems",
+      "amount": 2,
+      "sourceType": "Mystery",
+      "sourceId": "seq_f4c627d9378501649a04e58d.2",
+      "ruleId": "mystery:mystery-basic:gems-bonus",
+      "isGuaranteed": false
+    }
+  ],
+  "totals": [
+    {
+      "rewardType": "Coins",
+      "amount": 20
+    },
+    {
+      "rewardType": "Gems",
+      "amount": 2
+    }
+  ],
+  "animationTimeline": {
+    "timelineVersion": 1,
+    "normalDurationMs": 1800,
+    "stoneIntervalMs": 450,
+    "fallDurationMs": 300,
+    "events": [
+      {
+        "sequence": 0,
+        "atMs": 0,
+        "kind": "StoneFall",
+        "stoneInstanceId": "seq_f4c627d9378501649a04e58d.0",
+        "position": 0,
+        "entryId": null,
+        "rewardType": null,
+        "amount": null,
+        "outcomeId": null
+      },
+      {
+        "sequence": 1,
+        "atMs": 220,
+        "kind": "Reward",
+        "stoneInstanceId": "seq_f4c627d9378501649a04e58d.0",
+        "position": 0,
+        "entryId": "run_fddd1fa5d5e8190baa97debf:0000",
+        "rewardType": "Coins",
+        "amount": 10,
+        "outcomeId": null
+      },
+      {
+        "sequence": 2,
+        "atMs": 450,
+        "kind": "StoneFall",
+        "stoneInstanceId": "seq_f4c627d9378501649a04e58d.1",
+        "position": 1,
+        "entryId": null,
+        "rewardType": null,
+        "amount": null,
+        "outcomeId": null
+      },
+      {
+        "sequence": 3,
+        "atMs": 670,
+        "kind": "Reward",
+        "stoneInstanceId": "seq_f4c627d9378501649a04e58d.1",
+        "position": 1,
+        "entryId": "run_fddd1fa5d5e8190baa97debf:0001",
+        "rewardType": "Coins",
+        "amount": 10,
+        "outcomeId": null
+      },
+      {
+        "sequence": 4,
+        "atMs": 900,
+        "kind": "StoneFall",
+        "stoneInstanceId": "seq_f4c627d9378501649a04e58d.2",
+        "position": 2,
+        "entryId": null,
+        "rewardType": null,
+        "amount": null,
+        "outcomeId": null
+      },
+      {
+        "sequence": 5,
+        "atMs": 1120,
+        "kind": "MysteryReveal",
+        "stoneInstanceId": "seq_f4c627d9378501649a04e58d.2",
+        "position": 2,
+        "entryId": "run_fddd1fa5d5e8190baa97debf:0002",
+        "rewardType": "Gems",
+        "amount": 2,
+        "outcomeId": "gems-bonus"
+      },
+      {
+        "sequence": 6,
+        "atMs": 1800,
+        "kind": "Summary",
+        "stoneInstanceId": null,
+        "position": null,
+        "entryId": null,
+        "rewardType": null,
+        "amount": null,
+        "outcomeId": null
+      }
+    ]
+  },
+  "safetyLimitReached": false,
+  "isQualifying": false,
+  "createdAt": "2026-12-07T20:48:17.8781086+00:00",
+  "requestedAnimationMode": "Fast",
+  "nextSequenceId": "seq_2e53020df2f3b23a577db8ad",
+  "walletAfter": [
+    {
+      "rewardType": "Coins",
+      "amount": 90
+    },
+    {
+      "rewardType": "Gems",
+      "amount": 3
+    }
+  ]
+}

@@ -1,0 +1,82 @@
+/* Battle screen (battle.js): built from the tokens in app.css (docs/UI_STYLE_GUIDE.md). */
+
+.battle-stats {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-around;
+  gap: 1rem;
+  padding: 0.7rem 1rem;
+}
+
+.battle-stat { display: flex; align-items: center; gap: 0.6rem; }
+.stat-label { font: 900 1.05rem var(--font-display); color: var(--wood-ink); }
+.charge-mults { margin-left: 0.4rem; font-weight: 800; color: var(--berry-dark); }
+
+.pips { display: inline-flex; gap: 0.3rem; vertical-align: middle; }
+.pip {
+  width: 1.3rem;
+  height: 1.3rem;
+  border: 3px solid var(--paper-edge);
+  border-radius: 0.35rem;
+  background: rgba(255, 255, 255, 0.6);
+}
+.charge-pips .pip.full { background: radial-gradient(circle at 35% 30%, #ffb0a8, #e23b2e 55%, #8c1510); border-color: #6b0f0b; transform: rotate(45deg) scale(0.85); }
+.shield-pips .pip { border-radius: 50% 50% 45% 45% / 35% 35% 65% 65%; }
+.shield-pips .pip.full { background: radial-gradient(circle at 35% 30%, #e6f4ff, #6db8f2 50%, #2a6fb0); border-color: #1f4f80; }
+.shield-pips.small .pip { width: 0.95rem; height: 0.95rem; border-width: 2px; }
+
+.battle-arena { margin-top: 0.8rem; padding: 0.9rem 1rem 1rem; text-align: center; }
+.battle-target { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0.8rem; min-height: 2rem; }
+.target-name { font: 900 1.35rem var(--font-display); color: var(--berry-dark); }
+.target-kind { font-weight: 700; color: var(--color-muted); }
+
+.timing-canvas { display: block; width: 100%; height: 78px; margin: 0.6rem 0 0.2rem; }
+.timing-status { min-height: 1.4rem; margin: 0.2rem 0 0.6rem; font-weight: 700; color: var(--wood-ink); }
+
+.battle-actions { display: flex; justify-content: center; gap: 1rem; }
+button.big { min-height: 64px; min-width: 220px; font-size: 1.6rem; }
+button.primary.attack-button { background: linear-gradient(180deg, #ff8a7a, #e23b2e 55%, #a3170f); border-color: #6b0f0b; box-shadow: 0 6px 0 #6b0f0b, inset 0 3px 0 rgba(255, 255, 255, 0.4); }
+button.primary.tap-button { background: linear-gradient(180deg, #fff3a6, var(--gold) 55%, var(--gold-dark)); }
+button.primary.tap-button:not(:disabled) { animation: tap-pulse 0.9s ease-in-out infinite; }
+button[hidden] { display: none; }
+
+.battle-result { position: relative; margin-top: 0.8rem; padding: 1rem; text-align: center; overflow: hidden; }
+.battle-result[hidden] { display: none; }
+.battle-zone { font: 900 2.6rem var(--font-display); letter-spacing: 0.04em; -webkit-text-stroke: 2px rgba(0, 0, 0, 0.55); }
+.battle-zone.zone-perfect { color: #ffd23f; text-shadow: 0 0 18px rgba(255, 210, 63, 0.9), 0 4px 0 #8a5a00; }
+.battle-zone.zone-great { color: #5ad16a; text-shadow: 0 4px 0 #1f6b2a; }
+.battle-zone.zone-good { color: #5bb8ff; text-shadow: 0 4px 0 #1d5a8f; }
+.battle-zone.zone-miss { color: #e85d5d; text-shadow: 0 4px 0 #7a1c1c; }
+.battle-zone.pop { animation: zone-pop 0.55s cubic-bezier(0.2, 1.6, 0.4, 1) both; }
+.battle-reward { font: 900 1.8rem var(--font-display); color: var(--gold-dark); }
+.battle-breakdown { margin-top: 0.3rem; font-weight: 700; color: var(--color-muted); }
+.battle-impact { margin-top: 0.3rem; color: var(--wood-ink); }
+
+.coin-burst { position: absolute; left: 50%; top: 2.2rem; width: 0; height: 0; pointer-events: none; }
+.burst-coin {
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  margin: -8px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff6c2, #ffcf33 45%, #b8860b);
+  box-shadow: 0 0 6px rgba(255, 210, 63, 0.9);
+  animation: coin-fly 1.1s ease-out var(--delay) both;
+}
+.coin-burst.zone-miss .burst-coin { opacity: 0.6; }
+
+.battle-log { margin: 0; padding: 0; list-style: none; }
+.battle-log li { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; padding: 0.4rem 0.2rem; border-bottom: 1px dashed var(--paper-edge); }
+.battle-log .log-attack span { color: var(--leaf-dark); font-weight: 700; }
+.battle-log .log-defend span { color: var(--berry-dark); font-weight: 700; }
+
+@keyframes tap-pulse { 50% { transform: scale(1.06); } }
+@keyframes zone-pop { from { transform: scale(0.3); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@keyframes coin-fly {
+  from { transform: rotate(var(--angle)) translateY(0) scale(0.4); opacity: 1; }
+  to { transform: rotate(var(--angle)) translateY(-150px) scale(1); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button.primary.tap-button:not(:disabled), .battle-zone.pop, .burst-coin { animation: none; }
+}
