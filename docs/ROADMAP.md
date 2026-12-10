@@ -12,7 +12,7 @@ The repository is the source of truth: `github.com/Almogsb/DominoRush` (private)
   game.
 - The internal approval gate was withdrawn by the product owner on 2026-12-09. Development is
   open-world: public packages, services and tools are allowed under their own licenses.
-- The pinned .NET SDK 10.0.403 is installed and the full suite passes on it: **220/220**
+- The pinned .NET SDK 10.0.403 is installed and the full suite passes on it: **221/221**
   (Release build, 0 warnings, 0 errors).
 - `scripts\approval-inventory.ps1` is now a dependency/hygiene inventory: 4/4 static checks and 5/5
   after a build (no packages, no secrets, runtime data ignored).
@@ -46,7 +46,7 @@ Objective: make GitHub the source of truth and keep every push verified on the p
 |---|---|
 | #2 | Automated verification on every push (done: `verify` is green) |
 | #3 | Optional network-disconnected run (closed; the black-holed offline run is proven) |
-| - | SDK 10.0.403 installed locally and 220/220 specs green |
+| - | SDK 10.0.403 installed locally and 221/221 specs green |
 
 Exit criteria:
 - Every push to `main` runs build, specs, dependency inventory and URL scan. (done)

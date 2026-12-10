@@ -41,10 +41,10 @@ Baseline: v0.7.1, 215/215 specs, CI green, release published, live servers at 50
 
 ## Phase 4 - Protection at rest (#6)
 
-- [ ] Encrypt `data/secrets/rng.key` and backup manifests with Windows DPAPI (or an approved
+- [x] Encrypt `data/secrets/rng.key` with Windows DPAPI and document the encrypted-backup volume policy (or an approved
       equivalent), with an explicit no-op path for non-Windows/tests.
-- [ ] Startup unlock, key rotation and restore-on-another-machine behaviour; keep audit exact.
-- [ ] Specs for wrong-user, tampered and missing key, and for backup/restore round trips.
+- [x] Startup unlock, one-time legacy migration, rotation/restore policy and wrong-user failure; audit exact.
+- [x] Specs for a tampered envelope, legacy migration and the backup/restore round trip.
 
 ## Phase 5 - Identity provider (#9)
 

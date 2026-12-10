@@ -14,6 +14,7 @@ platform prerequisite of the target machine (not redistributed here).
 | Npgsql | 10.0.4 | PostgreSQL ADO.NET provider (`--store postgres`) | PostgreSQL License |
 | Microsoft.Extensions.DependencyInjection.Abstractions | 10.0.0 | Npgsql dependency | MIT |
 | Microsoft.Extensions.Logging.Abstractions | 10.0.0 | Npgsql dependency | MIT |
+| System.Security.Cryptography.ProtectedData | 10.0.16 | DPAPI key protection | MIT |
 
 The licenses are bundled with each NuGet package in the local package cache; the release package carries
 `runtimes/win-x64/native/e_sqlite3.dll` for the optional SQLite store. PostgreSQL itself is an external service
@@ -27,5 +28,5 @@ Platform prerequisites:
 | Microsoft Edge | 158.0.4370.61 | Browser runtime for the local UI | Installed image |
 | Windows PowerShell | 5.1.26100.9711 | Local scripts | Installed OS image |
 
-Last reviewed: 2026-12-09 (SQLite and PostgreSQL stores added). Keep this table in step with
+Last reviewed: 2026-12-09 (SQLite/PostgreSQL stores and DPAPI key protection added). Keep this table in step with
 `scripts\approval-inventory.ps1`.

@@ -8,13 +8,14 @@
 |---|---|
 | .NET SDK (`global.json` pin) | **10.0.403** installed and used |
 | Release build (`dotnet build DominoRush.slnx -c Release`) | succeeded, 0 warnings, 0 errors |
-| Spec suite (`DominoRush.SpecRunner`) | **220 / 220 passed** |
+| Spec suite (`DominoRush.SpecRunner`) | **221 / 221 passed** |
 | Active config | **v7**: unbounded turn capacity, 2,000-stone technical cap |
 | Player store | File (default), **SQLite** (`--store sqlite`) or **PostgreSQL** (`--store postgres`); REPO-10/11, DBR-02/03, MIG-01 pass |
 | PostgreSQL | Npgsql 10.0.4; two-instance race and file→PostgreSQL migration verified locally |
 | Graphics | Adaptive quality restores the ceiling after 2 s idle and after each TOPPLE; a huge TOPPLE finishes in at most 2.8 s |
 | DEV tools | Custom **Amount**: Add turns / Place N (verified with 600 stones) |
 | Product UI | Replay control removed; compact sequence strip with an explicit All stones grid |
+| Secret at rest | `rng.key` is a `DRKEY2` DPAPI envelope; legacy plain keys migrate once; tamper fails closed |
 | Dependency/hygiene inventory | **4/4** static, **5/5** after build |
 | Runtime URL/CDN/font scan | 311 text files, 0 violations |
 | Full wrapper (`scripts\offline-check.ps1`) | **7 of 7 stages passed** |

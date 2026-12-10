@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
@@ -181,7 +181,8 @@ internal static class BackupSpecs
         using var keyed = TestWorld.Create(start: false);
         Hosts.WithKeyFile(keyed);
         string key = Path.Combine(keyed.DataDirectory, "secrets", "rng.key");
-        Check.Equal(32L, new FileInfo(key).Length, "a 32-byte key is created at the first start");
+        byte[] keyBytes = File.ReadAllBytes(key);
+        Check.True(keyBytes.Length > 40 && keyBytes[0] == (byte)'D' && keyBytes[1] == (byte)'R' && keyBytes[5] == (byte)'2', "an encrypted key envelope is created at the first start");
         File.WriteAllBytes(key, new byte[31]);
         Check.Throws<InvalidDataException>(() => Hosts.WithKeyFile(keyed), "a damaged key stops the start instead of being replaced");
         Check.Equal(31L, new FileInfo(key).Length, "and is left for recovery from the backup");

@@ -68,7 +68,7 @@ The launchers use `scripts\find-dotnet.ps1` to find the SDK pinned by `global.js
 
 Only `pilot` is a local multi-player mode. `--auth jwt` needs a token from an identity provider and `--host-mode InternalShared` needs TLS, an allowed host name and a network interface (see `docs/internal-shared.md`); those are deployment modes, not localhost tabs.
 
-Runtime data lives in `data\`, which is gitignored and holds the player state, topple runs, the config snapshots that started sequences play with, and the local random key. Delete the folder to start over.
+Runtime data lives in `data\`, which is gitignored and holds the player state, topple runs, the config snapshots that started sequences play with, and the local random key. Delete the folder to start over. `data\secrets\rng.key` is a `DRKEY2` DPAPI envelope; a legacy plain key is encrypted once on the next start.
 
 The active game config is `config/game-config.v7.json`; `v1` to `v6` stay installed for sequences and replays that started with them. A config version that sequences were built with is frozen: editing it in place makes the server refuse to start with an explanation. Ship new values as a new file and version (for example `game-config.v7.json`; see ADR-0006).
 
@@ -116,7 +116,7 @@ powershell -ExecutionPolicy Bypass -File scripts\restore-data.ps1 -Backup backup
 
 - The backup copies the player pointer, the audit logs and the player states first, then the topple runs, config snapshots and the random key, listing each group only when its turn comes. Runs and snapshots are written before the state that references them (ADR-0002, ADR-0006), so every run and snapshot a copied state needs is in the backup, even during play. `.server.lock` and unfinished `*.tmp` files are skipped.
 - The restore checks every file against the manifest (missing, changed or extra files, paths outside the backup) and changes nothing if one fails. It copies the backup to a staging directory next to `data\`, verifies it again, renames the current `data\` to `data.before-restore-{timestamp}\` and puts the staging directory in its place.
-- Backups contain the random key and every player file: keep them like `data\` (they are gitignored).
+- Backups contain the encrypted random key and every player file: keep them like `data\` (they are gitignored). Restore the key with the same Windows user/machine, or follow the rotation runbook.
 - If only `local-player.json` is lost or damaged, no restore is needed: the server adopts the only stored player at its next start (with several players it refuses to start and asks for the file or a restore).
 
 ## Local playtest report (Phase 5)

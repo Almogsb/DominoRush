@@ -1,4 +1,5 @@
-using System.Buffers.Binary;
+﻿using System.Buffers.Binary;
+using System.Runtime.Versioning;
 using System.Security.Cryptography;
 using System.Text;
 using DominoRush.Domain;
@@ -124,24 +125,77 @@ public sealed class HmacRandomStreamFactory : IRandomStreamFactory
 }
 
 /// <summary>Local server key for the random streams. Lives in the gitignored data directory.</summary>
+/// <summary>Protects the local random key at rest. Windows DPAPI is the default; a no-op exists for tests on other hosts.</summary>
+public interface IKeyProtector
+{
+    byte[] Protect(byte[] plaintext);
+    byte[] Unprotect(byte[] protectedBytes);
+}
+
+[SupportedOSPlatform("windows")]
+public sealed class DpapiKeyProtector : IKeyProtector
+{
+    public byte[] Protect(byte[] plaintext) =>
+        ProtectedData.Protect(plaintext, optionalEntropy: null, DataProtectionScope.CurrentUser);
+
+    public byte[] Unprotect(byte[] protectedBytes)
+    {
+        try
+        {
+            return ProtectedData.Unprotect(protectedBytes, optionalEntropy: null, DataProtectionScope.CurrentUser);
+        }
+        catch (CryptographicException ex)
+        {
+            throw new InvalidDataException("The local random key cannot be unprotected: wrong Windows user, another machine, or a tampered file.", ex);
+        }
+    }
+}
+
+public sealed class NoKeyProtector : IKeyProtector
+{
+    public byte[] Protect(byte[] plaintext) => plaintext;
+    public byte[] Unprotect(byte[] protectedBytes) => protectedBytes;
+}
+
+/// <summary>Local server key for the random streams. Lives in the gitignored data directory, encrypted at rest.</summary>
 public static class ServerKeyStore
 {
-    public static byte[] LoadOrCreate(string path, AtomicFileWriter writer)
+    private static readonly byte[] Magic = "DRKEY2\n"u8.ToArray();
+
+    public static byte[] LoadOrCreate(string path, AtomicFileWriter writer, IKeyProtector? protector = null)
     {
+        protector ??= OperatingSystem.IsWindows() ? new DpapiKeyProtector() : new NoKeyProtector();
         if (File.Exists(path))
         {
-            byte[] key = File.ReadAllBytes(path);
-            if (key.Length != HmacRandomStreamFactory.KeyLength)
+            byte[] stored = File.ReadAllBytes(path);
+            if (stored.AsSpan().StartsWith(Magic))
             {
-                throw new InvalidDataException("The local random key file is invalid.");
+                byte[] key = protector.Unprotect(stored[Magic.Length..]);
+                if (key.Length != HmacRandomStreamFactory.KeyLength)
+                {
+                    throw new InvalidDataException("The local random key file is invalid.");
+                }
+
+                return key;
             }
 
-            return key;
+            // Legacy plain key: keep it working and encrypt it in place once.
+            if (stored.Length == HmacRandomStreamFactory.KeyLength)
+            {
+                writer.WriteAllBytes(path, Envelope(protector, stored), keepBackup: false);
+                return stored;
+            }
+
+            throw new InvalidDataException("The local random key file is invalid.");
         }
 
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
         byte[] created = RandomNumberGenerator.GetBytes(HmacRandomStreamFactory.KeyLength);
-        writer.WriteAllBytes(path, created, keepBackup: false);
+        writer.WriteAllBytes(path, Envelope(protector, created), keepBackup: false);
         return created;
     }
+
+    private static byte[] Envelope(IKeyProtector protector, byte[] key) =>
+        [.. Magic, .. protector.Protect(key)];
 }
+
