@@ -350,6 +350,26 @@ public static class ServerApp
                 app.UseRateLimiter();
             }
 
+            // Public OIDC client configuration for the browser sign-in page; never a secret.
+            app.MapGet("/auth/oidc.json", () =>
+            {
+                if (options.Auth != AuthMode.Jwt || options.Jwt is not { } jwt || jwt.ClientId is not { Length: > 0 } clientId)
+                {
+                    return Results.NotFound();
+                }
+
+                return Results.Json(new
+                {
+                    issuer = jwt.Issuer,
+                    audience = jwt.Audience,
+                    clientId = clientId,
+                    scopes = jwt.Scopes,
+                    redirectUri = jwt.RedirectUri,
+                    authorizationEndpoint = jwt.AuthorizationEndpoint,
+                    tokenEndpoint = jwt.TokenEndpoint,
+                });
+            });
+
             app.MapGet("/favicon.ico", () => Results.NoContent());
             GameEndpoints.Map(app, host, players, options.EnableDevAdmin || options.DevMode);
             HealthEndpoint.Map(app, host, host.Context.Clock.UtcNow);
@@ -387,6 +407,7 @@ public static class ServerApp
         }
     }
 }
+
 
 
 

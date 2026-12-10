@@ -16,8 +16,9 @@ import {
 } from '/js/render/sequence-strip.js';
 import { depthOf, distanceOf, project } from '/js/shared/projection.js';
 import { QUALITY_TIERS, REQUIRED_STONE_TOKENS } from '/js/shared/vocabulary.js';
-import { SequencePanel } from '/js/ui/sequence-panel.js';
+import { absoluteRedirect, base64Url, buildAuthorizeUrl, parseCallback } from '/js/auth/oidc.js';
 import { AutoPlace } from '/js/ui/auto-place.js';
+import { SequencePanel } from '/js/ui/sequence-panel.js';
 import { RecordingRenderer } from './recording-renderer.js';
 
 const FRAME_MS = 16;
@@ -480,6 +481,32 @@ async function main() {
     }
   });
 
+
+  spec('JS-OIDC-01', 'OIDC PKCE: the authorization URL carries the public client, state, nonce and S256 challenge; the callback parses code and state; redirects resolve absolute', () => {
+    const config = {
+      issuer: 'https://id.example', clientId: 'client-1', scopes: ['openid', 'profile'],
+      redirectUri: '/auth/callback.html',
+      authorizationEndpoint: 'https://id.example/authorize', tokenEndpoint: 'https://id.example/token',
+    };
+    const url = new URL(buildAuthorizeUrl(config, {
+      state: 'state-1', nonce: 'nonce-1', challenge: 'challenge-1',
+      redirectUri: 'https://game.example/auth/callback.html',
+    }));
+    equal('https://id.example/authorize', url.origin + url.pathname, 'authorization endpoint');
+    equal('code', url.searchParams.get('response_type'), 'authorization code flow');
+    equal('client-1', url.searchParams.get('client_id'), 'public client id');
+    equal('openid profile', url.searchParams.get('scope'), 'scopes');
+    equal('state-1', url.searchParams.get('state'), 'state');
+    equal('nonce-1', url.searchParams.get('nonce'), 'nonce');
+    equal('S256', url.searchParams.get('code_challenge_method'), 'PKCE method');
+    equal('challenge-1', url.searchParams.get('code_challenge'), 'PKCE challenge');
+    const callback = parseCallback('?code=abc&state=state-1');
+    equal('abc', callback.code, 'callback code');
+    equal('state-1', callback.state, 'callback state');
+    equal('denied', parseCallback('?error=denied&error_description=No').error, 'callback error');
+    equal('https://game.example/auth/callback.html', absoluteRedirect(config, { origin: 'https://game.example' }), 'absolute redirect');
+    equal('AQID', base64Url(new Uint8Array([1, 2, 3])), 'base64url');
+  });
   spec('JS-TIME-02', 'A huge TOPPLE presentation is capped at 2.8 s Normal and 1.12 s Fast, preserving order', () => {
     const f = fixture('long');
     const stones = [...f.run.stones];

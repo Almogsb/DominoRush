@@ -48,10 +48,10 @@ Baseline: v0.7.1, 215/215 specs, CI green, release published, live servers at 50
 
 ## Phase 5 - Identity provider (#9)
 
-- [ ] Add a standards-based OIDC configuration (issuer, audience, JWKS/keys, client id, scopes).
-- [ ] Browser sign-in with authorization-code + PKCE; token kept in memory/session only.
-- [ ] Provider-agnostic validation; keep `dev-users` for local and `jwt` for pre-issued tokens.
-- [ ] Add a local test issuer for integration tests; no production secret in the repository.
+- [x] Add a standards-based OIDC configuration (issuer, audience, JWKS/keys, client id, scopes).
+- [x] Browser sign-in with authorization-code + PKCE; token kept in sessionStorage only.
+- [x] Provider-agnostic validation; keep `dev-users` for local and `jwt` for pre-issued tokens.
+- [x] Add local issuer/token simulations (`TestIssuer`, AUTH-06/AUTH-08, JS-OIDC-01); no production secret in the repository.
 - [ ] `[EXT]` Real tenant, users, consent and client secret.
 
 ## Phase 6 - TLS, host and unattended operation (#10, #11, #12)

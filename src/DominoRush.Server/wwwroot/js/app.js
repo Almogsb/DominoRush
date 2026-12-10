@@ -2,7 +2,8 @@
 // from its responses, and hands committed results to the presentation layer, which only animates
 // them. The concrete rendering adapter (Canvas 2D) and sound adapter are chosen here.
 
-import { api, ApiError, isValidDevUser, loadoutIntent, newIdempotencyKey, placeIntent, setDevUser, toppleIntent, upgradeIntent } from './api.js';
+import { api, ApiError, isValidDevUser, loadoutIntent, newIdempotencyKey, placeIntent, setDevUser, setTokenProvider, toppleIntent, upgradeIntent } from './api.js';
+import { tokenProvider } from './auth/oidc.js';
 import { createFeatures } from './features/registry.js';
 import { Director, formatAmount } from './presentation/director.js';
 import { CueKind, PresentationError, comboLabel, stageLabel } from './presentation/cues.js';
@@ -24,9 +25,10 @@ const DEV_USER_KEY = 'dominoRush.devUser';
 // What to do when the server needs an identity the page has not sent yet.
 const SIGNED_OUT_STATUS = {
   'dev-users': 'Enter a player name above and press Play as.',
-  jwt: 'Sign-in required. This build has no sign-in page yet: the identity provider is pending approval.',
+  jwt: 'Sign-in required. Open /auth/login.html to sign in through the configured identity provider.',
 };
 const IDLE_FRAME_MS = 50;
+setTokenProvider(tokenProvider);
 
 const byId = (id) => document.getElementById(id);
 const ui = {
@@ -1653,6 +1655,7 @@ startPresentation().catch((error) => {
   renderer = null;
   setStatus('Animations are unavailable in this browser; results are shown in the summary.');
 });
+
 
 
 

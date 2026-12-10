@@ -3,7 +3,7 @@
 //
 // Identity (ADR-0013): the server resolves the player of every request itself. In the dev-users mode each request
 // names its dev player in the X-Dev-User header (local pilots and load tests); in the jwt mode it carries an access
-// token from a pluggable token provider. The local mode sends neither. Tokens live in memory only, never in storage.
+// token from a pluggable token provider (the OIDC sign-in page). The local mode sends neither. Tokens live in sessionStorage for this tab, never in localStorage.
 
 const TIMEOUT_MS = 10000;
 const DEV_USER_PATTERN = /^[a-z0-9_-]{1,32}$/;
@@ -167,3 +167,4 @@ export function upgradeIntent(expectedRevision) {
 export function loadoutIntent(expectedRevision, items) {
   return { kind: 'loadout', method: 'PUT', path: '/api/v1/legacy-loadout', key: newIdempotencyKey(), body: { expectedRevision, items: [...items] } };
 }
+

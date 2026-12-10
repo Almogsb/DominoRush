@@ -1,6 +1,6 @@
 ﻿# Internal shared pilot: identity, authentication and host modes (Phase 6)
 
-Status: built for the Phase 6 Internal Shared Pilot (spec 8.5, 14), 2026-12-09. The player store can be the file layout, SQLite or PostgreSQL; the identity provider, certificate, DNS name and network host remain external deployment inputs. Decision records: [ADR-0013](adr/0013-identity-and-internal-shared-host.md), [ADR-0022](adr/0022-sqlite-store.md), [ADR-0023](adr/0023-postgres-store.md). Releases: [deployment.md](deployment.md).
+Status: built for the Phase 6 Internal Shared Pilot (spec 8.5, 14), 2026-12-09. The player store can be the file layout, SQLite or PostgreSQL; the OIDC browser client is built; the real identity tenant, certificate, DNS name and network host remain external deployment inputs. Decision records: [ADR-0013](adr/0013-identity-and-internal-shared-host.md), [ADR-0022](adr/0022-sqlite-store.md), [ADR-0023](adr/0023-postgres-store.md). Releases: [deployment.md](deployment.md).
 
 ## 1. Overview
 
@@ -80,6 +80,25 @@ Each request carries `Authorization: Bearer <access token>`. A token in the URL 
 A missing, invalid or expired token is `401 Unauthenticated` with `details.reason` `missing`, `invalid` or `expired` and `WWW-Authenticate: Bearer realm="domino-rush"` (plus `error="invalid_token"` for an invalid or expired token). Tokens and subjects are never logged, only the failure reason and the correlation id.
 
 **Browser.** `wwwroot/js/api.js` has `setTokenProvider(fn)`: the page asks the provider for a token and keeps it in memory only (no cookie, no storage). On 401 with reason `expired` it asks the provider once for a fresh token and repeats the exact request with the same idempotency key. No identity-provider sign-in client is included, because none is approved: until one is (or a later built-in OpenID Connect flow exists), the shipped page has no sign-in and a `jwt` server answers it with 401.
+
+## 3a. Browser sign-in (OIDC authorization code + PKCE)
+
+Start the server with `--auth jwt`, the JWT issuer/audience/keys and a public OIDC client:
+
+```powershell
+dotnet app\DominoRush.Server.dll --host-mode InternalShared --listen 10.0.0.5:443 `
+  --allowed-hosts pilot.example --tls-cert-thumbprint <40 hex> `
+  --auth jwt --jwt-issuer https://login.example/<tenant>/v2.0 --jwt-audience api://domino-rush --jwt-keys keys\jwks.json `
+  --oidc-client-id <public-client-id> --oidc-scopes "openid,profile,email"
+```
+
+1. Open `/auth/login.html`; it reads the public configuration from `/auth/oidc.json`.
+2. Without explicit `--oidc-authorize-endpoint`/`--oidc-token-endpoint`, the browser reads the issuer discovery document.
+3. The client uses S256 PKCE, state and nonce; the token stays in `sessionStorage` for that tab and the API sends it as a Bearer token.
+4. `/auth/callback.html` exchanges the code and returns to the game; an expired token gets one refresh.
+
+No client secret, key or token is written to the repository, `data\`, logs or `localStorage`. `[EXT]` remains the real tenant, the registered redirect URI and user consent.
+
 
 ## 4. Shared host (`--host-mode InternalShared`)
 
@@ -219,3 +238,4 @@ Key rotation is manual: put the new JWKS file in place (old and new keys during 
 | HOST-03 | With its own TLS certificate: HTTPS with HSTS and host filtering by the configured names |
 | HOST-04 | Per-identity rate limiting: 429 with `Retry-After` and a structured error; other identities, health and static files unaffected |
 | LOAD-01 | 50 concurrent dev-user players (2x the 25-player pilot) bootstrap, PLACE and TOPPLE over HTTP: no 5xx or lost update, every audit ledger verifies, latency percentiles recorded |
+

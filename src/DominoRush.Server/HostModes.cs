@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Net;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
@@ -57,6 +57,18 @@ public sealed record JwtSettings(string Issuer, string Audience)
 
     /// <summary>Name of the environment variable that holds the HS256 secret (at least 32 bytes); the secret is never an argument.</summary>
     public string? Hs256SecretVariable { get; init; }
+
+    /// <summary>Public OIDC client id for the browser authorization-code + PKCE flow.</summary>
+    public string? ClientId { get; init; }
+
+    public IReadOnlyList<string> Scopes { get; init; } = ["openid", "profile", "email"];
+
+    public string RedirectUri { get; init; } = "/auth/callback.html";
+
+    /// <summary>Optional explicit endpoints; without them the browser uses OIDC discovery at the issuer.</summary>
+    public string? AuthorizationEndpoint { get; init; }
+
+    public string? TokenEndpoint { get; init; }
 
     /// <summary>The allowlist (RS256, ES256, HS256); empty means every algorithm with configured key material.</summary>
     public IReadOnlyList<string> Algorithms { get; init; } = [];
@@ -293,6 +305,11 @@ internal sealed class SharedHostArguments
     public string? PfxPasswordVariable { get; private set; }
 
     public bool BehindProxy { get; private set; }
+    public string? OidcClientId { get; private set; }
+    public List<string> OidcScopes { get; } = [];
+    public string? OidcRedirectUri { get; private set; }
+    public string? OidcAuthorizeEndpoint { get; private set; }
+    public string? OidcTokenEndpoint { get; private set; }
 
     public List<IPAddress> TrustedProxies { get; } = [];
 
@@ -313,7 +330,7 @@ internal sealed class SharedHostArguments
     public const string Usage =
         "--host-mode LocalPrototype|InternalShared, --auth local|dev-users|jwt, --listen, --allowed-hosts, --tls-cert-thumbprint, --tls-cert-store, "
         + "--tls-pfx, --tls-pfx-password-env, --behind-proxy, --trusted-proxy, --jwt-issuer, --jwt-audience, --jwt-keys, --jwt-hs256-secret-env, "
-        + "--jwt-algorithms, --rate-limit or --rate-limit-burst";
+        + "--jwt-algorithms, --oidc-client-id, --oidc-scopes, --oidc-redirect-uri, --oidc-authorize-endpoint, --oidc-token-endpoint, --rate-limit or --rate-limit-burst";
 
     public bool TryParse(string[] args, ref int index)
     {
@@ -390,6 +407,21 @@ internal sealed class SharedHostArguments
             case "--jwt-algorithms":
                 JwtAlgorithms.AddRange(Split(Value(args, ref index)));
                 break;
+            case "--oidc-client-id":
+                OidcClientId = Value(args, ref index);
+                break;
+            case "--oidc-scopes":
+                OidcScopes.AddRange(Split(Value(args, ref index)));
+                break;
+            case "--oidc-redirect-uri":
+                OidcRedirectUri = Value(args, ref index);
+                break;
+            case "--oidc-authorize-endpoint":
+                OidcAuthorizeEndpoint = Value(args, ref index);
+                break;
+            case "--oidc-token-endpoint":
+                OidcTokenEndpoint = Value(args, ref index);
+                break;
             case "--rate-limit":
                 RateLimit = Number(args, ref index);
                 break;
@@ -426,12 +458,30 @@ internal sealed class SharedHostArguments
         {
             throw new ServerConfigurationException("--jwt-issuer and --jwt-audience are both required with --auth jwt.");
         }
+        if (OidcClientId is not null && (JwtIssuer is null || JwtAudience is null))
+        {
+            throw new ServerConfigurationException("--oidc-client-id requires --jwt-issuer and --jwt-audience (with --auth jwt).");
+        }
+        if ((OidcScopes.Count > 0 || OidcRedirectUri is not null || OidcAuthorizeEndpoint is not null || OidcTokenEndpoint is not null) && Auth != AuthMode.Jwt)
+        {
+            throw new ServerConfigurationException("--oidc-* options require --auth jwt.");
+        }
     }
 
     public JwtSettings? JwtSettings() =>
         JwtIssuer is null || JwtAudience is null
             ? null
-            : new JwtSettings(JwtIssuer, JwtAudience) { KeysFile = JwtKeys, Hs256SecretVariable = JwtSecretVariable, Algorithms = [.. JwtAlgorithms] };
+            : new JwtSettings(JwtIssuer, JwtAudience)
+            {
+                KeysFile = JwtKeys,
+                Hs256SecretVariable = JwtSecretVariable,
+                Algorithms = [.. JwtAlgorithms],
+                ClientId = OidcClientId,
+                Scopes = OidcScopes.Count > 0 ? [.. OidcScopes] : ["openid", "profile", "email"],
+                RedirectUri = OidcRedirectUri ?? "/auth/callback.html",
+                AuthorizationEndpoint = OidcAuthorizeEndpoint,
+                TokenEndpoint = OidcTokenEndpoint,
+            };
 
     private static IEnumerable<string> Split(string value)
     {

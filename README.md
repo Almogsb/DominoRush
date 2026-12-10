@@ -66,7 +66,7 @@ Useful options: `start-local.ps1 -NoBuild` skips the builds and `-Open` opens th
 
 The launchers use `scripts\find-dotnet.ps1` to find the SDK pinned by `global.json` (10.0.403). If it is installed in a nonstandard place, set `DOMINORUSH_DOTNET` to its `dotnet.exe`. This is why the launchers kept failing when the machine only had a different SDK on `PATH`.
 
-Only `pilot` is a local multi-player mode. `--auth jwt` needs a token from an identity provider and `--host-mode InternalShared` needs TLS, an allowed host name and a network interface (see `docs/internal-shared.md`); those are deployment modes, not localhost tabs.
+Only `pilot` is a local multi-player mode. `--auth jwt` uses the browser sign-in at `/auth/login.html` or a pre-issued Bearer token, and `--host-mode InternalShared` needs TLS, an allowed host name and a network interface (see `docs/internal-shared.md`); those are deployment modes, not localhost tabs.
 
 Runtime data lives in `data\`, which is gitignored and holds the player state, topple runs, the config snapshots that started sequences play with, and the local random key. Delete the folder to start over. `data\secrets\rng.key` is a `DRKEY2` DPAPI envelope; a legacy plain key is encrypted once on the next start.
 
@@ -182,10 +182,10 @@ Three launchers in the repository root, all on this machine only (loopback):
 | `run-dev-server.cmd` | The dev sandbox (development only, data in `data\dev\`) | `http://localhost:5081/` |
 | `run-pilot-server.cmd` | Local multi-player pilot (`--auth dev-users`, the real config, data in `data\pilot\`): open several tabs and give each a different name in the **Player** field | `http://localhost:5082/` |
 
-- `--auth dev-users` names the player in the `X-Dev-User` header; it proves nothing and works only on loopback. `--auth jwt` checks `Authorization: Bearer` tokens with a built-in validator (RS256 and ES256 keys from a local JWKS file, HS256 from an environment variable); no sign-in client is included yet.
+- `--auth dev-users` names the player in the `X-Dev-User` header; it proves nothing and works only on loopback. `--auth jwt` checks `Authorization: Bearer` tokens with a built-in validator (RS256 and ES256 keys from a local JWKS file, HS256 from an environment variable). The browser sign-in page `/auth/login.html` uses authorization code + PKCE with a public client id (`--oidc-client-id`) and keeps the token in `sessionStorage`; the server still verifies every token.
 - The server finds the player of each request from its identity; the client never sends a player id.
 - `--host-mode InternalShared` serves other machines: it requires `jwt`, `--listen`, `--allowed-hosts` and a certificate or a trusted gateway, adds HSTS and per-identity rate limiting, and refuses the dev tools. Invalid options stop the start with exit code 2.
-- The identity provider (for example Microsoft Entra ID or Supabase Auth), the internal-CA certificate, the DNS name and the network host are `PENDING` in `LICENSE_AND_APPROVALS.md`.
+- The real identity tenant/consent (for example Microsoft Entra ID or Supabase Auth), the internal-CA certificate, the DNS name and the network host remain external inputs. No client secret is stored in the repository.
 
 How to run every mode, all options, rate limits and what an operator provides: [docs/internal-shared.md](docs/internal-shared.md); decision record: ADR-0013.
 

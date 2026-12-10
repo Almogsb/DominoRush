@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign in - Domino Rush</title>
+  <style>
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #1d2b36; color: #f4e7c2; font: 16px/1.5 system-ui, sans-serif; }
+    main { width: min(26rem, 90vw); padding: 2rem; border: 2px solid #c9a24b; border-radius: 1rem; background: #243542; box-shadow: 0 12px 32px #0008; }
+    h1 { margin: 0 0 .5rem; font-size: 1.6rem; }
+    p { margin: .5rem 0 1rem; }
+    button { width: 100%; padding: .8rem 1rem; border: 0; border-radius: .6rem; background: #c9a24b; color: #1d2b36; font: inherit; font-weight: 700; cursor: pointer; }
+    button:disabled { opacity: .6; cursor: wait; }
+    a { display: block; margin-top: 1rem; color: #9fd3ff; text-align: center; }
+    .error { color: #ffb4a8; }
+    .ok { color: #b7e3a1; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Domino Rush</h1>
+    <p id="status">Checking the sign-in configuration...</p>
+    <button id="signin" type="button" hidden>Sign in</button>
+    <a href="/">Continue to the game</a>
+  </main>
+  <script type="module">
+    import { begin, savedToken } from '/js/auth/oidc.js';
+
+    const status = document.getElementById('status');
+    const button = document.getElementById('signin');
+    let config = null;
+
+    try {
+      const response = await fetch('/auth/oidc.json', { credentials: 'omit' });
+      if (!response.ok) {
+        status.textContent = 'This server does not have a browser sign-in provider configured. The game can still be played with its local or dev identity mode.';
+      } else {
+        config = await response.json();
+        if (savedToken()) {
+          status.className = 'ok';
+          status.textContent = 'Signed in for this tab.';
+          button.textContent = 'Sign in again';
+        } else {
+          status.textContent = `Sign in through ${config.issuer}.`;
+        }
+        button.hidden = false;
+      }
+    } catch (error) {
+      status.className = 'error';
+      status.textContent = `Cannot load the sign-in configuration: ${error.message}`;
+    }
+
+    button.addEventListener('click', async () => {
+      if (!config) { return; }
+      button.disabled = true;
+      status.className = '';
+      status.textContent = 'Redirecting to the identity provider...';
+      try {
+        await begin(config);
+      } catch (error) {
+        button.disabled = false;
+        status.className = 'error';
+        status.textContent = `Sign-in failed: ${error.message}`;
+      }
+    });
+  </script>
+</body>
+</html>
