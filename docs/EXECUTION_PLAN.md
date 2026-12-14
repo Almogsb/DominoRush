@@ -87,27 +87,27 @@ Baseline: v0.7.1, 215/215 specs, CI green, release published, live servers at 50
 
 ## Phase 11 - Splitter and branching (#17)
 
-- [ ] Design ADR for deterministic branching (no combinatorial blow-up).
-- [ ] Implement the Splitter stone and branch caps; preview, replay, audit and renderer support.
+- [x] Design decision: Splitter/branching is deferred after v1 by ADR-0029; a spec must prove determinism and caps.
+- [ ] Splitter implementation: deferred product track (not a v1 gap).
 - [ ] Specs for branching determinism, caps and performance.
 
 ## Phase 12 - Groups and social (#16)
 
-- [ ] Privacy-safe friend codes and a mutual friends list; opt-in only.
+- [ ] Groups/social: deferred product track by ADR-0029; needs consent, moderation and a cross-player store.
 - [ ] Public profile summary and presence; no chat and no personal data.
 - [ ] Moderation/report primitives and rate limits; threat-model update.
 - [ ] Specs for consent, block, privacy and cross-player isolation.
 
 ## Phase 13 - Public production readiness (#19)
 
-- [ ] Production configuration, secrets handling, observability and runbooks.
-- [ ] `Dockerfile`/compose or service deployment artifacts; no purchase required.
-- [ ] Legal/privacy terms template, data-retention and deletion flow.
+- [x] Production configuration, Dockerfile/compose and `docs/public-production.md`.
+- [x] `Dockerfile`, `docker-compose.yml`, privacy/terms templates; no purchase required.
+- [x] Legal/privacy templates, data-retention and deletion runbook.
 - [ ] `[EXT]` Domain, hosting, store accounts, legal review.
 
 ## Phase 14 - Engine evaluation (#20)
 
-- [ ] ADR comparing Canvas 2D with an engine; no engine is adopted without a license review.
+- [x] ADR-0028 compares Canvas 2D with an engine; no engine is adopted without a license review.
 - [ ] Keep the renderer contract and a migration checklist; no dead engine code.
 
 ## Phase 15 - Release and closure

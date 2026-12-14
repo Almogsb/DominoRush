@@ -20,6 +20,7 @@
 | Signed packages | `-SignThumbprint` signs app DLLs before hashing; `SIGN-01`; real certificate external |
 | Security baseline | `security-scan.ps1`: inventory, URL scan and no vulnerable packages (5 projects) |
 | Live events | Config v8 windows, active event in bootstrap, banner/theme; EVT-01; no economy modifier |
+| Public artifacts | `Dockerfile`, compose, production/privacy/terms runbooks; purchases external |
 | Dependency/hygiene inventory | **4/4** static, **5/5** after build |
 | Runtime URL/CDN/font scan | 311 text files, 0 violations |
 | Full wrapper (`scripts\offline-check.ps1`) | **7 of 7 stages passed** |
@@ -42,7 +43,7 @@ record it in `THIRD_PARTY_NOTICES.md`; never commit secrets, player data or back
 The roadmap is `docs/ROADMAP.md`; the issue board is the source of truth.
 
 1. **M3 - deployment:** storage, identity, TLS/host/autostart and package signing are built; only the real tenant, certificate, DNS name, host and certificate remain external.
-2. **M4 - product:** balance decisions and event MVP are done; next are Splitter (#17) and Groups/social (#16).
+2. **M4 - product:** balance and event MVP are done; Splitter (#17) and Groups/social (#16) are explicit post-v1 product tracks (ADR-0029).
 2. **M4 - product:** balance decision B-13 (#14), balance pass (#15), groups/social (#16),
    Splitter (#17), events (#18), engine-only rendering (#20).
 3. **M2 - hardening:** protection at rest (#6), SAST/SCA (#7).

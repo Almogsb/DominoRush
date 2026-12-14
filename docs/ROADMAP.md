@@ -96,8 +96,8 @@ Objective: decide the open balance questions and build the next product features
 |---|---|
 | #14 | B-13: lock Machine/Empire bonuses at the first PLACE? (decided live, 2026-12-10) |
 | #15 | Balance pass B-01..B-12 (defaults accepted, 2026-12-10) |
-| #16 | Groups and social systems |
-| #17 | Splitter stone and branching tracks |
+| #16 | Groups and social systems (post-v1 product track, ADR-0029) |
+| #17 | Splitter/branching (post-v1 product track, ADR-0029) |
 | #18 | Live events (v8 window/theme/banner MVP; economy modifiers future) |
 | #20 | Engine-only rendering features (real 3D, PBR, shadows, GPU particles, native mobile) |
 
@@ -112,7 +112,7 @@ Objective: the legal, privacy, security and hosting work that a public deploymen
 
 | Issue | Work item |
 |---|---|
-| #19 | Public production, legal, privacy and hosting plan |
+| #19 | Public production artifacts (Docker/compose/runbooks done; purchases external) |
 
 Exit criteria:
 - Approved plan with owners, budget and a production threat model.
