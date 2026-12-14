@@ -41,13 +41,9 @@ record it in `THIRD_PARTY_NOTICES.md`; never commit secrets, player data or back
 
 ## Next work
 
-The roadmap is `docs/ROADMAP.md`; the issue board is the source of truth.
-
 1. **External inputs only:** a real identity tenant/consent, internal-CA certificate, DNS name, host/firewall, and the code-signing certificate. The code, scripts, runbooks and local tests are complete.
 2. **Post-v1 product tracks:** Splitter has a safe forward-split MVP (#17); full branching and Groups/social (#16) still need a written spec and product decision (ADR-0029/0031).
-2. **M4 - product:** balance decision B-13 (#14), balance pass (#15), groups/social (#16),
-   Splitter (#17), events (#18), engine-only rendering (#20).
-3. **M2 - hardening:** protection at rest (#6), SAST/SCA (#7).
 
-Milestone M1 is complete. CI runs `scripts\offline-check.ps1` on every push; a `v*` tag builds and
-publishes a release with the manifest SHA-256 in its notes.
+M1-M3 code is complete; CI runs `scripts\offline-check.ps1` on every push and a `v*` tag publishes a release with the manifest SHA-256.
+
+
