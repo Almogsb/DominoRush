@@ -35,6 +35,9 @@ internal static class ConfigEdit
     /// <summary>Turns <paramref name="config"/> into the shipped v8 document (events empty).</summary>
     public static void UseV8(JsonObject config) => Use(config, "v8");
 
+    /// <summary>Turns <paramref name="config"/> into the shipped v9 document (Splitter stone disabled).</summary>
+    public static void UseV9(JsonObject config) => Use(config, "v9");
+
     private static void Use(JsonObject config, string version)
     {
         var shipped = JsonNode.Parse(File.ReadAllText(Path.Combine(RepoPaths.ConfigDirectory, $"game-config.{version}.json")))!.AsObject();

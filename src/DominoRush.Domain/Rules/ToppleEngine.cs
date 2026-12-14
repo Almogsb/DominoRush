@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 
 namespace DominoRush.Domain;
 
@@ -45,6 +45,9 @@ public static class ToppleEngine
     /// <summary>MagnetPull (Phase 4): copies a share of what the target granted on its own fall.</summary>
     public const string PullRule = "reaction:pull";
 
+    /// <summary>Splitter (v9 MVP): pushes a share of the source's own base rewards forward.</summary>
+    public const string SplitRule = "reaction:split";
+
     /// <summary>Ledger rule id of a reaction grant: the sequence of the ability event that granted it.</summary>
     public static string ReactionRuleId(int eventSequence) =>
         string.Create(CultureInfo.InvariantCulture, $"reaction:{eventSequence:D4}");
@@ -75,6 +78,14 @@ public static class ToppleEngine
     {
         int position = source.Position;
         var targets = new List<PlacedStone>();
+        if (string.Equals(source.VisibleAttributes.AbilityId, KnownAbilities.Splitter, StringComparison.Ordinal))
+        {
+            for (int distance = 1; distance <= (rule.Targets ?? 0) && position + distance < stones.Count; distance++)
+            {
+                targets.Add(stones[position + distance]);
+            }
+            return targets;
+        }
         if (string.Equals(source.VisibleAttributes.AbilityId, KnownAbilities.ChainReplay, StringComparison.Ordinal))
         {
             for (int distance = 1; distance <= (rule.Targets ?? 0) && position - distance >= 0; distance++)
@@ -189,6 +200,7 @@ public static class ToppleEngine
                 {
                     ReplayRule => Replay(effect.Target, ruleId, sequence, firing.Depth),
                     PullRule => Pull(effect.Target, firing.Percent!.Value, ruleId),
+                    SplitRule => Split(firing.Source, effect.Target, firing.Percent!.Value, ruleId),
                     _ => GrantScaled(effect.Target, firing.Percent!.Value, ruleId, firing.Guaranteed),
                 };
                 if (!granted)
@@ -296,6 +308,7 @@ public static class ToppleEngine
                 KnownAbilities.FireBurst => (BurnRule, (int?)Strength(source, index, rule), rule.MinPercent == rule.MaxPercent),
                 KnownAbilities.LightningStrike => (StrikeRule, rule.Percent, true),
                 KnownAbilities.MagnetPull => (PullRule, rule.Percent, true),
+                KnownAbilities.Splitter => (SplitRule, rule.Percent, true),
                 _ => (ReplayRule, (int?)null, true),
             };
 
@@ -368,6 +381,20 @@ public static class ToppleEngine
                 || TryGrant(mystery.RewardType, Scale(mystery.Amount, percent), LedgerSourceTypes.Reaction, target.InstanceId, ruleId, isGuaranteed: false);
         }
 
+        /// <summary>Splitter: a share of the source's own base rewards at the target stone; deterministic and guaranteed.</summary>
+        private bool Split(PlacedStone source, PlacedStone target, int percent, string ruleId)
+        {
+            foreach (var reward in source.VisibleAttributes.BaseRewards)
+            {
+                if (!TryGrant(reward.RewardType, Scale(reward.Amount, percent), LedgerSourceTypes.Reaction, target.InstanceId, ruleId, isGuaranteed: true))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
         private bool GrantScaled(PlacedStone target, int percent, string ruleId, bool isGuaranteed)
         {
             foreach (var reward in target.VisibleAttributes.BaseRewards)
@@ -408,3 +435,5 @@ public static class ToppleEngine
         }
     }
 }
+
+

@@ -26,10 +26,10 @@ The repository is the source of truth: `github.com/Almogsb/DominoRush` (private)
   determinism and audit. The placed-stones strip stays compact and never opens on hover; the
   explicit **All stones** button opens the full grid and the strip scrolls sideways.
 - `scripts\scan-urls.ps1` passes: 288 text files scanned, 0 violations.
-- **v1.0.0** is published with signed-capable packages, 227/227 specs and a green CI.
+- **v1.1.0** is published with signed-capable packages, 228/228 specs and a green CI.
 - CI (`.github/workflows/verify.yml`) installs the pinned SDK and runs the same verification on every
   push and pull request. A `v*` tag builds and publishes a GitHub release with the zip and manifest
-  (`release` workflow); **v1.0.0** is published.
+  (`release` workflow); **v1.1.0** is published.
 - The old `PENDING` rows are implementation/deployment work, not blockers. The remaining work is
   deployment infrastructure (database, identity, DNS/TLS, host), open balance decisions and the
   optional content backlog.
@@ -98,7 +98,7 @@ Objective: decide the open balance questions and build the next product features
 | #14 | B-13: lock Machine/Empire bonuses at the first PLACE? (decided live, 2026-12-10) |
 | #15 | Balance pass B-01..B-12 (defaults accepted, 2026-12-10) |
 | #16 | Groups and social systems (post-v1 product track, ADR-0029) |
-| #17 | Splitter/branching (post-v1 product track, ADR-0029) |
+| #17 | Splitter forward-split MVP done (ADR-0031); full branching is a post-v1 product track |
 | #18 | Live events (v8 window/theme/banner MVP; economy modifiers future) |
 | #20 | Engine-only rendering features (real 3D, PBR, shadows, GPU particles, native mobile) |
 

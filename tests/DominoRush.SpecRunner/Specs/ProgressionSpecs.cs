@@ -582,6 +582,32 @@ internal static class ProgressionSpecs
         Check.NotEqual(run.OutcomeHash, OutcomeHasher.Compute(run with { Reactions = [] }), "the hash seals the firing");
     }
 
+    [Spec("SPL-01", "Splitter pushes a share of its own base rewards to the next two stones, never more; deterministic, capped and sealed by the run hash")]
+    public static void SplitterPushes()
+    {
+        var shipped = ConfigCases.Repo.Find("v9")!;
+        var splitter = shipped.FindStone("splitter")! with { Enabled = true, UnlockLevel = 1 };
+        var config = shipped with { Stones = [.. shipped.Stones.Where(s => s.Id != "splitter"), splitter] };
+
+        var outcome = Resolve(config, ["Gold", "splitter", "Gem", "Gold"]);
+        var burst = outcome.Reactions.Single();
+        Check.Equal("Splitter 1 d1 [2,3] 50%", $"{burst.AbilityId} {burst.SourcePosition} d{burst.Depth} [{string.Join(",", burst.TargetPositions)}] {burst.StrengthPercent}%", "forward split to the next two stones");
+        var split = outcome.RewardLedger.Where(e => e.SourceType == LedgerSourceTypes.Reaction).Select(e => $"{e.Amount} {e.RewardType}@{e.SourceId.Split('.')[^1]} {e.IsGuaranteed}").ToList();
+        Check.Equal("2 Coins@2 True;2 Coins@3 True", string.Join(";", split), "half of the Splitter base (5 Coins, floor) at each branch");
+        Check.True(outcome.AbilityEvents.Where(a => a.Depth >= 1).All(a => a.RuleId == ToppleEngine.SplitRule), "split effects use the split rule");
+
+        var limited = Resolve(config, ["Gold", "splitter", "Gem", "Gold", "Gem"]);
+        Check.Equal("2,3", string.Join(",", limited.Reactions.Single().TargetPositions), "never beyond Targets");
+        Check.Empty(Resolve(config, ["Gold", "splitter"]).Reactions.Where(r => r.AbilityId == KnownAbilities.Splitter), "no forward stone: no firing");
+
+        var snapshot = Snapshot(config, ["Gold", "splitter", "Gem", "Gold"]);
+        var run = Commit(config, snapshot, ToppleResolver.Resolve(snapshot, config, "run_split", Random)).Run;
+        Check.Empty(StateInvariants.Check(run), "run invariants");
+        Check.Equal(run.OutcomeHash, OutcomeHasher.Compute(run), "the hash recomputes");
+        Check.True(StateInvariants.Check(run with { Reactions = [] }).Any(v => v.Contains("belong to a firing", StringComparison.Ordinal)), "a split without its firing is refused");
+    }
+
+
     [Spec("MUL-01", "The Topple Multiplier applies its value from before the TOPPLE to eligible types only, from the sequence's own grants (never itself or another bonus), and rises one step per qualifying TOPPLE with a combo up to x1.5")]
     public static void Multiplier()
     {

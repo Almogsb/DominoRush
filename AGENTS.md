@@ -33,7 +33,7 @@ Full verification (also what CI runs):
 powershell -ExecutionPolicy Bypass -File scripts\offline-check.ps1
 ```
 
-Expected: dependency inventory 4/4 and 5/5, 227/227 specs, URL scan 0 violations.
+Expected: dependency inventory 4/4 and 5/5, 228/228 specs, URL scan 0 violations.
 
 The database specs `REPO-11`, `DBR-03` and `REPO-13` skip unless `DOMINORUSH_POSTGRES` names a
 throwaway test database (for example `Host=127.0.0.1;Port=55432;Username=postgres;Database=dominorush_test`);

@@ -1,6 +1,6 @@
 # Installs or upgrades a release made by scripts\package-release.ps1 in a deployment root, with an automatic rollback
 # when the new version fails its health check.
-#   powershell -ExecutionPolicy Bypass -File scripts\install-release.ps1 -Package releases\DominoRush-1.0.0.zip -DeployRoot D:\DominoRush
+#   powershell -ExecutionPolicy Bypass -File scripts\install-release.ps1 -Package releases\DominoRush-1.1.0.zip -DeployRoot D:\DominoRush
 #       [-Port 5080] [-DataDirectory D:\DominoRush\data] [-HealthTimeoutSeconds 30] [-ExpectedManifestSha256 <sha256>]
 #       [-ExpectedPublisherThumbprint <40 hex>]
 #

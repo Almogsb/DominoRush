@@ -618,6 +618,14 @@ public static partial class GameConfigValidator
                     Forbid(rule.MaxPercent, "maxPercent");
                     CheckEligible(config, rule, path, add);
                     break;
+                case KnownAbilities.Splitter:
+                    Require(rule.Targets, "targets", 1, MaxReactionTargets);
+                    Require(rule.Percent, "percent", 1, MaxReactionPercent);
+                    Forbid(rule.Radius, "radius");
+                    Forbid(rule.MinPercent, "minPercent");
+                    Forbid(rule.MaxPercent, "maxPercent");
+                    Forbid(rule.EligibleStoneIds, "eligibleStoneIds");
+                    break;
                 case KnownAbilities.MagnetPull:
                     Require(rule.Radius, "radius", 1, MaxReactionRadius);
                     Require(rule.Percent, "percent", 1, MaxReactionPercent);
@@ -1204,3 +1212,4 @@ public static partial class GameConfigValidator
     [GeneratedRegex("^[A-Za-z][A-Za-z0-9-]{0,39}$", RegexOptions.CultureInvariant)]
     private static partial Regex IdRegex();
 }
+

@@ -88,8 +88,8 @@ Baseline: v0.7.1, 215/215 specs, CI green, release published, live servers at 50
 ## Phase 11 - Splitter and branching (#17)
 
 - [x] Design decision: Splitter/branching is deferred after v1 by ADR-0029; a spec must prove determinism and caps.
-- [ ] Splitter implementation: deferred product track (not a v1 gap).
-- [ ] Specs for branching determinism, caps and performance.
+- [x] Splitter MVP: forward reward split, disabled in v9, deterministic and capped (ADR-0031); branching remains future.
+- [x] SPL-01 covers forward targets, caps, empty-target refusal and the outcome-hash seal; full branching specs remain future.
 
 ## Phase 12 - Groups and social (#16)
 
@@ -112,7 +112,7 @@ Baseline: v0.7.1, 215/215 specs, CI green, release published, live servers at 50
 
 ## Phase 15 - Release and closure
 
-- [x] Full verification (224/224), load/performance evidence, live smoke on all three modes.
+- [x] Full verification (228/228), load/performance evidence, live smoke on all three modes.
 - [x] Tag v1.0.0, publish the release, update `STATUS.md`/`ROADMAP.md` and close completed issues.
 - [x] Leave only `[EXT]` steps and the explicit post-v1 product tracks.
 

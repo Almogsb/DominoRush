@@ -367,6 +367,9 @@ public static class KnownAbilities
     /// <summary>Magnet: copies a share of what its neighbours grant (base rewards and a revealed Mystery outcome).</summary>
     public const string MagnetPull = "MagnetPull";
 
+    /// <summary>Splitter: pushes a share of its own base rewards to the next stones (v9 MVP).</summary>
+    public const string Splitter = "Splitter";
+
     /// <summary>Freeze: banks a capped bonus for the player's next qualifying TOPPLE.</summary>
     public const string FreezeBank = "FreezeBank";
 
@@ -381,10 +384,10 @@ public static class KnownAbilities
 
     private static readonly HashSet<string> Implemented = new(StringComparer.Ordinal)
     {
-        BaseReward, MysteryResolve, WildMatch, FireBurst, LightningStrike, ChainReplay, MagnetPull, FreezeBank, LegacyDrop, AttackCharge, ShieldGrant,
+        BaseReward, MysteryResolve, WildMatch, FireBurst, LightningStrike, ChainReplay, MagnetPull, Splitter, FreezeBank, LegacyDrop, AttackCharge, ShieldGrant,
     };
 
-    private static readonly HashSet<string> Reactions = new(StringComparer.Ordinal) { FireBurst, LightningStrike, ChainReplay, MagnetPull };
+    private static readonly HashSet<string> Reactions = new(StringComparer.Ordinal) { FireBurst, LightningStrike, ChainReplay, MagnetPull, Splitter };
 
     public static bool IsImplemented(string abilityId) => Implemented.Contains(abilityId);
 
@@ -396,3 +399,4 @@ public static class StoneRarities
 {
     public static readonly IReadOnlyList<string> All = ["Common", "Uncommon", "Rare", "Epic"];
 }
+

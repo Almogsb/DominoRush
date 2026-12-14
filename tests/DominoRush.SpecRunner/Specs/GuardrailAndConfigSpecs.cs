@@ -57,18 +57,18 @@ internal static class GuardrailSpecs
 
 internal static class ConfigSpecs
 {
-    [Spec("CFG-01", "Installed game configs (v1 to v8) pass schema and semantic validation; the newest is active")]
+    [Spec("CFG-01", "Installed game configs (v1 to v9) pass schema and semantic validation; the newest is active")]
     public static void ShippedConfigIsValid()
     {
         var reports = ConfigCases.Repo.ValidateInstalled();
-        Check.True(reports.Count >= 8, "v1 to v7 stay installed next to v8");
+        Check.True(reports.Count >= 9, "v1 to v8 stay installed next to v9");
         foreach (var report in reports)
         {
             Check.True(report.IsValid, $"{report.Source}: {ConfigCases.Format(report.Issues)}");
         }
 
         Check.True(new[] { "v1", "v2", "v3", "v4", "v5" }.All(v => ConfigCases.Repo.Find(v) is not null), "older versions stay installed for their sequences and replays");
-        Check.Equal("v8", ConfigCases.Shipped.ConfigVersion, "active config version");
+        Check.Equal("v9", ConfigCases.Shipped.ConfigVersion, "active config version");
         Check.Empty(GameConfigValidator.Validate(ConfigCases.Shipped).Select(i => i.Path + " " + i.Message), "semantic issues");
     }
 
@@ -123,15 +123,15 @@ internal static class ConfigSpecs
         var unknown = GameConfigValidator.Validate(shipped with { Stones = [shipped.Stones[0] with { AbilityId = "Teleport" }, .. shipped.Stones.Skip(1)] });
         ConfigCases.ExpectSemanticIssue(unknown, "stones[0].abilityId", "unknown ability", "unknown ability");
 
-        // Splitter is a future-only stone (spec 3.1); its ability is not implemented by this build.
-        var splitter = new StoneDefinition("Splitter", "Splitter", "Rare", 5, 1, "SplitterBranch", "stone-splitter", true, [], null);
-        var withAbility = shipped with { Abilities = [.. shipped.Abilities, new AbilityDefinition("SplitterBranch", "Future")] };
-        var enabled = GameConfigValidator.Validate(withAbility with { Stones = [.. shipped.Stones, splitter] });
+        // A branching stone is still future-only; its ability is not implemented by this build.
+        var branchStone = new StoneDefinition("BranchStone", "Branch Stone", "Rare", 5, 1, "SplitterBranch", "stone-splitter", true, [], null);
+        var withAbility = shipped with { Abilities = [.. shipped.Abilities, new AbilityDefinition("SplitterBranch", "Future branching")] };
+        var enabled = GameConfigValidator.Validate(withAbility with { Stones = [.. shipped.Stones, branchStone] });
         ConfigCases.ExpectSemanticIssue(enabled, $"stones[{shipped.Stones.Count}].abilityId", "enabled unimplemented ability", "not implemented");
 
-        var disabledConfig = withAbility with { Stones = [.. shipped.Stones, splitter with { Enabled = false }] };
+        var disabledConfig = withAbility with { Stones = [.. shipped.Stones, branchStone with { Enabled = false }] };
         Check.Empty(GameConfigValidator.Validate(disabledConfig).Select(i => i.Path + " " + i.Message), "a disabled future stone is allowed");
-        Check.False(PlaceRules.EligibleStones(disabledConfig, 1).Any(s => s.Id == "Splitter"), "a disabled stone is never drawn");
+        Check.False(PlaceRules.EligibleStones(disabledConfig, 1).Any(s => s.Id == "BranchStone"), "a disabled stone is never drawn");
 
         ConfigCases.ExpectIssue(ConfigCases.Validate(c => ConfigEdit.Stone(c, "Gold")["abilityId"] = "Teleport"), "stones[0].abilityId", "document with unknown ability");
     }

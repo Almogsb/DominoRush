@@ -70,7 +70,7 @@ Only `pilot` is a local multi-player mode. `--auth jwt` uses the browser sign-in
 
 Runtime data lives in `data\`, which is gitignored and holds the player state, topple runs, the config snapshots that started sequences play with, and the local random key. Delete the folder to start over. `data\secrets\rng.key` is a `DRKEY2` DPAPI envelope; a legacy plain key is encrypted once on the next start.
 
-The active game config is `config/game-config.v8.json`; `v1` to `v7` stay installed for sequences and replays that started with them. A config version that sequences were built with is frozen: editing it in place makes the server refuse to start with an explanation. Ship new values as a new file and version (for example `game-config.v8.json`; see ADR-0006).
+The active game config is `config/game-config.v9.json`; `v1` to `v8` stay installed for sequences and replays that started with them. A config version that sequences were built with is frozen: editing it in place makes the server refuse to start with an explanation. Ship new values as a new file and version (for example `game-config.v10.json`; see ADR-0006).
 
 ## Dev sandbox (development only)
 
@@ -130,7 +130,7 @@ It reads `data\players\*\runs\*.json` (newest by file time, orphan runs from int
 
 ## Progression and the incentive simulation (Phase 4)
 
-`config/game-config.v8.json` is the active config (v7 removed the turn-capacity ceiling and raised the sequence cap; v8 adds live event windows): Topple Charge, levels with stone unlocks, capacity upgrades bought with Charge, the Perfect Topple target, Legacy items with a three-slot loadout, the Freeze, Magnet and Legacy stones and the capped Topple Multiplier (rules and values: `docs/game-rules.md`, ADR-0008 to ADR-0010). Only a TOPPLE of at least 5 stones progresses. The game page shows Charge and the level in the HUD and a progression panel with the upgrade button, the Perfect target, the Freeze bank and the Legacy loadout, which can change only while the sequence is empty.
+`config/game-config.v9.json` is the active config (v7 removed the turn-capacity ceiling and raised the sequence cap; v8 adds live event windows; v9 adds a disabled Splitter MVP): Topple Charge, levels with stone unlocks, capacity upgrades bought with Charge, the Perfect Topple target, Legacy items with a three-slot loadout, the Freeze, Magnet and Legacy stones and the capped Topple Multiplier (rules and values: `docs/game-rules.md`, ADR-0008 to ADR-0010, ADR-0031). Only a TOPPLE of at least 5 stones progresses. The game page shows Charge and the level in the HUD and a progression panel with the upgrade button, the Perfect target, the Freeze bank and the Legacy loadout, which can change only while the sequence is empty.
 
 ```powershell
 # Incentive simulation of spec 13.6 (TOPPLE habits per 100 stones) with the real rules; writes docs\economy-report.md.
@@ -192,7 +192,7 @@ How to run every mode, all options, rate limits and what an operator provides: [
 ## Layout
 
 ```text
-config/                  game-config.v1.json to v8.json (v8 active) + game-config.schema.json
+config/                  game-config.v1.json to v9.json (v9 active) + game-config.schema.json
 config/dev/              game-config.dev.json: dev sandbox values (never loaded by the normal server)
 config/seasons/          monthly season definitions (November 2026 to February 2027)
 src/DominoRush.Domain/          pure rules (no I/O, clock or random globals)
