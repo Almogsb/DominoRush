@@ -81,9 +81,9 @@ Baseline: v0.7.1, 215/215 specs, CI green, release published, live servers at 50
 
 ## Phase 10 - Live events (#18)
 
-- [ ] Event config schema (window, modifiers, rewards), validation and versioning.
-- [ ] Deterministic event rules in PLACE/TOPPLE/preview; audit and replay stay exact.
-- [ ] UI banner and event schedule; specs for start/end boundaries and clock skew.
+- [x] Event window schema (id, title, half-open UTC window, theme), validation and v8 versioning.
+- [ ] Economic event modifiers: deliberately deferred; the MVP is presentation-only so runs/audit/replay stay exact.
+- [x] UI banner and event theme; EVT-01 covers start/end boundaries and an active event.
 
 ## Phase 11 - Splitter and branching (#17)
 

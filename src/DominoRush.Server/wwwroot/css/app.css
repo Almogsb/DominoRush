@@ -979,3 +979,5 @@ dialog::backdrop { background: radial-gradient(circle at 50% 40%, rgba(20, 60, 1
   /* Without the fill animation a held PLACE still shows that the hold is counting. */
   button.primary.place.hold-charging::after { transform: scaleX(0.5); }
 }
+
+.event-banner { margin: 0.25rem 0 0.5rem; padding: 0.35rem 0.75rem; border: 1px solid #c9a24b; border-radius: 0.5rem; color: #f4e7c2; background: #243542cc; font-size: 0.9rem; }

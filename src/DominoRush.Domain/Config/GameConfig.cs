@@ -43,6 +43,9 @@ public sealed record GameConfig(
     /// <summary>Continuation spec 8.2: Domino Empire buildings and prestige; null switches the Empire off.</summary>
     public EmpireRules? Empire { get; init; }
 
+    /// <summary>Live events; null or empty means no event is running.</summary>
+    public IReadOnlyList<GameEventDefinition>? Events { get; init; }
+
     /// <summary>Continuation spec 9: procedural progression generator; null switches procedural worlds off.</summary>
     public GeneratorRules? Generator { get; init; }
 

@@ -132,6 +132,8 @@ public sealed record FeatureFlagsView(bool Combos, bool ChainReactions, bool Top
 /// <param name="UiModes">Values offered by the UI (presentation only; every mode has the same outcome).</param>
 public sealed record AnimationSettingsView(IReadOnlyList<string> Modes, IReadOnlyList<string> UiModes, double FastSpeedFactor);
 
+public sealed record EventView(string Id, string Title, DateTimeOffset StartsAt, DateTimeOffset EndsAt, string? Theme);
+
 public sealed record BootstrapResponse(
     DateTimeOffset ServerTime,
     long Revision,
@@ -144,7 +146,8 @@ public sealed record BootstrapResponse(
     IReadOnlyList<StoneCatalogView> StoneCatalog,
     RunSummaryView? LastRun,
     FeatureFlagsView FeatureFlags,
-    AnimationSettingsView Animation)
+    AnimationSettingsView Animation,
+    EventView? Event)
 {
     /// <summary>
     /// Who is playing, in the shared authentication modes (ADR-0013). Omitted in the single-player <c>local</c> mode, whose

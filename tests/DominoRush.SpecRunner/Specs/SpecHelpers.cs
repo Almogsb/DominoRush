@@ -32,6 +32,9 @@ internal static class ConfigEdit
     /// <summary>Turns <paramref name="config"/> into the shipped v7 document (unbounded turn capacity).</summary>
     public static void UseV7(JsonObject config) => Use(config, "v7");
 
+    /// <summary>Turns <paramref name="config"/> into the shipped v8 document (events empty).</summary>
+    public static void UseV8(JsonObject config) => Use(config, "v8");
+
     private static void Use(JsonObject config, string version)
     {
         var shipped = JsonNode.Parse(File.ReadAllText(Path.Combine(RepoPaths.ConfigDirectory, $"game-config.{version}.json")))!.AsObject();

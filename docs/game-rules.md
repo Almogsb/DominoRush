@@ -1,6 +1,6 @@
 ﻿# Game rules implemented in Phases 1 to 4
 
-All numbers are prototype values, not final balance. `config/game-config.v7.json` is the active version. The sections up to "Config versions" describe Phases 1 to 4 with the v4 values. v5 adds endless levels, Legacy cards and the portrait screen; v6 adds level-up rewards, stone tiers and higher Machine caps; v7 removes the turn-capacity ceiling and raises the technical sequence cap to 2,000. Their defaults are in `docs/DECISIONS_AND_ASSUMPTIONS.md` and `docs/BALANCING_TODO.md`.
+All numbers are prototype values, not final balance. `config/game-config.v8.json` is the active version. The sections up to "Config versions" describe Phases 1 to 4 with the v4 values. v5 adds endless levels, Legacy cards and the portrait screen; v6 adds level-up rewards, stone tiers and higher Machine caps; v7 removes the turn-capacity ceiling and raises the technical sequence cap to 2,000; v8 adds live event windows (a banner and optional environment) with no economy modifier. Their defaults are in `docs/DECISIONS_AND_ASSUMPTIONS.md` and `docs/BALANCING_TODO.md`.
 
 These versions stay installed so that sequences and replays started with them keep their values (ADR-0006):
 - `game-config.v1.json`: no Wild, no combos; Gold 70, Gem 20, Mystery 10.
@@ -121,9 +121,9 @@ The browser presents that timeline. It adds a camera reveal, the stones' visual 
 
 A balance change is a new file and version (for example `game-config.v5.json`). A version that sequences were already built with must not be edited in place: the server refuses to start and says so. Started sequences finish with the exact values they were built with (ADR-0006). Try values first in the dev sandbox (`run-dev-server.cmd`).
 
-## Phase 4: progression (config v4; v7 active)
+## Phase 4: progression (config v4; v8 active)
 
-Phase 4 implements Topple Charge, levels and unlocks, capacity upgrades, Perfect Topple, Legacy items, the Freeze, Magnet and Legacy stones and the Topple Multiplier. `config/game-config.v7.json` (v4 plus the endless progression of v5, the level-up and tier values of v6, and the unbounded turns of v7) is the active version; v1 to v6 stay installed and unchanged. With v7 the flags `toppleCharge`, `perfectTopple`, `legacy`, `capacityUpgrades` and `toppleMultiplier` are `true`. Reasons and details: ADR-0008, ADR-0009, ADR-0010, ADR-0015, ADR-0019 and ADR-0020. Balance evidence: [economy-report.md](economy-report.md).
+Phase 4 implements Topple Charge, levels and unlocks, capacity upgrades, Perfect Topple, Legacy items, the Freeze, Magnet and Legacy stones and the Topple Multiplier. `config/game-config.v8.json` (v4 plus endless progression, level-up/tier values, unbounded turns, and event windows) is the active version; v1 to v7 stay installed and unchanged. With v8 the flags `toppleCharge`, `perfectTopple`, `legacy`, `capacityUpgrades` and `toppleMultiplier` are `true`. Reasons and details: ADR-0008, ADR-0009, ADR-0010, ADR-0015, ADR-0019, ADR-0020 and ADR-0027. Balance evidence: [economy-report.md](economy-report.md).
 
 ### Only a qualifying TOPPLE progresses
 

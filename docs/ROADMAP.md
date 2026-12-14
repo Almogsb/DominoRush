@@ -98,7 +98,7 @@ Objective: decide the open balance questions and build the next product features
 | #15 | Balance pass B-01..B-12 (defaults accepted, 2026-12-10) |
 | #16 | Groups and social systems |
 | #17 | Splitter stone and branching tracks |
-| #18 | Live events |
+| #18 | Live events (v8 window/theme/banner MVP; economy modifiers future) |
 | #20 | Engine-only rendering features (real 3D, PBR, shadows, GPU particles, native mobile) |
 
 Exit criteria:

@@ -57,18 +57,18 @@ internal static class GuardrailSpecs
 
 internal static class ConfigSpecs
 {
-    [Spec("CFG-01", "Installed game configs (v1 to v7) pass schema and semantic validation; the newest is active")]
+    [Spec("CFG-01", "Installed game configs (v1 to v8) pass schema and semantic validation; the newest is active")]
     public static void ShippedConfigIsValid()
     {
         var reports = ConfigCases.Repo.ValidateInstalled();
-        Check.True(reports.Count >= 7, "v1 to v6 stay installed next to v7");
+        Check.True(reports.Count >= 8, "v1 to v7 stay installed next to v8");
         foreach (var report in reports)
         {
             Check.True(report.IsValid, $"{report.Source}: {ConfigCases.Format(report.Issues)}");
         }
 
         Check.True(new[] { "v1", "v2", "v3", "v4", "v5" }.All(v => ConfigCases.Repo.Find(v) is not null), "older versions stay installed for their sequences and replays");
-        Check.Equal("v7", ConfigCases.Shipped.ConfigVersion, "active config version");
+        Check.Equal("v8", ConfigCases.Shipped.ConfigVersion, "active config version");
         Check.Empty(GameConfigValidator.Validate(ConfigCases.Shipped).Select(i => i.Path + " " + i.Message), "semantic issues");
     }
 

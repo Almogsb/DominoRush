@@ -121,6 +121,7 @@ public static partial class GameConfigValidator
         ValidateEmpire(config, Add);
         ValidateGenerator(config, Add);
         ValidateSeasons(config, Add);
+        ValidateEvents(config, Add);
 
         return issues;
     }
@@ -136,6 +137,8 @@ public static partial class GameConfigValidator
     static partial void ValidateGenerator(GameConfig config, Action<string, string> add);
 
     static partial void ValidateSeasons(GameConfig config, Action<string, string> add);
+
+    static partial void ValidateEvents(GameConfig config, Action<string, string> add);
 
     private static void ValidateTurns(TurnRules turns, Action<string, string> add)
     {

@@ -8,8 +8,8 @@
 |---|---|
 | .NET SDK (`global.json` pin) | **10.0.403** installed and used |
 | Release build (`dotnet build DominoRush.slnx -c Release`) | succeeded, 0 warnings, 0 errors |
-| Spec suite (`DominoRush.SpecRunner`) | **223 / 223 passed** |
-| Active config | **v7**: unbounded turn capacity, 2,000-stone technical cap |
+| Spec suite (`DominoRush.SpecRunner`) | **224 / 224 passed** |
+| Active config | **v8**: unbounded turn capacity + live events, 2,000-stone technical cap |
 | Player store | File (default), **SQLite** (`--store sqlite`) or **PostgreSQL** (`--store postgres`); REPO-10/11, DBR-02/03, MIG-01 pass |
 | PostgreSQL | Npgsql 10.0.4; two-instance race and file→PostgreSQL migration verified locally |
 | Graphics | Adaptive quality restores the ceiling after 2 s idle and after each TOPPLE; a huge TOPPLE finishes in at most 2.8 s |
@@ -19,6 +19,7 @@
 | Browser sign-in | OIDC authorization code + PKCE, `/auth/login.html` + `/auth/callback.html`; AUTH-08 |
 | Signed packages | `-SignThumbprint` signs app DLLs before hashing; `SIGN-01`; real certificate external |
 | Security baseline | `security-scan.ps1`: inventory, URL scan and no vulnerable packages (5 projects) |
+| Live events | Config v8 windows, active event in bootstrap, banner/theme; EVT-01; no economy modifier |
 | Dependency/hygiene inventory | **4/4** static, **5/5** after build |
 | Runtime URL/CDN/font scan | 311 text files, 0 violations |
 | Full wrapper (`scripts\offline-check.ps1`) | **7 of 7 stages passed** |
@@ -41,7 +42,7 @@ record it in `THIRD_PARTY_NOTICES.md`; never commit secrets, player data or back
 The roadmap is `docs/ROADMAP.md`; the issue board is the source of truth.
 
 1. **M3 - deployment:** storage, identity, TLS/host/autostart and package signing are built; only the real tenant, certificate, DNS name, host and certificate remain external.
-2. **M4 - product:** B-13 and B-01..B-12 are accepted defaults; next are events (#18), splitter (#17) and groups/social (#16).
+2. **M4 - product:** balance decisions and event MVP are done; next are Splitter (#17) and Groups/social (#16).
 2. **M4 - product:** balance decision B-13 (#14), balance pass (#15), groups/social (#16),
    Splitter (#17), events (#18), engine-only rendering (#20).
 3. **M2 - hardening:** protection at rest (#6), SAST/SCA (#7).

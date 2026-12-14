@@ -53,6 +53,7 @@ const ui = {
   retry: byId('retry-button'),
   dismiss: byId('dismiss-button'),
   status: byId('status'),
+  eventBanner: byId('event-banner'),
   dialog: byId('summary-dialog'),
   summaryBody: byId('summary-body'),
   summaryClose: byId('summary-close'),
@@ -812,10 +813,18 @@ function syncHud() {
 // The running season's theme dresses the field (continuation spec 7); unknown ids render as the meadow.
 let shownEnvironment = null;
 function applyEnvironment(boot) {
-  const id = (boot && boot.meta && boot.meta.season && boot.meta.season.themeId) || 'meadow';
+  const id = (boot && boot.event && boot.event.theme) || (boot && boot.meta && boot.meta.season && boot.meta.season.themeId) || 'meadow';
   if (renderer && typeof renderer.setEnvironment === 'function' && id !== shownEnvironment) {
     renderer.setEnvironment(id);
     shownEnvironment = id;
+  }
+}
+
+function renderEvent(boot) {
+  const event = boot && boot.event;
+  ui.eventBanner.hidden = !event;
+  if (event) {
+    ui.eventBanner.textContent = `${event.title} · ends ${new Date(event.endsAt).toLocaleString()}`;
   }
 }
 
@@ -826,6 +835,7 @@ function render() {
     features.update(boot);
   }
   applyEnvironment(boot);
+  renderEvent(boot);
   if (!boot) {
     ui.place.disabled = true;
     ui.topple.disabled = true;
@@ -1655,6 +1665,7 @@ startPresentation().catch((error) => {
   renderer = null;
   setStatus('Animations are unavailable in this browser; results are shown in the summary.');
 });
+
 
 
 

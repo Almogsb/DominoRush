@@ -1,4 +1,4 @@
-using DominoRush.Domain;
+﻿using DominoRush.Domain;
 
 namespace DominoRush.Application;
 
@@ -45,7 +45,10 @@ public static class ViewMapper
                 ToppleMultiplier = active.Progression.Multiplier is not null,
                 DevTools = devTools,
             },
-            new AnimationSettingsView(AnimationModes.All, UiAnimationModes, active.Animation.FastSpeedFactor));
+            new AnimationSettingsView(AnimationModes.All, UiAnimationModes, active.Animation.FastSpeedFactor),
+            EventRules.ActiveAt(active.Events, now) is { } eventView
+                ? new EventView(eventView.Id, eventView.Title, eventView.StartsAt, eventView.EndsAt, eventView.Theme)
+                : null);
     }
 
     /// <summary>
