@@ -26,6 +26,7 @@ The repository is the source of truth: `github.com/Almogsb/DominoRush` (private)
   determinism and audit. The placed-stones strip stays compact and never opens on hover; the
   explicit **All stones** button opens the full grid and the strip scrolls sideways.
 - `scripts\scan-urls.ps1` passes: 288 text files scanned, 0 violations.
+- **v1.0.0** is published with signed-capable packages, 224/224 specs and a green CI.
 - CI (`.github/workflows/verify.yml`) installs the pinned SDK and runs the same verification on every
   push and pull request. A `v*` tag builds and publishes a GitHub release with the zip and manifest
   (`release` workflow); **v1.0.0** is published.

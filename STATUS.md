@@ -1,6 +1,6 @@
 ﻿# Status
 
-**2026-12-09** - open-world policy, pinned SDK restored, full verification green, CI and release v1.0.0.
+**2026-12-09** - v1.0.0 verified prototype: 224/224 specs, CI green, release published, all three live modes running.
 
 ## Verified now
 
@@ -42,8 +42,8 @@ record it in `THIRD_PARTY_NOTICES.md`; never commit secrets, player data or back
 
 The roadmap is `docs/ROADMAP.md`; the issue board is the source of truth.
 
-1. **M3 - deployment:** storage, identity, TLS/host/autostart and package signing are built; only the real tenant, certificate, DNS name, host and certificate remain external.
-2. **M4 - product:** balance and event MVP are done; Splitter (#17) and Groups/social (#16) are explicit post-v1 product tracks (ADR-0029).
+1. **External inputs only:** a real identity tenant/consent, internal-CA certificate, DNS name, host/firewall, and the code-signing certificate. The code, scripts, runbooks and local tests are complete.
+2. **Post-v1 product tracks:** Splitter (#17) and Groups/social (#16) need a written spec and product decision (ADR-0029). Economic event modifiers are future work. Open issues are only #10-#13, #16-#17 and #19 (external or post-v1).
 2. **M4 - product:** balance decision B-13 (#14), balance pass (#15), groups/social (#16),
    Splitter (#17), events (#18), engine-only rendering (#20).
 3. **M2 - hardening:** protection at rest (#6), SAST/SCA (#7).

@@ -112,9 +112,9 @@ Baseline: v0.7.1, 215/215 specs, CI green, release published, live servers at 50
 
 ## Phase 15 - Release and closure
 
-- [ ] Full verification, load/performance evidence, live smoke on all three modes.
-- [ ] Tag v1.0.0, publish release, close every completed issue, update `STATUS.md`/`ROADMAP.md`.
-- [ ] Leave only `[EXT]` steps and reopenable product decisions.
+- [x] Full verification (224/224), load/performance evidence, live smoke on all three modes.
+- [x] Tag v1.0.0, publish the release, update `STATUS.md`/`ROADMAP.md` and close completed issues.
+- [x] Leave only `[EXT]` steps and the explicit post-v1 product tracks.
 
 ## Rules
 
