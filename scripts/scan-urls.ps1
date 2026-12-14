@@ -18,7 +18,7 @@ $runtimePrefixes = @('src\', 'config\')
 $excluded = @('\bin\', '\obj\', '\data\', '\.git\', '\.vs\', '\node_modules\', '\backups\', '\data.before-restore-', '\data.restoring-', '\releases\', '\.local-servers\')
 
 $urlPattern = '(?i)\b(?:https?|wss?|ftp)://([^\s/''"`)<>]+)'
-$loopbackPattern = '^(?i)(localhost|127\.0\.0\.1|\[::1\])(:(\d+|\$\w+))?$'
+$loopbackPattern = '^(?i)(localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])(:(\d+|\$\w+))?$'
 $packageFeedPattern = '^(?i)api\.nuget\.org$'
 $examplePattern = '^(?i)([a-z0-9-]+\.)*(example|test)(:\d+)?$'
 $containerPattern = '^(?i)mcr\.microsoft\.com$'
