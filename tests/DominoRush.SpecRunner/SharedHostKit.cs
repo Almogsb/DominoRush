@@ -7,6 +7,7 @@ using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using System.Text.Json.Nodes;
 using DominoRush.Domain;
+using DominoRush.Infrastructure;
 using DominoRush.Server;
 using DominoRush.Server.Auth;
 using Microsoft.AspNetCore.Builder;
@@ -171,7 +172,9 @@ internal sealed class SharedServer : IAsyncDisposable
         int? rateLimitBurst = null,
         X509Certificate2? certificate = null,
         IReadOnlyList<IPAddress>? trustedProxies = null,
-        bool devMode = false)
+        bool devMode = false,
+        PlayerStoreKind store = PlayerStoreKind.File,
+        string? database = null)
     {
         bool shared = hostMode == HostMode.InternalShared;
         return new ServerOptions
@@ -180,6 +183,8 @@ internal sealed class SharedServer : IAsyncDisposable
             ConfigDirectory = world.ConfigDirectory,
             WebRoot = RepoPaths.WebRoot,
             Port = 0,
+            Store = store,
+            DatabasePath = database,
             DevMode = devMode,
             DevConfigFile = devMode ? world.DevConfigFile : null,
             Quiet = true,

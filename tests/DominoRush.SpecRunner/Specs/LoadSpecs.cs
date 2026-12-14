@@ -21,12 +21,19 @@ internal static class LoadSpecs
     public static async Task ConcurrentPilotPlayers()
     {
         using var world = TestWorld.Create(start: false);
+        string? postgres = Environment.GetEnvironmentVariable("DOMINORUSH_POSTGRES");
+        var store = string.IsNullOrWhiteSpace(postgres) ? PlayerStoreKind.File : PlayerStoreKind.Postgres;
+        if (store == PlayerStoreKind.Postgres)
+        {
+            await DatabaseReadinessSpecs.ResetPostgresAsync(postgres!);
+        }
+
         var names = Enumerable.Range(1, Players).Select(i => string.Create(CultureInfo.InvariantCulture, $"load{i:D2}")).ToList();
         var latencies = new ConcurrentBag<double>();
         var failures = new ConcurrentQueue<string>();
         var revisions = new ConcurrentDictionary<string, (long Start, long End)>();
         var watch = Stopwatch.StartNew();
-        await using (var server = await SharedServer.StartAsync(SharedServer.Options(world, AuthMode.DevUsers)))
+        await using (var server = await SharedServer.StartAsync(SharedServer.Options(world, AuthMode.DevUsers, store: store, database: postgres)))
         {
             await Task.WhenAll(names.Select(name => Task.Run(() => PlayAsync(server, name, latencies, failures, revisions))));
         }
@@ -36,7 +43,7 @@ internal static class LoadSpecs
         Check.Equal(Players * (1 + (Rounds * (PlacesPerRound + 2))), latencies.Count, "requests sent");
 
         // The data now belongs to dev users only, so it is opened without the local player (whose guard would refuse).
-        var host = new LocalGameHost(new LocalGameHostOptions(world.DataDirectory, world.ConfigDirectory, world.Clock, world.Ids, world.Key, null, _ => { }, world.IdempotencyRetention));
+        var host = new LocalGameHost(new LocalGameHostOptions(world.DataDirectory, world.ConfigDirectory, world.Clock, world.Ids, world.Key, null, _ => { }, world.IdempotencyRetention, Store: store, DatabasePath: postgres));
         foreach (string name in names)
         {
             var (start, end) = revisions[name];

@@ -37,7 +37,8 @@ Expected: dependency inventory 4/4 and 5/5, 228/228 specs, URL scan 0 violations
 
 The database specs `REPO-11`, `DBR-03` and `REPO-13` skip unless `DOMINORUSH_POSTGRES` names a
 throwaway test database (for example `Host=127.0.0.1;Port=55432;Username=postgres;Database=dominorush_test`);
-they drop and recreate the `players`, `topple_runs` and `meta` tables.
+they drop and recreate the `players`, `topple_runs` and `meta` tables. `LOAD-01` runs on the file
+store by default and on PostgreSQL when the same variable is set (it resets those tables first).
 
 ## Live testing
 

@@ -485,7 +485,7 @@ internal static class DatabaseReadinessSpecs
         }
     }
 
-    private static async Task ResetPostgresAsync(string connectionString)
+    internal static async Task ResetPostgresAsync(string connectionString)
     {
         await using var connection = new Npgsql.NpgsqlConnection(connectionString);
         await connection.OpenAsync();
