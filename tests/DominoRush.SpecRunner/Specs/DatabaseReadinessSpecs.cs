@@ -335,12 +335,14 @@ internal static class DatabaseReadinessSpecs
             var run = ToppleCommit.Apply(state with { ActiveSequence = snapshot.Sequence }, outcome, "seq_migrate_next", TestWorld.Epoch, AnimationModes.Normal).Run;
             await source.SaveRunAsync(run, ct);
             await source.SetLocalPlayerIdAsync(SpecData.PlayerId, ct);
-            string sourceAudit = Path.Combine(Path.GetDirectoryName(source.StatePath(SpecData.PlayerId))!, "audit.jsonl");
-            Directory.CreateDirectory(Path.GetDirectoryName(sourceAudit)!);
-            await File.WriteAllTextAsync(sourceAudit, "audit-line", ct);
+            var sourceAudit = new AuditLog(source, new SystemClock());
+            sourceAudit.Append(null, document);
 
             var report = await new PlayerStoreMigrator(source, target).CopyAsync(ct);
             Check.True(report.Clean && report.Players == 1 && report.Runs == 1, $"migration report: {report}");
+            Check.Equal(1, report.AuditsVerified, "the migrated audit ledger is verified, not just copied");
+            var verification = await new AuditVerifier(target, new AuditLog(target, new SystemClock())).VerifyAsync(SpecData.PlayerId, ct);
+            Check.True(verification.IsIntact && verification.IsComplete, $"the migrated ledger is intact and complete (issues: {verification.Issues.Count}, gaps: {verification.Gaps.Count})");
             Check.Equal(SpecJson.Serialize(run), SpecJson.Serialize((await target.LoadRunAsync(SpecData.PlayerId, run.RunId, ct))!), "the run migrates byte-for-byte");
             Check.Equal(SpecData.PlayerId, await target.GetLocalPlayerIdAsync(ct), "the pointer migrates");
             Check.True(File.Exists(Path.Combine(Path.GetDirectoryName(target.StatePath(SpecData.PlayerId))!, "audit.jsonl")), "the audit ledger is copied");
@@ -426,12 +428,69 @@ internal static class DatabaseReadinessSpecs
         }
     }
 
+    [Spec("REPO-13", "A store created by the first adapter is upgraded in place: schema_version and updated_at are added, runs becomes topple_runs and its outcome hash is backfilled")]
+    public static async Task PostgresLegacyUpgrade()
+    {
+        string? connectionString = Environment.GetEnvironmentVariable("DOMINORUSH_POSTGRES");
+        if (string.IsNullOrWhiteSpace(connectionString))
+        {
+            Measurements.Record("REPO-13", "skipped: set DOMINORUSH_POSTGRES to a test database");
+            return;
+        }
+
+        string root = Path.Combine(Path.GetTempPath(), "DominoRushSpecs", Guid.NewGuid().ToString("N"));
+        try
+        {
+            Directory.CreateDirectory(root);
+            await ResetPostgresAsync(connectionString);
+            await using (var connection = new Npgsql.NpgsqlConnection(connectionString))
+            {
+                await connection.OpenAsync();
+                await using var legacy = connection.CreateCommand();
+                legacy.CommandText = """
+                    CREATE TABLE players (player_id TEXT PRIMARY KEY, revision BIGINT NOT NULL, document JSONB NOT NULL);
+                    CREATE TABLE runs (player_id TEXT NOT NULL, run_id TEXT NOT NULL, document JSONB NOT NULL, PRIMARY KEY (player_id, run_id));
+                    CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+                    INSERT INTO runs (player_id, run_id, document) VALUES ('player_legacy', 'run_legacy', '{"outcomeHash":"legacy-hash"}'::jsonb);
+                    """;
+                await legacy.ExecuteNonQueryAsync();
+            }
+
+            var upgraded = new PostgresGameRepository(connectionString, root);
+            await ConformsAsync("upgraded", upgraded, ConfigCases.Shipped);
+
+            await using (var connection = new Npgsql.NpgsqlConnection(connectionString))
+            {
+                await connection.OpenAsync();
+                await using var query = connection.CreateCommand();
+                query.CommandText = """
+                    SELECT
+                        (SELECT count(*) FROM information_schema.columns WHERE table_name = 'players' AND column_name IN ('schema_version', 'updated_at'))::int,
+                        COALESCE(to_regclass('topple_runs')::text, ''),
+                        COALESCE(to_regclass('runs')::text, ''),
+                        (SELECT outcome_hash FROM topple_runs WHERE player_id = 'player_legacy');
+                    """;
+                await using var reader = await query.ExecuteReaderAsync();
+                Check.True(await reader.ReadAsync(), "the upgrade query returns a row");
+                Check.Equal(2, reader.GetInt32(0), "players gained schema_version and updated_at");
+                Check.Equal("topple_runs", reader.GetString(1), "runs was renamed to topple_runs");
+                Check.Equal(string.Empty, reader.GetString(2), "the legacy runs table is gone");
+                Check.Equal("legacy-hash", reader.GetString(3), "the outcome hash is backfilled from the run document");
+            }
+        }
+        finally
+        {
+            Npgsql.NpgsqlConnection.ClearAllPools();
+            try { Directory.Delete(root, recursive: true); } catch (IOException) { }
+        }
+    }
+
     private static async Task ResetPostgresAsync(string connectionString)
     {
         await using var connection = new Npgsql.NpgsqlConnection(connectionString);
         await connection.OpenAsync();
         await using var command = connection.CreateCommand();
-        command.CommandText = "DROP TABLE IF EXISTS runs, players, meta CASCADE;";
+        command.CommandText = "DROP TABLE IF EXISTS topple_runs, runs, players, meta CASCADE;";
         await command.ExecuteNonQueryAsync();
     }
     private static string Amounts(IEnumerable<RewardAmount> amounts) =>

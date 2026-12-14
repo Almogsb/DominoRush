@@ -1,6 +1,8 @@
 ﻿-- Domino Rush: relational layout for a shared PostgreSQL database (ADR-0011).
 --
--- IMPLEMENTED for players, runs and meta by PostgresGameRepository (ADR-0023, 2026-12-09).
+-- IMPLEMENTED for players (player_id, revision, schema_version, document, updated_at), topple_runs and meta by
+-- PostgresGameRepository (ADR-0023, 2026-12-09; aligned to this schema 2026-12-14). A store created by the first
+-- adapter is upgraded in place: schema_version/updated_at are added and runs is renamed to topple_runs.
 -- config_snapshots, player_identities and audit_records remain file-based for now; the adapter keeps the
 -- audit ledger beside the virtual state path. The full schema below is the target for the shared pilot.
 --

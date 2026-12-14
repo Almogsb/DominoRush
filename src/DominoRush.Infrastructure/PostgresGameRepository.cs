@@ -8,9 +8,9 @@ using NpgsqlTypes;
 namespace DominoRush.Infrastructure;
 
 /// <summary>
-/// PostgreSQL player store for the shared pilot (ADR-0011). The relational layout follows
-/// docs/db/postgresql-schema.sql for players, runs and the local pointer; the audit ledger still uses the
-/// file ledger beside the virtual state path until it moves into the same transaction.
+/// PostgreSQL player store for the shared pilot (ADR-0011, ADR-0023). The relational layout follows
+/// docs/db/postgresql-schema.sql for players, topple runs and the local pointer; the audit ledger still uses
+/// the file ledger beside the virtual state path until it moves into the same transaction.
 /// </summary>
 public sealed class PostgresGameRepository : IGameRepository, IStorageLayout
 {
@@ -31,16 +31,39 @@ public sealed class PostgresGameRepository : IGameRepository, IStorageLayout
         using var command = connection.CreateCommand();
         command.CommandText = """
             CREATE TABLE IF NOT EXISTS players (
-                player_id TEXT PRIMARY KEY,
-                revision BIGINT NOT NULL,
-                document JSONB NOT NULL
-            );
-            CREATE TABLE IF NOT EXISTS runs (
-                player_id TEXT NOT NULL,
-                run_id TEXT NOT NULL,
+                player_id TEXT PRIMARY KEY CHECK (player_id ~ '^[A-Za-z0-9_-]{1,80}$'),
+                revision BIGINT NOT NULL CHECK (revision >= 1),
+                schema_version INTEGER NOT NULL CHECK (schema_version >= 1),
                 document JSONB NOT NULL,
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+            );
+            -- A store created by the first adapter has players without schema_version/updated_at; upgrade it in place.
+            ALTER TABLE players ADD COLUMN IF NOT EXISTS schema_version INTEGER;
+            UPDATE players SET schema_version = 1 WHERE schema_version IS NULL;
+            ALTER TABLE players ALTER COLUMN schema_version SET NOT NULL;
+            ALTER TABLE players ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT now();
+
+            -- The first adapter named the run table runs; the documented schema names it topple_runs.
+            DO $$
+            BEGIN
+                IF to_regclass('topple_runs') IS NULL AND to_regclass('runs') IS NOT NULL THEN
+                    ALTER TABLE runs RENAME TO topple_runs;
+                END IF;
+            END
+            $$;
+            CREATE TABLE IF NOT EXISTS topple_runs (
+                player_id TEXT NOT NULL REFERENCES players (player_id),
+                run_id TEXT NOT NULL CHECK (run_id ~ '^[A-Za-z0-9_-]{1,80}$'),
+                outcome_hash TEXT NOT NULL,
+                document JSONB NOT NULL,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
                 PRIMARY KEY (player_id, run_id)
             );
+            ALTER TABLE topple_runs ADD COLUMN IF NOT EXISTS outcome_hash TEXT;
+            UPDATE topple_runs SET outcome_hash = COALESCE(document ->> 'outcomeHash', '') WHERE outcome_hash IS NULL;
+            ALTER TABLE topple_runs ALTER COLUMN outcome_hash SET NOT NULL;
+            ALTER TABLE topple_runs ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT now();
+
             CREATE TABLE IF NOT EXISTS meta (
                 key TEXT PRIMARY KEY,
                 value TEXT NOT NULL
@@ -104,9 +127,10 @@ public sealed class PostgresGameRepository : IGameRepository, IStorageLayout
             command.Transaction = transaction;
             if (expectedRevision is null)
             {
-                command.CommandText = "INSERT INTO players (player_id, revision, document) VALUES (@id, @revision, @document::jsonb) ON CONFLICT (player_id) DO NOTHING;";
+                command.CommandText = "INSERT INTO players (player_id, revision, schema_version, document) VALUES (@id, @revision, @schema, @document::jsonb) ON CONFLICT (player_id) DO NOTHING;";
                 command.Parameters.AddWithValue("id", playerId);
                 command.Parameters.AddWithValue("revision", document.State.Revision);
+                command.Parameters.AddWithValue("schema", document.SchemaVersion);
                 command.Parameters.AddWithValue("document", NpgsqlDbType.Jsonb, json);
                 int inserted = await command.ExecuteNonQueryAsync(cancellationToken);
                 if (inserted == 0)
@@ -117,9 +141,10 @@ public sealed class PostgresGameRepository : IGameRepository, IStorageLayout
             }
             else
             {
-                command.CommandText = "UPDATE players SET revision = @revision, document = @document::jsonb WHERE player_id = @id AND revision = @expected;";
+                command.CommandText = "UPDATE players SET revision = @revision, schema_version = @schema, document = @document::jsonb, updated_at = now() WHERE player_id = @id AND revision = @expected;";
                 command.Parameters.AddWithValue("id", playerId);
                 command.Parameters.AddWithValue("revision", document.State.Revision);
+                command.Parameters.AddWithValue("schema", document.SchemaVersion);
                 command.Parameters.AddWithValue("document", NpgsqlDbType.Jsonb, json);
                 command.Parameters.AddWithValue("expected", expectedRevision.Value);
                 int changed = await command.ExecuteNonQueryAsync(cancellationToken);
@@ -153,9 +178,10 @@ public sealed class PostgresGameRepository : IGameRepository, IStorageLayout
 
         await using var connection = await OpenAsync(cancellationToken);
         await using var command = connection.CreateCommand();
-        command.CommandText = "INSERT INTO runs (player_id, run_id, document) VALUES (@player, @run, @document::jsonb);";
+        command.CommandText = "INSERT INTO topple_runs (player_id, run_id, outcome_hash, document) VALUES (@player, @run, @hash, @document::jsonb);";
         command.Parameters.AddWithValue("player", run.PlayerId);
         command.Parameters.AddWithValue("run", run.RunId);
+        command.Parameters.AddWithValue("hash", run.OutcomeHash);
         command.Parameters.AddWithValue("document", NpgsqlDbType.Jsonb, Encoding.UTF8.GetString(PlayerDocumentCodec.WriteRun(run)));
         try
         {
@@ -177,7 +203,7 @@ public sealed class PostgresGameRepository : IGameRepository, IStorageLayout
 
         await using var connection = await OpenAsync(cancellationToken);
         await using var command = connection.CreateCommand();
-        command.CommandText = "SELECT document::text FROM runs WHERE player_id = @player AND run_id = @run;";
+        command.CommandText = "SELECT document::text FROM topple_runs WHERE player_id = @player AND run_id = @run;";
         command.Parameters.AddWithValue("player", playerId);
         command.Parameters.AddWithValue("run", runId);
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
@@ -230,7 +256,7 @@ public sealed class PostgresGameRepository : IGameRepository, IStorageLayout
         EnsureId(playerId);
         await using var connection = await OpenAsync(cancellationToken);
         await using var command = connection.CreateCommand();
-        command.CommandText = "SELECT run_id FROM runs WHERE player_id = @player ORDER BY run_id;";
+        command.CommandText = "SELECT run_id FROM topple_runs WHERE player_id = @player ORDER BY run_id;";
         command.Parameters.AddWithValue("player", playerId);
         var ids = new List<string>();
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);

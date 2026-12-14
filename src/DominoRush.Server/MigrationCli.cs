@@ -1,4 +1,5 @@
-﻿using DominoRush.Application;
+﻿using System.Text.Json;
+using DominoRush.Application;
 using DominoRush.Infrastructure;
 
 namespace DominoRush.Server;
@@ -57,8 +58,28 @@ public static class MigrationCli
             ? new SqliteGameRepository(database ?? Path.Combine(data, "dominorush.db"))
             : new PostgresGameRepository(database!, data);
         var report = await new PlayerStoreMigrator(file, target).CopyAsync(CancellationToken.None);
-        Console.WriteLine($"players={report.Players} runs={report.Runs} skippedRuns={report.SkippedRuns} auditFiles={report.AuditFilesCopied} verificationFailures={report.VerificationFailures} clean={report.Clean}");
+        Console.WriteLine($"players={report.Players} runs={report.Runs} skippedRuns={report.SkippedRuns} auditFiles={report.AuditFilesCopied} auditsVerified={report.AuditsVerified} verificationFailures={report.VerificationFailures} clean={report.Clean}");
+        Console.WriteLine($"manifest={WriteManifest(data, report)}");
         return report.Clean ? 0 : 1;
+    }
+
+    private static string WriteManifest(string data, MigrationReport report)
+    {
+        string path = Path.Combine(data, "migration-manifest.json");
+        var manifest = new
+        {
+            at = DateTimeOffset.UtcNow,
+            clean = report.Clean,
+            players = report.Players,
+            runs = report.Runs,
+            skippedRuns = report.SkippedRuns,
+            playersWithoutDocument = report.PlayersWithoutDocument,
+            verificationFailures = report.VerificationFailures,
+            auditFilesCopied = report.AuditFilesCopied,
+            auditsVerified = report.AuditsVerified,
+        };
+        File.WriteAllText(path, JsonSerializer.Serialize(manifest, new JsonSerializerOptions { WriteIndented = true }));
+        return path;
     }
 
     private static void CopyTree(string source, string target)

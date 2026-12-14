@@ -3,17 +3,17 @@ using DominoRush.Domain;
 
 namespace DominoRush.Infrastructure;
 
-public sealed record MigrationReport(int Players, int Runs, int SkippedRuns, int PlayersWithoutDocument, int VerificationFailures, int AuditFilesCopied)
+public sealed record MigrationReport(int Players, int Runs, int SkippedRuns, int PlayersWithoutDocument, int VerificationFailures, int AuditFilesCopied, int AuditsVerified = 0)
 {
     public bool Clean => VerificationFailures == 0 && PlayersWithoutDocument == 0;
 }
 
 /// <summary>
 /// Copies a file data directory into a database store through the repository contract. It never deletes the
-/// source, skips existing immutable runs, copies the audit ledger beside the virtual state path, and reloads
-/// every document and run to compare the canonical bytes.
+/// source, skips existing immutable runs, copies the audit ledger beside the virtual state path, reloads
+/// every document and run to compare the canonical bytes, and verifies the migrated audit ledger.
 /// </summary>
-public sealed class PlayerStoreMigrator(IGameRepository source, IGameRepository target)
+public sealed class PlayerStoreMigrator(IGameRepository source, IGameRepository target, IClock? clock = null)
 {
     public async Task<MigrationReport> CopyAsync(CancellationToken cancellationToken)
     {
@@ -23,9 +23,11 @@ public sealed class PlayerStoreMigrator(IGameRepository source, IGameRepository 
         int missing = 0;
         int failures = 0;
         int auditFiles = 0;
+        int auditsVerified = 0;
 
         var sourceLayout = source as IStorageLayout;
         var targetLayout = target as IStorageLayout;
+        var verifier = targetLayout is null ? null : new AuditVerifier(target, new AuditLog(targetLayout, clock ?? new SystemClock()));
         string? pointer = await source.GetLocalPlayerIdAsync(cancellationToken);
 
         foreach (string playerId in await source.ListPlayerIdsAsync(cancellationToken))
@@ -89,6 +91,16 @@ public sealed class PlayerStoreMigrator(IGameRepository source, IGameRepository 
                     auditFiles++;
                 }
             }
+
+            if (verifier is not null)
+            {
+                var audit = await verifier.VerifyAsync(playerId, cancellationToken);
+                auditsVerified++;
+                if (!audit.IsIntact)
+                {
+                    failures++;
+                }
+            }
         }
 
         if (pointer is not null)
@@ -96,7 +108,7 @@ public sealed class PlayerStoreMigrator(IGameRepository source, IGameRepository 
             await target.SetLocalPlayerIdAsync(pointer, cancellationToken);
         }
 
-        return new MigrationReport(players, runs, skippedRuns, missing, failures, auditFiles);
+        return new MigrationReport(players, runs, skippedRuns, missing, failures, auditFiles, auditsVerified);
     }
 
     private static string AuditPath(IStorageLayout layout, string playerId) =>
