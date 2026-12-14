@@ -28,7 +28,7 @@ The repository is the source of truth: `github.com/Almogsb/DominoRush` (private)
 - `scripts\scan-urls.ps1` passes: 288 text files scanned, 0 violations.
 - CI (`.github/workflows/verify.yml`) installs the pinned SDK and runs the same verification on every
   push and pull request. A `v*` tag builds and publishes a GitHub release with the zip and manifest
-  (`release` workflow); **v0.7.1** is published.
+  (`release` workflow); **v1.0.0** is published.
 - The old `PENDING` rows are implementation/deployment work, not blockers. The remaining work is
   deployment infrastructure (database, identity, DNS/TLS, host), open balance decisions and the
   optional content backlog.

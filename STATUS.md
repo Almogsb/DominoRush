@@ -1,6 +1,6 @@
 ﻿# Status
 
-**2026-12-09** - open-world policy, pinned SDK restored, full verification green, CI and release v0.7.1.
+**2026-12-09** - open-world policy, pinned SDK restored, full verification green, CI and release v1.0.0.
 
 ## Verified now
 
@@ -25,8 +25,8 @@
 | Runtime URL/CDN/font scan | 311 text files, 0 violations |
 | Full wrapper (`scripts\offline-check.ps1`) | **7 of 7 stages passed** |
 | CI (`.github/workflows/verify.yml`) | green on `main` |
-| Release (`.github/workflows/release.yml`) | **v0.7.1** published with the zip and manifest |
-| Live production | http://localhost:5080/ (v0.7.1, config v7) |
+| Release (`.github/workflows/release.yml`) | **v1.0.0** published with the zip and manifest |
+| Live production | http://localhost:5080/ (v1.0.0, config v8) |
 | Live dev | http://localhost:5081/ and http://localhost:5081/dev/ |
 | Live pilot | http://localhost:5082/ (multi-player with `X-Dev-User`) |
 | History | `main` on `github.com/Almogsb/DominoRush`, private |

@@ -1,4 +1,4 @@
-﻿# Deployment runbook: package, install, upgrade, rollback (Phase 6)
+# Deployment runbook: package, install, upgrade, rollback (Phase 6)
 
 Status: prepared for the Phase 6 Internal Shared Pilot (spec 14, "deployment package and rollback"), 2026-12-08. The release mechanics work the same on this machine and on a later network host; the host itself (internal DNS, certificate, authentication, database) is a separate, approval-gated track. Decision record: [ADR-0012](adr/0012-deployment-package-and-rollback.md).
 
@@ -72,7 +72,7 @@ The server is `dotnet.exe <DeployRoot>\versions\<version>\app\DominoRush.Server.
 ## 4. First install and upgrade
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File scripts\install-release.ps1 -Package releases\DominoRush-0.7.1.zip -DeployRoot D:\DominoRush -ExpectedManifestSha256 <sha256>
+powershell -ExecutionPolicy Bypass -File scripts\install-release.ps1 -Package releases\DominoRush-1.0.0.zip -DeployRoot D:\DominoRush -ExpectedManifestSha256 <sha256>
 ```
 
 1. **Verify.** Nothing is written before the whole package verified: the zip entries are compared with the manifest inside the archive (missing, extra or resized files, absolute or `..` paths) and every entry's SHA-256 is computed from the archive; a folder package is hashed in place before it is copied. Any problem refuses the package; nothing changes.
@@ -96,7 +96,7 @@ The failed version stays in `versions\` for diagnosis; installing the same packa
 `GET /api/v1/health` (every host mode, also the dev sandbox), for example `http://localhost:5080/api/v1/health`:
 
 ```json
-{ "status": "ok", "version": "0.7.1", "configVersion": "v4", "startedAt": "2026-12-08T10:15:00.1234567+00:00" }
+{ "status": "ok", "version": "1.0.0", "configVersion": "v4", "startedAt": "2026-12-08T10:15:00.1234567+00:00" }
 ```
 
 - `version` is the product version (`AssemblyInformationalVersion`, from `Directory.Build.props` or `-p:Version`); `configVersion` the active game config; `startedAt` the server start in UTC.
