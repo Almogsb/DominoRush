@@ -26,7 +26,8 @@ and would alter the audit contract, so Phase 2 keeps the ledger beside the store
   and SQLite keeps its revision.
 - The audit ledger still lives under `players/{id}/audit.jsonl` through `IStorageLayout`; the SQLite
   repository exposes a virtual state path for it.
-- `--store sqlite [--database <path>]` selects it; the default stays `file`. The database defaults to
+- `--store sqlite [--database <path>]` selects it; the default stays `file`. `--store-path` is an
+  accepted alias of `--database`, matching the storage adapter plan. The database defaults to
   `<data>/dominorush.db`.
 - Backup: `backup-data.ps1` refuses a hot copy when a `*.db` exists; stop the server, then copy the
   data directory so WAL is checkpointed. Restore already refuses while a server holds the lock.

@@ -19,5 +19,5 @@
   </PropertyGroup>
 
   <!-- Open-world development: a package is allowed once its license is reviewed and it is
-       recorded in THIRD_PARTY_NOTICES.md. No package is referenced today. -->
+       recorded in THIRD_PARTY_NOTICES.md. Three pinned packages are referenced (SQLite, Npgsql, DPAPI). -->
 </Project>

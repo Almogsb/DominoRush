@@ -84,14 +84,14 @@ public sealed partial class ServerOptions
                 case "--dev": dev = true; break;
                 case "--dev-config": devConfig = Value(args, ref i); break;
                 case "--store": store = Value(args, ref i); break;
-                case "--database": database = Value(args, ref i); break;
+                case "--database" or "--store-path": database = Value(args, ref i); break;
                 default:
                     if (shared.TryParse(args, ref i))
                     {
                         break;
                     }
 
-                    throw new ServerConfigurationException($"Unknown argument '{args[i]}'. Use --data, --config, --webroot, --port, --dev-admin, --dev, --dev-config, --store file|sqlite|postgres, --database, {SharedHostArguments.Usage}.");
+                    throw new ServerConfigurationException($"Unknown argument '{args[i]}'. Use --data, --config, --webroot, --port, --dev-admin, --dev, --dev-config, --store file|sqlite|postgres, --database (or --store-path), {SharedHostArguments.Usage}.");
             }
         }
 

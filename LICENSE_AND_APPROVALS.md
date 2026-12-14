@@ -35,7 +35,7 @@ The rows below record the internal-pilot review. They are kept for history; they
 
 ## Repository dependency inventory
 
-- NuGet packages: **none**. `NuGet.config` clears every package source, fallback folder and audit source; `Directory.Build.props` fails the build on any `PackageReference`.
+- NuGet packages: three pinned packages, each reviewed and recorded in `THIRD_PARTY_NOTICES.md`: `Microsoft.Data.Sqlite` 10.0.16 (SQLite store), `Npgsql` 10.0.4 (PostgreSQL store) and `System.Security.Cryptography.ProtectedData` 10.0.16 (DPAPI key envelope). `NuGet.config` uses only the public nuget.org feed; every inherited source, fallback folder and audit source stays cleared.
 - npm/CDN/fonts/images/audio/icon packs: **none**. Stones, symbols, icons and effects are drawn procedurally with Canvas 2D; sounds are generated with the browser's Web Audio API (off by default); the UI uses the system font stack. The visual theme (`src/DominoRush.Server/wwwroot/visual/theme.default.json`) is project configuration, not an asset.
 - Scripts: Windows PowerShell 5.1 built-ins only (no modules installed or imported).
 - Verified by `scripts/approval-inventory.ps1` (part of `scripts/offline-check.ps1`), which also refuses binary content in any file, and `scripts/scan-urls.ps1`, which reads every non-binary file.
@@ -53,6 +53,7 @@ The rows below record the internal-pilot review. They are kept for history; they
 | 2026-12-08 | Phase 6 identity and internal shared host | No new component. Authentication (`dev-users` and a built-in JWT validator for RS256, ES256 and HS256 using the runtime's cryptography), TLS (Kestrel HTTPS with a certificate from the Windows certificate store or a PFX), host filtering, forwarded headers and rate limiting (the ASP.NET Core `RateLimiting` middleware) come from the approved SDK 10.0.403 and its shared runtime `Microsoft.AspNetCore.App` 10.0.14. `Microsoft.AspNetCore.Authentication.JwtBearer`, `OpenIdConnect` and `Negotiate` are not in the SDK and were not added; no browser sign-in library was added. Signing keys are read from a local JWKS file, never fetched. New `PENDING` rows: an identity provider (Microsoft Entra ID or Supabase Auth as candidates), an internal-CA certificate with the DNS name, and an internal network host with its firewall opening. Nothing was contacted. |
 
 | 2026-12-09 | Open-world development | The product owner withdrew the internal approval gate and authorised public sources, packages, services and tools under their own licenses. The remaining `PENDING` rows above are reclassified as implementation work, not blockers. The SDK 10.0.403 was installed locally and the full suite passed on it (214/214). |
+| 2026-12-14 | Protection at rest (#6) recorded | No new component. `data/secrets/rng.key` is the DPAPI `DRKEY2` envelope (KEY-01, ADR-0024); `data\` and backups must sit on an OS-encrypted volume, so `backup-data.ps1` and `restore-data.ps1` keep their SHA-256 manifest contract unchanged. Threat model G-01 and G-08 are closed; the inventory now lists the three pinned packages already recorded in `THIRD_PARTY_NOTICES.md`. |
 
 ## Prototype policy
 

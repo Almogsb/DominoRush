@@ -218,6 +218,61 @@ internal static class DatabaseReadinessSpecs
         }
     }
 
+    [Spec("REPO-12", "A host on the SQLite store keeps the same audit ledger: every commit chains, the verifier reports intact and complete, and a restart serves the player from the database")]
+    public static async Task SqliteAuditLedger()
+    {
+        using var world = TestWorld.Create(start: false);
+        string root = Path.Combine(Path.GetTempPath(), "DominoRushSpecs", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        string database = Path.Combine(root, "pilot.db");
+        var ct = CancellationToken.None;
+        try
+        {
+            var host = new LocalGameHost(new LocalGameHostOptions(
+                world.DataDirectory,
+                world.ConfigDirectory,
+                world.Clock,
+                world.Ids,
+                world.Key,
+                Diagnostics: world.Diagnostics.Add,
+                Store: PlayerStoreKind.Sqlite,
+                DatabasePath: database));
+            Check.True(host.FileRepository is null, "the host runs the SQLite store, not the file store");
+            string playerId = await host.EnsureLocalPlayer.ExecuteAsync(ct);
+            for (int i = 0; i < 3; i++)
+            {
+                long revision = (await host.Repository.LoadAsync(playerId, ct))!.State.Revision;
+                Check.Ok(await host.PlaceStone.ExecuteAsync(playerId, new PlaceCommand($"sqlite-audit-{i}", revision), ct), $"place #{i + 1}");
+            }
+
+            var state = (await host.Repository.LoadAsync(playerId, ct))!.State;
+            Check.Ok(await host.ToppleSequence.ExecuteAsync(playerId, new ToppleCommand("sqlite-audit-topple", state.Revision, state.ActiveSequence.SequenceId, AnimationModes.Skip), ct), "topple");
+            var report = await host.AuditVerifier.VerifyAsync(playerId, ct);
+            Check.True(report.IsIntact, "every record is unchanged, chained and consistent with its run and the state");
+            Check.True(report.IsComplete, "every committed revision has its record");
+            Check.True(File.Exists(host.Audit.PathFor(playerId)), "the ledger is a file beside the database, through the storage layout");
+            long committedRevision = (await host.Repository.LoadAsync(playerId, ct))!.State.Revision;
+
+            var restarted = new LocalGameHost(new LocalGameHostOptions(
+                world.DataDirectory,
+                world.ConfigDirectory,
+                world.Clock,
+                world.Ids,
+                world.Key,
+                Diagnostics: world.Diagnostics.Add,
+                Store: PlayerStoreKind.Sqlite,
+                DatabasePath: database));
+            Check.Equal(playerId, await restarted.EnsureLocalPlayer.ExecuteAsync(ct), "the local pointer survives in the database");
+            Check.Equal(committedRevision, (await restarted.Repository.LoadAsync(playerId, ct))!.State.Revision, "a restart serves the committed revision from SQLite");
+            Check.Equal(1, (await restarted.Repository.ListPlayerIdsAsync(ct)).Count, "one stored player");
+        }
+        finally
+        {
+            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+            try { Directory.Delete(root, recursive: true); } catch (IOException) { }
+        }
+    }
+
     private static GameContext Instance(TestWorld world, ReferenceStore store, IConfigSnapshotStore snapshots, string name) =>
         new(new ReferenceRepository(store, name), world.Host.Context.Configs, world.Clock, new HmacRandomStreamFactory(world.Key), world.Ids, new GameOptions(), snapshots);
 
