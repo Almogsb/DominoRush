@@ -164,8 +164,12 @@ powershell -ExecutionPolicy Bypass -File scripts\rollback-release.ps1 -DeployRoo
 ## 11a. Signed packages
 
 `scripts\package-release.ps1 -SignThumbprint <40 hex>` signs every app DLL before the manifest is built.
-The package carries `scripts\verify-signatures.ps1`; run it against `versions\<version>\app` to check the publisher.
-The manifest SHA-256 still pins the package. A real code-signing certificate and timestamp service are external.
+The package carries `scripts\verify-signatures.ps1`; run it against `versions\<version>\app`
+to check the publisher, or pass `-ExpectedPublisherThumbprint <40 hex>` to `install-release.ps1` and
+the install verifies every managed file's signer before anything is written: a foreign or unsigned
+file refuses the package and nothing changes. The manifest SHA-256 still pins the package. A real
+code-signing certificate and timestamp service are external, so the publisher check stays optional
+until a certificate is approved.
 
 ## 12. Troubleshooting
 

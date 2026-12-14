@@ -1,6 +1,6 @@
 ﻿# Status
 
-**2026-12-14** - v1.0.0 verified prototype: 226/226 specs, CI green, release published, all three live modes running.
+**2026-12-14** - v1.0.0 verified prototype: 227/227 specs, CI green, release published, all three live modes running.
 
 ## Verified now
 
@@ -8,7 +8,7 @@
 |---|---|
 | .NET SDK (`global.json` pin) | **10.0.403** installed and used |
 | Release build (`dotnet build DominoRush.slnx -c Release`) | succeeded, 0 warnings, 0 errors |
-| Spec suite (`DominoRush.SpecRunner`) | **226 / 226 passed** |
+| Spec suite (`DominoRush.SpecRunner`) | **227 / 227 passed** |
 | Active config | **v8**: unbounded turn capacity + live events, 2,000-stone technical cap |
 | Player store | File (default), **SQLite** (`--store sqlite`, `--database` or `--store-path`) or **PostgreSQL** (`--store postgres`); REPO-10/11/12/13, DBR-02/03, MIG-01 pass |
 | PostgreSQL | Npgsql 10.0.4; the adapter matches `docs/db/postgresql-schema.sql` (players with schema_version/updated_at, topple_runs with outcome_hash); REPO-11/DBR-03/REPO-13 verified against PostgreSQL 16.9 locally; migration verifies the audit ledger and writes a manifest |
@@ -17,7 +17,7 @@
 | Product UI | Replay control removed; compact sequence strip with an explicit All stones grid |
 | Secret at rest | `rng.key` is a `DRKEY2` DPAPI envelope; legacy plain keys migrate once; tamper fails closed |
 | Browser sign-in | OIDC authorization code + PKCE, `/auth/login.html` + `/auth/callback.html`; AUTH-08 |
-| Signed packages | `-SignThumbprint` signs app DLLs before hashing; `SIGN-01`; real certificate external |
+| Signed packages | `-SignThumbprint` signs app DLLs before hashing; `install-release.ps1 -ExpectedPublisherThumbprint` refuses a foreign or unsigned package before writing; SIGN-01, DEP-07; real certificate external |
 | Security baseline | `security-scan.ps1`: inventory, URL scan and no vulnerable packages (5 projects) |
 | Live events | Config v8 windows, active event in bootstrap, banner/theme; EVT-01; no economy modifier |
 | Public artifacts | `Dockerfile`, compose, production/privacy/terms runbooks; purchases external |

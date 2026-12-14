@@ -4,6 +4,7 @@ using System.IO.Compression;
 using System.Net;
 using System.Reflection;
 using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
@@ -318,6 +319,74 @@ internal static class DeploymentSpecs
         var identity = JsonNode.Parse(ChildProcess.RunToEnd(ReleaseFixture.Dotnet, Path.Combine(package.Folder, "app", "DominoRush.Server.dll"), "--version"))!;
         Check.Equal(package.Version, identity["version"]!.GetValue<string>(), "the published binary reports the package version");
         Measurements.Record("DEP-06", string.Create(CultureInfo.InvariantCulture, $"package-release.ps1 with dotnet publish: {published.Seconds:F1} s in the background (version {package.Version}, {package.FileCount} files)"));
+    }
+
+    [Spec("DEP-07", "install-release.ps1 -ExpectedPublisherThumbprint refuses a package signed by another publisher or an unsigned package before anything is written, and installs the expected publisher's package")]
+    public static async Task PublisherVerification()
+    {
+        X509Certificate2? publisher = null;
+        X509Certificate2? impostor = null;
+        using var store = new X509Store(StoreName.My, StoreLocation.CurrentUser);
+        try
+        {
+            store.Open(OpenFlags.ReadWrite);
+            publisher = CreateSigningCertificate("DominoRush Spec Publisher");
+            impostor = CreateSigningCertificate("DominoRush Spec Impostor");
+            store.Add(publisher);
+            store.Add(impostor);
+
+            string scratch = ReleaseFixture.Scratch("publisher");
+            var (code, output) = Scripts.Run(
+                "package-release.ps1",
+                "-AppDirectory", ReleaseFixture.ServerBuildDirectory,
+                "-Output", Path.Combine(scratch, "signed"),
+                "-SignThumbprint", publisher.Thumbprint);
+            Check.Equal(0, code, "signed package: " + output);
+            string zip = Scripts.Value(output, "Package zip");
+            string version = Scripts.Value(output, "Version");
+
+            await using var foreign = new Deployment();
+            ExpectFailure(
+                foreign.Install(zip, "-ExpectedPublisherThumbprint", impostor.Thumbprint),
+                "not signed by the expected publisher",
+                "another publisher's signature");
+            foreign.ExpectNothingInstalled("another publisher's signature");
+
+            await using var unsigned = new Deployment();
+            ExpectFailure(
+                unsigned.Install(ReleaseFixture.Prebuilt.Zip, "-ExpectedPublisherThumbprint", publisher.Thumbprint),
+                "not signed by the expected publisher",
+                "an unsigned package");
+            unsigned.ExpectNothingInstalled("an unsigned package");
+
+            await using var accepted = new Deployment();
+            ExpectSuccess(accepted.Install(zip, "-ExpectedPublisherThumbprint", publisher.Thumbprint), "the expected publisher");
+            Check.Equal(version, (await accepted.HealthAsync())["version"]!.GetValue<string>(), "health reports the installed version");
+            ExpectSuccess(accepted.Stop(), "stop");
+        }
+        finally
+        {
+            foreach (var certificate in new[] { publisher, impostor })
+            {
+                if (certificate is null)
+                {
+                    continue;
+                }
+
+                try { store.Remove(certificate); } catch (CryptographicException) { }
+            }
+        }
+    }
+
+    private static X509Certificate2 CreateSigningCertificate(string subject)
+    {
+        using var rsa = RSA.Create(2048);
+        var request = new CertificateRequest("CN=" + subject, rsa, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+        request.CertificateExtensions.Add(new X509KeyUsageExtension(X509KeyUsageFlags.DigitalSignature, critical: false));
+        var usages = new OidCollection { new Oid("1.3.6.1.5.5.7.3.3") };
+        request.CertificateExtensions.Add(new X509EnhancedKeyUsageExtension(usages, critical: false));
+        using var created = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(1));
+        return X509CertificateLoader.LoadPkcs12(created.Export(X509ContentType.Pfx, "spec"), "spec", X509KeyStorageFlags.PersistKeySet | X509KeyStorageFlags.UserKeySet);
     }
 
     private static PackageManifest VerifyPackage(ReleasePackage package, string source)

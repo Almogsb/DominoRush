@@ -26,7 +26,7 @@ The repository is the source of truth: `github.com/Almogsb/DominoRush` (private)
   determinism and audit. The placed-stones strip stays compact and never opens on hover; the
   explicit **All stones** button opens the full grid and the strip scrolls sideways.
 - `scripts\scan-urls.ps1` passes: 288 text files scanned, 0 violations.
-- **v1.0.0** is published with signed-capable packages, 224/224 specs and a green CI.
+- **v1.0.0** is published with signed-capable packages, 227/227 specs and a green CI.
 - CI (`.github/workflows/verify.yml`) installs the pinned SDK and runs the same verification on every
   push and pull request. A `v*` tag builds and publishes a GitHub release with the zip and manifest
   (`release` workflow); **v1.0.0** is published.
@@ -82,12 +82,12 @@ operations tasks; the internal approval gate no longer applies. The storage work
 | #10 | DNS name and TLS certificate (cert options/scripts done; real CA/DNS external) |
 | #11 | Network host, service account and firewall opening (runbook done; host external) |
 | #12 | Unattended start (per-user Startup shortcut done; service/admin task optional) |
-| #13 | Code-signing certificate and signed release packages (mechanism done; real certificate external) |
+| #13 | Code-signing certificate and signed release packages (sign and install-time publisher verification done; real certificate external) |
 
 Exit criteria:
 - `InternalShared` runs on the chosen host with the chosen identity provider, TLS and database.
 - `LOAD-01` is repeated against the real host.
-- Packages are signed and verified before install.
+- Packages can be signed and verified before install (`-SignThumbprint`, `-ExpectedPublisherThumbprint`; DEP-07); a real code-signing certificate is external.
 
 ### M4 - Gameplay and content
 

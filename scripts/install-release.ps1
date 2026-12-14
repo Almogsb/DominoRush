@@ -2,10 +2,12 @@
 # when the new version fails its health check.
 #   powershell -ExecutionPolicy Bypass -File scripts\install-release.ps1 -Package releases\DominoRush-1.0.0.zip -DeployRoot D:\DominoRush
 #       [-Port 5080] [-DataDirectory D:\DominoRush\data] [-HealthTimeoutSeconds 30] [-ExpectedManifestSha256 <sha256>]
+#       [-ExpectedPublisherThumbprint <40 hex>]
 #
 #  1. Verify the package (zip or unpacked folder) against its release-manifest.json before anything is written: a
-#     missing, changed or extra file, an unsafe path, or a manifest SHA-256 other than -ExpectedManifestSha256 refuses
-#     it and changes nothing. A package whose data formats are older than the data (a downgrade) is refused too.
+#     missing, changed or extra file, an unsafe path, a manifest SHA-256 other than -ExpectedManifestSha256, or (with
+#     -ExpectedPublisherThumbprint) a managed file signed by another publisher refuses it and changes nothing. A
+#     package whose data formats are older than the data (a downgrade) is refused too.
 #  2. Unpack it to <DeployRoot>\versions\<version>. A copy already installed with exactly the manifest's files is reused.
 #  3. Stop the running server of this deployment, only after verifying that the PID file names it.
 #  4. Back up the data with backup-data.ps1 to <DeployRoot>\backups\pre-<version>-<timestamp> (server stopped, so the
@@ -26,7 +28,8 @@ param(
     [int]$Port = 5080,
     [string]$DataDirectory = '',
     [int]$HealthTimeoutSeconds = 30,
-    [string]$ExpectedManifestSha256 = ''
+    [string]$ExpectedManifestSha256 = '',
+    [string]$ExpectedPublisherThumbprint = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -39,6 +42,11 @@ trap {
 $packagePath = Resolve-FullPath $Package
 $DeployRoot = Initialize-Deployment $DeployRoot 'install' -Create
 if ($HealthTimeoutSeconds -lt 1) { Exit-Failure '-HealthTimeoutSeconds must be at least 1.' }
+$expectedPublisher = ''
+if ($ExpectedPublisherThumbprint) {
+    $expectedPublisher = $ExpectedPublisherThumbprint.Trim().ToUpperInvariant()
+    if ($expectedPublisher -notmatch '^[0-9A-F]{40}$') { Exit-Failure '-ExpectedPublisherThumbprint must be a 40-hex certificate thumbprint.' }
+}
 $state = Get-DeployState $DeployRoot
 if ($state -and -not $PSBoundParameters.ContainsKey('Port')) { $Port = [int]$state.port }
 if ($Port -lt 1 -or $Port -gt 65535) { Exit-Failure "invalid port $Port." }
@@ -72,6 +80,15 @@ function Exit-Refused([string]$Reason, $Problems) {
     Exit-Failure "package refused: $Reason Nothing was changed."
 }
 
+# The publisher check is off unless -ExpectedPublisherThumbprint is given. The verifier runs in its own process:
+# a failure must refuse the install, not exit this one.
+function Test-Publisher([string]$Directory) {
+    if (-not $expectedPublisher) { return $null }
+    $output = & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'verify-signatures.ps1') -AppDirectory $Directory -Thumbprint $expectedPublisher 2>&1
+    if ($LASTEXITCODE -ne 0) { return (($output | Out-String).Trim()) }
+    return $null
+}
+
 if (-not (Test-Path -LiteralPath $packagePath)) { Exit-Failure "package '$Package' not found." }
 $packageInfo = $null
 try { $packageInfo = Read-PackageManifest $packagePath } catch { Exit-Refused $_.Exception.Message $null }
@@ -99,6 +116,11 @@ if (Test-Path -LiteralPath $target) {
     if (-not $same) {
         Exit-Failure "versions\$version already exists with other content. A version number names exactly one build: package the new build with another -Version, or remove $target first (never the current version). Nothing was changed."
     }
+    $publisherProblem = Test-Publisher $target
+    if ($publisherProblem) {
+        Exit-Failure "versions\$version is installed but not signed by the expected publisher $expectedPublisher ($publisherProblem). Nothing was changed."
+    }
+    if ($expectedPublisher) { Write-Step "versions\$version is signed by $expectedPublisher." }
     Write-Step "Package manifest SHA-256 $manifestSha; versions\$version is already installed with exactly its files (verified); reusing it."
     if ($state -and $state.current -ceq $version) {
         Write-Step "PASS  DominoRush $version is already the current version; nothing to do (start-release.ps1 starts it if it is stopped)."
@@ -122,6 +144,9 @@ else {
     if ((Get-ManifestFingerprint $staged) -cne (Get-ManifestFingerprint $manifest)) { Exit-Refused 'the manifest changed while the package was unpacked.' $null }
     $problems = Get-ReleaseProblems $staging $staged -SizesOnly
     if ($problems.Count -gt 0) { Exit-Refused "the unpacked files do not match the release manifest ($($problems.Count) problem(s))." $problems }
+    $publisherProblem = Test-Publisher $staging
+    if ($publisherProblem) { Exit-Refused "it is not signed by the expected publisher $expectedPublisher ($publisherProblem)." $null }
+    if ($expectedPublisher) { Write-Step "Every managed file is signed by $expectedPublisher." }
     Move-Item -LiteralPath $staging -Destination $target
     Write-Step "Package verified and unpacked to versions\$($version): $(@($manifest.files).Count) files, manifest SHA-256 $manifestSha"
 }
