@@ -54,6 +54,7 @@ The rows below record the internal-pilot review. They are kept for history; they
 
 | 2026-12-09 | Open-world development | The product owner withdrew the internal approval gate and authorised public sources, packages, services and tools under their own licenses. The remaining `PENDING` rows above are reclassified as implementation work, not blockers. The SDK 10.0.403 was installed locally and the full suite passed on it (214/214). |
 | 2026-12-14 | Protection at rest (#6) recorded | No new component. `data/secrets/rng.key` is the DPAPI `DRKEY2` envelope (KEY-01, ADR-0024); `data\` and backups must sit on an OS-encrypted volume, so `backup-data.ps1` and `restore-data.ps1` keep their SHA-256 manifest contract unchanged. Threat model G-01 and G-08 are closed; the inventory now lists the three pinned packages already recorded in `THIRD_PARTY_NOTICES.md`. |
+| 2026-12-14 | SAST/SCA baseline (#7) recorded | No new component and no vendor tool. SAST is the SDK 10.0.403's built-in Roslyn analyzers, pinned at `AnalysisLevel=latest` with `TreatWarningsAsErrors` in `Directory.Build.props`: the Release build reports 0 findings and any finding fails it. SCA is `dotnet list package --vulnerable --include-transitive` in `scripts/security-scan.ps1` and CI: 0 vulnerable packages in 5 projects. Threat model G-04 is closed; both run on every change. |
 
 ## Prototype policy
 
