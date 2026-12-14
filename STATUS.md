@@ -1,6 +1,6 @@
 ﻿# Status
 
-**2026-12-09** - v1.0.0 verified prototype: 224/224 specs, CI green, release published, all three live modes running.
+**2026-12-14** - v1.0.0 verified prototype: 225/225 specs, CI green, release published, all three live modes running.
 
 ## Verified now
 
@@ -8,9 +8,9 @@
 |---|---|
 | .NET SDK (`global.json` pin) | **10.0.403** installed and used |
 | Release build (`dotnet build DominoRush.slnx -c Release`) | succeeded, 0 warnings, 0 errors |
-| Spec suite (`DominoRush.SpecRunner`) | **224 / 224 passed** |
+| Spec suite (`DominoRush.SpecRunner`) | **225 / 225 passed** |
 | Active config | **v8**: unbounded turn capacity + live events, 2,000-stone technical cap |
-| Player store | File (default), **SQLite** (`--store sqlite`) or **PostgreSQL** (`--store postgres`); REPO-10/11, DBR-02/03, MIG-01 pass |
+| Player store | File (default), **SQLite** (`--store sqlite`, `--database` or `--store-path`) or **PostgreSQL** (`--store postgres`); REPO-10/11/12, DBR-02/03, MIG-01 pass |
 | PostgreSQL | Npgsql 10.0.4; two-instance race and file→PostgreSQL migration verified locally |
 | Graphics | Adaptive quality restores the ceiling after 2 s idle and after each TOPPLE; a huge TOPPLE finishes in at most 2.8 s |
 | DEV tools | Custom **Amount**: Add turns / Place N (verified with 600 stones) |
