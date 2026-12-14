@@ -1,4 +1,4 @@
-# Security review: HTTP surface and server validation (Phase 5)
+﻿# Security review: HTTP surface and server validation (Phase 5)
 
 Date: 2026-12-08. Scope: `src/DominoRush.Server/ServerApp.cs`, `Http/ApiInfrastructure.cs` (`SecurityHeaders`, `StrictJson`, `ApiResults`), `Http/GameEndpoints.cs`, `Http/DevEndpoints.cs` (read only), and the repository paths they reach. Method: code reading plus raw HTTP/1.1 requests against a running server (headers, every response kind, path spellings, limits), then specs for every guarantee. Threats and their controls are in [threat-model.md](threat-model.md).
 
@@ -93,13 +93,14 @@ Date: 2026-12-08. Scope: the `--auth` modes (`local`, `dev-users`, `jwt`) and th
 | TLS and Host | TLS 1.2 and 1.3; certificate with a private key, valid, for server authentication; a PFX refused inside the web root, config, data directory or a source repository; HSTS `max-age=31536000`; exact Host allowlist, other `Host` 400 | HOST-02, HOST-03 |
 | Rate limiting | Token bucket per identity, smaller bucket per address without an identity; 429 with `Retry-After` and `RateLimited`; health and static files never limited | HOST-04 |
 | Load | 50 concurrent dev-user players over HTTP: no 5xx, no lost update, every audit ledger verifies | LOAD-01 |
-| CSRF | No cookies: bearer tokens live in browser memory, and `Authorization` and `X-Dev-User` are custom headers that need a preflight, which is never granted. G-05 stays closed without an `Origin` check | SEC-02 |
+| CSRF | No cookies: bearer tokens live in sessionStorage for the tab, and `Authorization` and `X-Dev-User` are custom headers that need a preflight, which is never granted. G-05 stays closed without an `Origin` check | SEC-02 |
 
 Residual risks:
 
 - `dev-users` proves nothing: whoever reaches the port can act as any name. It is limited to `LocalPrototype` on loopback and meant for local pilots and load tests only (T-64).
-- No identity-provider sign-in client yet: the game page cannot sign in, so a `jwt` server is usable only with tokens obtained elsewhere until an approved provider client or a later built-in OpenID Connect flow exists (`PENDING`).
-- Key rotation is manual: the operator replaces the JWKS file (old and new keys during the overlap) and restarts the server. A revoked token stays valid until its `exp`.
-- Rate limits are per process: several instances (after the approved database adapter) multiply the allowed rate; floods at the network level belong to the gateway and the firewall.
+- The browser OIDC client exists (`/auth/login.html`, authorization code + PKCE, sessionStorage); a real provider tenant, redirect registration and consent are external. A `jwt` server still needs a configured issuer/audience/keys.
+- Key rotation is manual: the operator replaces the JWKS file (old and new keys during the overlap) and restarts the server. A revoked token stays valid until its `exp`. The local random key is a DPAPI envelope; restore it with the same Windows user/machine.
+- Rate limits are per process: several instances (the file, SQLite and PostgreSQL stores are implemented) multiply the allowed rate; floods at the network level belong to the gateway and the firewall.
 - A consistent edit of `data\identities\` by someone with write access to `data\` is not detected (the local account is trusted, threat model section 1).
 - The first visit to a shared host before HSTS applies relies on the approved internal DNS name and certificate, which are `PENDING`.
+

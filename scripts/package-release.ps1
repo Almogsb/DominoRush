@@ -17,12 +17,13 @@
 # -AppDirectory packages an already-built server folder instead of publishing (the deployment specs use it to avoid a
 # second publish); -Version must then be the version that binary reports, and defaults to it.
 # A packaged version is never overwritten unless -Force is given: one version number names one build.
-[CmdletBinding()]
+# -SignThumbprint signs every app DLL with the Authenticode certificate from CurrentUser\My.
 param(
     [string]$Version = '',
     [string]$Output = '',
     [string]$AppDirectory = '',
-    [switch]$Force
+    [switch]$Force,
+    [string]$SignThumbprint = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -142,12 +143,16 @@ try {
 
     $scripts = Join-Path $staging 'scripts'
     New-Item -ItemType Directory -Path $scripts -Force | Out-Null
-    foreach ($scriptName in 'install-release.ps1', 'rollback-release.ps1', 'start-release.ps1', 'stop-release.ps1', 'release-launch.ps1', 'release-common.ps1', 'backup-data.ps1', 'restore-data.ps1') {
+    foreach ($scriptName in 'install-release.ps1', 'rollback-release.ps1', 'start-release.ps1', 'stop-release.ps1', 'release-launch.ps1', 'release-common.ps1', 'backup-data.ps1', 'restore-data.ps1', 'verify-signatures.ps1', 'install-autostart.ps1', 'uninstall-autostart.ps1') {
         Copy-Item -LiteralPath (Join-Path $PSScriptRoot $scriptName) -Destination (Join-Path $scripts $scriptName)
     }
     Copy-Item -LiteralPath (Join-Path $root 'docs\deployment.md') -Destination (Join-Path $staging 'deployment.md')
     Copy-Item -LiteralPath (Join-Path $root 'THIRD_PARTY_NOTICES.md') -Destination (Join-Path $staging 'THIRD_PARTY_NOTICES.md')
 
+    if ($SignThumbprint) {
+        & (Join-Path $PSScriptRoot 'sign-package.ps1') -AppDirectory $app -Thumbprint $SignThumbprint
+        if ($LASTEXITCODE -ne 0 -or -not $?) { Exit-Package "signing the app folder failed." }
+    }
     $files = New-Object System.Collections.Generic.List[object]
     foreach ($file in @(Get-ChildItem -LiteralPath $staging -Recurse -File -Force)) {
         $files.Add([pscustomobject]@{
@@ -156,6 +161,7 @@ try {
             sha256 = Get-Sha256 $file.FullName
         })
     }
+
     $sortedFiles = @($files.ToArray() | Sort-Object -Property path -CaseSensitive)
     $runtimeConfig = Read-JsonFile (Join-Path $app 'DominoRush.Server.runtimeconfig.json')
     $frameworks = @($runtimeConfig.runtimeOptions.frameworks | ForEach-Object { [pscustomobject]@{ name = $_.name; version = $_.version } })
@@ -204,3 +210,7 @@ Write-Host "Manifest SHA-256: $manifestSha"
 Write-Host "Zip SHA-256: $(Get-Sha256 $zipPath)"
 Write-Host ("PASS  DominoRush {0} packaged: {1} files, player schema {2}, run schema {3}; install it with scripts\install-release.ps1 -Package {4} -DeployRoot <directory> [-ExpectedManifestSha256 {5}]" -f $Version, $sortedFiles.Count, $identity.playerSchemaVersion, $identity.runSchemaVersion, $zipPath, $manifestSha)
 exit 0
+
+
+
+

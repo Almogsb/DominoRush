@@ -1,4 +1,4 @@
-# Project tracking
+﻿# Project tracking
 
 How progress is recorded and reviewed. The short current snapshot is `STATUS.md`; the staged plan
 is `docs/ROADMAP.md`; the historical execution record is `TASKS.md`.
@@ -52,6 +52,7 @@ Run from the repository root, in this order:
 # 1. Environment and inventory (no network)
 powershell -ExecutionPolicy Bypass -File scripts\approval-inventory.ps1
 powershell -ExecutionPolicy Bypass -File scripts\scan-urls.ps1
+powershell -ExecutionPolicy Bypass -File scripts\security-scan.ps1   # inventory + URL scan + NuGet vulnerabilities
 
 # 2. Offline build and full spec suite
 . .\scripts\offline-env.ps1
@@ -59,7 +60,7 @@ dotnet build DominoRush.slnx -c Release --disable-build-servers
 dotnet tests\DominoRush.SpecRunner\bin\Release\net10.0\DominoRush.SpecRunner.dll
 ```
 
-Expected: dependency inventory 4/4 static and 5/5 after build, URL scan 0 violations, 222/222 specs.
+Expected: dependency inventory 4/4 static and 5/5 after build, URL scan 0 violations, 223/223 specs.
 The full wrapper is `scripts\offline-check.ps1`; CI runs it on every push (`.github/workflows/verify.yml`).
 `LOAD-01` keeps its correctness checks strict everywhere; its latency ceiling is 2 s locally and
 `DOMINORUSH_LOAD_P95_MS=15000` on a shared CI runner, because the runner is slower than a developer

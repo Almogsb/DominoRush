@@ -1,4 +1,4 @@
-name: verify
+﻿name: verify
 
 on:
   push:
@@ -32,6 +32,10 @@ jobs:
           $edge = "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe"
           if (Test-Path $edge) { (Get-Item $edge).VersionInfo.FileVersion }
 
+      - name: Security baseline
+        shell: powershell
+        run: .\scripts\security-scan.ps1
+
       - name: Verify
         shell: powershell
         run: .\scripts\offline-check.ps1
@@ -39,3 +43,4 @@ jobs:
           # Shared CI runners are slower than a developer machine. The correctness checks in
           # LOAD-01 stay strict; only the latency ceiling is relaxed.
           DOMINORUSH_LOAD_P95_MS: '15000'
+

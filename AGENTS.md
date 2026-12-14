@@ -33,7 +33,7 @@ Full verification (also what CI runs):
 powershell -ExecutionPolicy Bypass -File scripts\offline-check.ps1
 ```
 
-Expected: dependency inventory 4/4 and 5/5, 222/222 specs, URL scan 0 violations.
+Expected: dependency inventory 4/4 and 5/5, 223/223 specs, URL scan 0 violations.
 
 ## Live testing
 

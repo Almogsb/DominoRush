@@ -134,6 +134,16 @@ DominoRush.Server.exe --host-mode InternalShared --auth jwt --listen 10.0.0.5:44
 
 `game.example.internal`, `10.0.0.5` and `10.0.0.2` are placeholders for the approved name, the host and the gateway.
 
+### 4.3 Unattended start and a development certificate
+
+- A per-user Startup shortcut starts the server at logon without admin rights:
+  `powershell -ExecutionPolicy Bypass -File scripts\install-autostart.ps1 -DeployRoot <release dir>` (or `-Source`).
+  Remove it with `scripts\uninstall-autostart.ps1`. A Windows service or `schtasks` entry needs admin rights and is an operational choice.
+- For a local HTTPS test, `scripts\new-dev-cert.ps1` creates a self-signed localhost certificate in `CurrentUser\My`;
+  start with `--host-mode InternalShared --listen 127.0.0.1:5443 --allowed-hosts localhost --tls-cert-thumbprint <thumbprint> --tls-cert-store CurrentUser`.
+  A development certificate is not an internal-CA certificate for the pilot.
+
+
 ## 5. Players in the shared modes
 
 - The server resolves the player on every request from the authenticated identity; the client never sends a player id.

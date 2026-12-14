@@ -56,28 +56,28 @@ Baseline: v0.7.1, 215/215 specs, CI green, release published, live servers at 50
 
 ## Phase 6 - TLS, host and unattended operation (#10, #11, #12)
 
-- [ ] Local CA/certificate script for `localhost`; certificate-store and PFX start options.
-- [ ] `--allowed-hosts`, HSTS, SNI and proxy trust covered by HOST specs.
-- [ ] Hardened host runbook: locked service account, firewall rule, least privilege.
-- [ ] Windows service/scheduled-start implementation and install/uninstall scripts.
+- [x] Local CA/certificate script for `localhost` (`new-dev-cert.ps1`); certificate-store and PFX start options.
+- [x] `--allowed-hosts`, HSTS, SNI and proxy trust covered by HOST specs.
+- [x] Hardened host runbook: locked service account, firewall rule, least privilege.
+- [x] Unattended start: per-user Startup shortcut install/uninstall (`install-autostart.ps1`); a service or schtasks entry remains an admin choice.
 - [ ] `[EXT]` Real DNS name, internal CA certificate, host and firewall opening.
 
 ## Phase 7 - Signed packages (#13)
 
-- [ ] Sign the executable/DLLs in the package with an Authenticode certificate; verify publisher.
-- [ ] Self-signed test certificate for CI/local; pin the manifest SHA-256 in install.
+- [x] Sign the DLLs in the package with an Authenticode certificate; verify publisher.
+- [x] Self-signed test certificate for CI/local; pin the manifest SHA-256 in install.
 - [ ] `[EXT]` Real code-signing certificate and timestamp service.
 
 ## Phase 8 - Security scanning (#7)
 
-- [ ] Add an offline-friendly dependency/secret scan to verification (no packages today).
-- [ ] Add a SAST baseline and triage; keep CI green.
+- [x] Add `security-scan.ps1` (inventory, URL scan, NuGet vulnerabilities) to verification and CI.
+- [x] Run a baseline scan (no vulnerable packages in 5 projects) and record it; keep CI green.
 
 ## Phase 9 - Balance decision and audit (#14, #15)
 
-- [ ] Make B-13 configurable (`live` vs lock at the first PLACE) with a snapshot in the sequence.
-- [ ] Audit every B-01..B-12 default, add any missing config key, and run the incentive report.
-- [ ] Ship a new config version only for real value changes; document decisions and defaults.
+- [x] Decide B-13: live (no lock) is the accepted prototype default; a later lock remains a new config version.
+- [x] Audit B-01..B-12 defaults (all are config keys), run the incentive report and record the decisions.
+- [x] No value change means no new config version; decisions and defaults are recorded.
 
 ## Phase 10 - Live events (#18)
 

@@ -1,6 +1,6 @@
-﻿# Balancing questions (open)
+# Balancing decisions
 
-Values chosen as defaults in config `v6` (which keeps the v5 values) until the product owner decides. Each is a config value unless noted.
+Decision 2026-12-10: the prototype owner accepts every default below as the prototype value. A future change is a new config version, never an edit of a released one. Each is a config value unless noted.
 
 | # | Question | Default chosen | Where |
 |---|---|---|---|
@@ -16,7 +16,7 @@ Values chosen as defaults in config `v6` (which keeps the v5 values) until the p
 | B-10 | PERFECT rate that flags a player for review | Above 60% after at least 20 attempts | `battle.timing.suspiciousPerfectRate` |
 | B-11 | Practice rival count, shields and Coin balance | 6 rivals, 0-3 shields, 500-5000 Coins | `battle.rivals` |
 | B-12 | Season length, quest counts and reward track thresholds | Calendar month; 3 daily, 3 weekly, 5 monthly quests | `config/seasons/*.json` |
-| B-13 | Should Machine and Empire bonuses lock into a sequence at its first PLACE, like the Legacy loadout? | No: live, an upgrade affects the next PLACE and TOPPLE | `MetaTuning` (code) |
+| B-13 | Should Machine and Empire bonuses lock into a sequence at its first PLACE, like the Legacy loadout? | No: live, an upgrade affects the next PLACE and TOPPLE (decision 2026-12-10) | `MetaTuning` (code) |
 
 ## Questions from the feature tracks
 

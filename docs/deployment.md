@@ -1,4 +1,4 @@
-# Deployment runbook: package, install, upgrade, rollback (Phase 6)
+﻿# Deployment runbook: package, install, upgrade, rollback (Phase 6)
 
 Status: prepared for the Phase 6 Internal Shared Pilot (spec 14, "deployment package and rollback"), 2026-12-08. The release mechanics work the same on this machine and on a later network host; the host itself (internal DNS, certificate, authentication, database) is a separate, approval-gated track. Decision record: [ADR-0012](adr/0012-deployment-package-and-rollback.md).
 
@@ -153,17 +153,19 @@ powershell -ExecutionPolicy Bypass -File scripts\rollback-release.ps1 -DeployRoo
 - `current.json`: the last 100 installs and rollbacks in `history` (time, action, version, from, result, detail).
 - Nothing is pruned automatically. Remove old `logs\`, `backups\pre-*` and `data.before-restore-*` by hand when they are no longer needed; backups contain the random key and all player files, so keep them like `data\`.
 
-## 11. Unattended operation (needs approval)
+## 11. Unattended operation
 
-The pilot is started and stopped with the scripts above. The server runs in the session of the user who started it and stops at logoff or reboot. Running it unattended needs one of these, none of which is approved:
+- A per-user Startup shortcut starts the release at logon without admin rights:
+  `powershell -ExecutionPolicy Bypass -File scripts\install-autostart.ps1 -DeployRoot D:\DominoRush` (or `-Source`).
+  Remove it with `scripts\uninstall-autostart.ps1`. It runs in the user session, so a reboot or logoff still stops it.
+- A real Windows Service or a Task Scheduler task at boot needs admin rights, a locked service account and a choice of
+  service host. Those remain external operational choices; the Startup shortcut is the tested no-admin path.
 
-| Option | Status |
-|---|---|
-| Windows Service hosting with `Microsoft.Extensions.Hosting.WindowsServices` (a NuGet package, not part of the approved SDK) | `PENDING` in `LICENSE_AND_APPROVALS.md`; not added |
-| A Task Scheduler task that runs `start-release.ps1` at start-up | Not automated; needs approval of the scheduled task, its service account and its rights |
-| `sc.exe` service registration or a service wrapper | Not automated; needs approval (a wrapper is a new component) |
+## 11a. Signed packages
 
-Whichever is approved must keep the identity checks of section 7 and run the server under a locked-down account (threat model G-09).
+`scripts\package-release.ps1 -SignThumbprint <40 hex>` signs every app DLL before the manifest is built.
+The package carries `scripts\verify-signatures.ps1`; run it against `versions\<version>\app` to check the publisher.
+The manifest SHA-256 still pins the package. A real code-signing certificate and timestamp service are external.
 
 ## 12. Troubleshooting
 

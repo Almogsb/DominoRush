@@ -32,8 +32,9 @@ internal static class DeploymentSpecs
 
     private static readonly string[] PackageScripts =
     [
-        "backup-data.ps1", "install-release.ps1", "release-common.ps1", "release-launch.ps1", "restore-data.ps1",
-        "rollback-release.ps1", "start-release.ps1", "stop-release.ps1",
+        "backup-data.ps1", "install-autostart.ps1", "install-release.ps1", "release-common.ps1", "release-launch.ps1",
+        "restore-data.ps1", "rollback-release.ps1", "start-release.ps1", "stop-release.ps1", "uninstall-autostart.ps1",
+        "verify-signatures.ps1",
     ];
 
     [Spec("API-10", "GET /api/v1/health in every host mode: status, build version, active config version and start time only, no-store and the security headers; any other method 405 with Allow: GET")]

@@ -59,7 +59,7 @@ Objective: close the remaining Phase 5 evidence gaps and freeze a prototype rele
 | Issue | Work item |
 |---|---|
 | #6 | Protection at rest for `data\secrets\rng.key` and backups |
-| #7 | Run an approved/open-source SAST/SCA tool and triage the baseline |
+| #7 | SAST/SCA baseline: `security-scan.ps1`, no vulnerable packages; keep in CI |
 
 Exit criteria:
 - The gate log has no open hardening questions.
@@ -78,10 +78,10 @@ operations tasks; the internal approval gate no longer applies. The storage work
 | #21 | Storage step 1: decouple the audit ledger from the file repository (done) |
 | #22 | Storage step 2: SQLite adapter + REPO-10/DBR-02 (done) |
 | #23 | Storage steps 3-4: PostgreSQL adapter, migration and shared pilot (adapter/migration done; managed service external) |
-| #10 | DNS name and TLS certificate |
-| #11 | Network host, service account and firewall opening |
-| #12 | Unattended Windows service or scheduled start |
-| #13 | Code-signing certificate and signed release packages |
+| #10 | DNS name and TLS certificate (cert options/scripts done; real CA/DNS external) |
+| #11 | Network host, service account and firewall opening (runbook done; host external) |
+| #12 | Unattended start (per-user Startup shortcut done; service/admin task optional) |
+| #13 | Code-signing certificate and signed release packages (mechanism done; real certificate external) |
 
 Exit criteria:
 - `InternalShared` runs on the chosen host with the chosen identity provider, TLS and database.
@@ -94,8 +94,8 @@ Objective: decide the open balance questions and build the next product features
 
 | Issue | Work item |
 |---|---|
-| #14 | B-13: lock Machine/Empire bonuses at the first PLACE? |
-| #15 | Full balance pass on B-01 to B-12 |
+| #14 | B-13: lock Machine/Empire bonuses at the first PLACE? (decided live, 2026-12-10) |
+| #15 | Balance pass B-01..B-12 (defaults accepted, 2026-12-10) |
 | #16 | Groups and social systems |
 | #17 | Splitter stone and branching tracks |
 | #18 | Live events |
