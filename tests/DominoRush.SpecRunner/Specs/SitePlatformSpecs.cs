@@ -249,6 +249,13 @@ internal static class SitePlatformSpecs
         try
         {
             string online = await DumpAsync(edge, profile, url);
+            for (int attempt = 0; attempt < 3 && !ShellCached(profile); attempt++)
+            {
+                await Task.Delay(1500);
+                online = await DumpAsync(edge, profile, url);
+            }
+
+            Check.True(ShellCached(profile), "the service worker cached the shell while online");
             Check.True(online.Contains("id=\"place-button\"", StringComparison.Ordinal), "the board renders online: " + Tail(online, 300));
             Check.False(online.Contains("ERR_", StringComparison.Ordinal), "no browser error page online");
 
@@ -275,6 +282,13 @@ internal static class SitePlatformSpecs
         }
     }
 
+    /// <summary>The worker cache lives under the profile; an empty folder means install has not finished yet.</summary>
+    private static bool ShellCached(string profile)
+    {
+        string cache = Path.Combine(profile, "Default", "Service Worker", "CacheStorage");
+        return Directory.Exists(cache) && Directory.EnumerateFiles(cache, "*", SearchOption.AllDirectories).Any();
+    }
+
     private static async Task<string> DumpAsync(string edge, string profile, string url)
     {
         var start = new System.Diagnostics.ProcessStartInfo(edge)
@@ -287,8 +301,8 @@ internal static class SitePlatformSpecs
         foreach (string argument in new[]
         {
             "--headless=new", "--disable-gpu", "--mute-audio", "--no-first-run", "--no-default-browser-check",
-            "--disable-extensions", "--disable-sync", "--disable-background-networking",
-            $"--user-data-dir={profile}", "--virtual-time-budget=12000", "--dump-dom", url,
+            "--disable-extensions", "--disable-sync", "--disable-background-networking", "--disable-component-update",
+            "--no-proxy-server", $"--user-data-dir={profile}", "--virtual-time-budget=20000", "--dump-dom", url,
         })
         {
             start.ArgumentList.Add(argument);
@@ -408,5 +422,7 @@ internal static class SitePlatformSpecs
         return (width, height);
     }
 }
+
+
 
 
