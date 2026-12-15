@@ -2,7 +2,7 @@
 // shell, then takes the browser offline and reloads inside the same session. The worker must serve the
 // cached board with no server request; the process is closed before the throwaway server is stopped.
 //
-//   node tools\web\offline-drill.mjs http://127.0.0.1:PORT/ <profile-dir>
+//   node tools\web\offline-drill.mjs <url> <profile-dir>
 import { chromium } from 'playwright-core';
 
 const [url, profile] = process.argv.slice(2);
@@ -58,3 +58,4 @@ try {
 } finally {
   await context.close();
 }
+
