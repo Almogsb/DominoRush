@@ -259,8 +259,21 @@ internal static class SitePlatformSpecs
             Check.True(online.Contains("id=\"place-button\"", StringComparison.Ordinal), "the board renders online: " + Tail(online, 300));
             Check.False(online.Contains("ERR_", StringComparison.Ordinal), "no browser error page online");
 
+            await WaitForProfileReleaseAsync(profile);
             await server.DisposeAsync();
-            string offline = await DumpAsync(edge, profile, url);
+            string offline = string.Empty;
+            for (int attempt = 0; attempt < 3; attempt++)
+            {
+                try
+                {
+                    offline = await DumpAsync(edge, profile, url);
+                    break;
+                }
+                catch (SpecFailedException) when (attempt < 2)
+                {
+                    await Task.Delay(2000);
+                }
+            }
             Check.True(offline.Contains("id=\"place-button\"", StringComparison.Ordinal), "the cached shell renders with the server stopped: " + Tail(offline, 300));
             Check.True(offline.Contains("Domino Rush", StringComparison.Ordinal), "the title comes from the cache");
             Check.False(offline.Contains("ERR_CONNECTION_REFUSED", StringComparison.Ordinal), "no network error page");
@@ -268,6 +281,7 @@ internal static class SitePlatformSpecs
         }
         finally
         {
+            await WaitForProfileReleaseAsync(profile);
             await server.DisposeAsync();
             try
             {
@@ -310,7 +324,7 @@ internal static class SitePlatformSpecs
 
         using var process = System.Diagnostics.Process.Start(start) ?? throw new SpecFailedException("Edge could not be started.");
         var stdout = process.StandardOutput.ReadToEndAsync();
-        _ = process.StandardError.ReadToEndAsync();
+        var stderr = process.StandardError.ReadToEndAsync();
         await Task.WhenAny(process.WaitForExitAsync(), Task.Delay(TimeSpan.FromSeconds(90)));
         if (!process.HasExited)
         {
@@ -318,7 +332,38 @@ internal static class SitePlatformSpecs
             throw new SpecFailedException("Edge did not finish the offline drill in 90 s.");
         }
 
-        return await stdout;
+        string dom = await stdout;
+        string errors = await stderr;
+        if (string.IsNullOrWhiteSpace(dom))
+        {
+            throw new SpecFailedException("Edge produced no DOM for " + url + ". stderr: " + Tail(errors, 400));
+        }
+
+        return dom;
+    }
+
+    /// <summary>
+    /// A Chromium process left by the previous pass can still hold the profile's singleton lock, in which case the
+    /// next launch hands the URL to it and exits with no DOM. Give it time to exit and clear the lock files.
+    /// </summary>
+    private static async Task WaitForProfileReleaseAsync(string profile)
+    {
+        await Task.Delay(3000);
+        foreach (string name in new[] { "SingletonLock", "SingletonCookie", "SingletonSocket" })
+        {
+            try
+            {
+                File.Delete(Path.Combine(profile, name));
+            }
+            catch (IOException)
+            {
+            }
+            catch (UnauthorizedAccessException)
+            {
+            }
+        }
+
+        await Task.Delay(500);
     }
 
     private static string Tail(string text, int length) => text.Length <= length ? text : text[^length..];
@@ -422,6 +467,9 @@ internal static class SitePlatformSpecs
         return (width, height);
     }
 }
+
+
+
 
 
 
