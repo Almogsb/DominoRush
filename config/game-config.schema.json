@@ -646,7 +646,10 @@
                                                                                  }
                                                                    }
                                                 }
-                                  }
+                                  },
+                       "sideGames":  {
+                                         "$ref":  "#/$defs/sideGames"
+                                     }
                    },
     "$defs":  {
                   "freeze":  {
@@ -676,6 +679,76 @@
                                                                 }
                                                 }
                              },
+                  "sideGames":  {
+                                    "description":  "Temporary side games (ADR-0038): explicit event windows and the shared envelope. The first kind is Merge.",
+                                    "type":  "object",
+                                    "additionalProperties":  false,
+                                    "required":  [ "games", "events" ],
+                                    "properties":  {
+                                                       "games":  {
+                                                                     "type":  "array",
+                                                                     "maxItems":  20,
+                                                                     "items":  {
+                                                                                   "type":  "object",
+                                                                                   "additionalProperties":  false,
+                                                                                   "required":  [ "id", "title", "kind", "startingSideTurns", "sideTurnsPerDominoTurn", "earn", "merge" ],
+                                                                                   "properties":  {
+                                                                                                      "id":  { "$ref":  "#/$defs/id" },
+                                                                                                      "title":  { "type":  "string", "minLength":  1, "maxLength":  80 },
+                                                                                                      "kind":  { "type":  "string", "enum":  [ "Merge" ] },
+                                                                                                      "startingSideTurns":  { "type":  "integer", "minimum":  0, "maximum":  1000000 },
+                                                                                                      "sideTurnsPerDominoTurn":  { "type":  "integer", "minimum":  1, "maximum":  1000 },
+                                                                                                      "earn":  {
+                                                                                                                   "type":  "object",
+                                                                                                                   "additionalProperties":  false,
+                                                                                                                   "required":  [ "sideTurnsPerQualifyingTopple", "maxSideTurnsPerEvent" ],
+                                                                                                                   "properties":  {
+                                                                                                                                      "sideTurnsPerQualifyingTopple":  { "type":  "integer", "minimum":  0, "maximum":  1000 },
+                                                                                                                                      "maxSideTurnsPerEvent":  { "type":  "integer", "minimum":  0, "maximum":  1000000 }
+                                                                                                                                  }
+                                                                                                               },
+                                                                                                      "merge":  {
+                                                                                                                    "type":  "object",
+                                                                                                                    "additionalProperties":  false,
+                                                                                                                    "required":  [ "columns", "rows", "maxTier", "spawnPerAction", "turnsPerAction", "topTierBonus", "dominoTurnsByTier" ],
+                                                                                                                    "properties":  {
+                                                                                                                                       "columns":  { "type":  "integer", "minimum":  1, "maximum":  10 },
+                                                                                                                                       "rows":  { "type":  "integer", "minimum":  1, "maximum":  10 },
+                                                                                                                                       "maxTier":  { "type":  "integer", "minimum":  2, "maximum":  30 },
+                                                                                                                                       "spawnPerAction":  { "type":  "integer", "minimum":  1, "maximum":  100 },
+                                                                                                                                       "turnsPerAction":  { "type":  "integer", "minimum":  1, "maximum":  100 },
+                                                                                                                                       "mergeTurnsPerAction":  { "type":  "integer", "minimum":  0, "maximum":  100 },
+                                                                                                                                       "topTierBonus":  { "type":  "integer", "minimum":  0, "maximum":  1000000 },
+                                                                                                                                       "dominoTurnsByTier":  {
+                                                                                                                                                                 "type":  "array",
+                                                                                                                                                                 "minItems":  3,
+                                                                                                                                                                 "maxItems":  31,
+                                                                                                                                                                 "items":  { "type":  "integer", "minimum":  0, "maximum":  1000000 }
+                                                                                                                                                             }
+                                                                                                                                   }
+                                                                                                                }
+                                                                                                  }
+                                                                               }
+                                                                 },
+                                                       "events":  {
+                                                                      "type":  "array",
+                                                                      "maxItems":  50,
+                                                                      "items":  {
+                                                                                    "type":  "object",
+                                                                                    "additionalProperties":  false,
+                                                                                    "required":  [ "id", "gameId", "title", "startsAt", "endsAt" ],
+                                                                                    "properties":  {
+                                                                                                       "id":  { "$ref":  "#/$defs/id" },
+                                                                                                       "gameId":  { "$ref":  "#/$defs/id" },
+                                                                                                       "title":  { "type":  "string", "minLength":  1, "maxLength":  80 },
+                                                                                                       "startsAt":  { "type":  "string", "minLength":  20, "maxLength":  40 },
+                                                                                                       "endsAt":  { "type":  "string", "minLength":  20, "maxLength":  40 },
+                                                                                                       "theme":  { "type":  "string", "minLength":  1, "maxLength":  40 }
+                                                                                                   }
+                                                                                }
+                                                                  }
+                                                   }
+                                },
                   "daily":  {
                                 "description":  "Continuation spec 6: daily gift and login streak. One claim per server day (starting at resetHour UTC), a 7-day cycle that restarts after day 7, and streakGraceDays missed days forgiven. Rewards are Coins and Gems (ledgered as DailyGift) and turns (never above capacity).",
                                 "type":  "object",

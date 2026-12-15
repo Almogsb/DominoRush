@@ -2,6 +2,9 @@
    glossy raised buttons, ribbon titles and chunky outlined lettering. System fonts only; every shape
    is drawn with CSS (no images, icon fonts or font files). */
 :root {
+  /* The page is a light sky with paper panels, so native controls and scrollbars stay light too. */
+  color-scheme: light;
+
   /* Palette (style guide section 3) */
   --sky-top: #1f86ea;
   --sky-mid: #56b7ff;
@@ -981,3 +984,85 @@ dialog::backdrop { background: radial-gradient(circle at 50% 40%, rgba(20, 60, 1
 }
 
 .event-banner { margin: 0.25rem 0 0.5rem; padding: 0.35rem 0.75rem; border: 1px solid #c9a24b; border-radius: 0.5rem; color: #f4e7c2; background: #243542cc; font-size: 0.9rem; }
+
+/* ---- PWA: no-JavaScript notice, update and install toasts ---------------------------------- */
+
+.noscript {
+  margin: 0;
+  padding: 1rem;
+  font: 700 1rem/1.4 var(--font-ui);
+  color: var(--ink);
+  background: var(--paper-light);
+  border-bottom: 4px solid var(--gold-dark);
+  text-align: center;
+}
+
+.pwa-toast {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem 0.8rem;
+  pointer-events: auto;
+}
+
+.toast-action {
+  min-height: 34px;
+  padding: 0.25rem 0.85rem 0.3rem;
+  font: 900 0.9rem var(--font-display);
+  color: var(--wood-ink);
+  background: var(--gold-light);
+  border: 3px solid var(--gold-dark);
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.toast-action:hover {
+  background: var(--gold);
+}
+
+/* ---- Windows high contrast (forced-colors) -------------------------------------------------- */
+
+@media (forced-colors: active) {
+  /* The palette is replaced by system colours; keep every control outlined so shapes stay visible. */
+  button,
+  select,
+  input,
+  .hud-item,
+  .rail-button,
+  .preview-card,
+  .feature-sheet,
+  .toast {
+    border: 2px solid CanvasText;
+    box-shadow: none;
+  }
+
+  button:focus-visible,
+  select:focus-visible,
+  input[type="checkbox"]:focus-visible,
+  .sequence-grid:focus-visible {
+    outline: 3px solid Highlight;
+    outline-offset: 2px;
+  }
+
+  /* The canvas scene is an image: it keeps its own colours instead of being flattened to one system colour. */
+  .track,
+  .fx-overlay,
+  .sequence-canvas,
+  .sequence-grid-canvas {
+    forced-color-adjust: none;
+  }
+
+  .status,
+  .hud-value,
+  .place-hint,
+  .toast {
+    color: CanvasText;
+    -webkit-text-stroke: 0;
+  }
+
+  .settings-note {
+    color: CanvasText;
+  }
+}
+

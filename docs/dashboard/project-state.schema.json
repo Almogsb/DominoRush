@@ -1,0 +1,132 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pilot.domino-rush.test/docs/dashboard/project-state.schema.json",
+  "title": "Domino Rush project state",
+  "description": "The single readable state behind the GA roadmap and Project Health Score dashboard. Scores are curated at reviews; scripts\\sync-dashboard.ps1 enforces ranges and arithmetic and projects health/roadmap into progress/status.json.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "meta", "gaThresholds", "dimensions", "overall", "band", "history", "roadmap"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "meta": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["project", "baselineDate", "baselineSpecs", "config", "gaRoadmap", "rubric", "owner"],
+      "properties": {
+        "project": { "type": "string", "minLength": 1 },
+        "baselineDate": { "type": "string", "format": "date" },
+        "baselineSpecs": { "type": "string", "pattern": "^[0-9]+/[0-9]+$" },
+        "baselineSpecsNote": { "type": "string" },
+        "config": { "type": "string", "minLength": 1 },
+        "gaRoadmap": { "type": "string", "minLength": 1 },
+        "rubric": { "type": "string", "minLength": 1 },
+        "owner": { "type": "string", "minLength": 1 },
+        "dashboard": { "type": "string" },
+        "statePath": { "type": "string" }
+      }
+    },
+    "gaThresholds": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["perDimension", "overall"],
+      "properties": {
+        "perDimension": { "type": "number", "minimum": 0, "maximum": 10 },
+        "overall": { "type": "number", "minimum": 0, "maximum": 10 }
+      }
+    },
+    "dimensions": {
+      "type": "array",
+      "minItems": 4,
+      "maxItems": 4,
+      "items": { "$ref": "#/$defs/dimension" }
+    },
+    "overall": { "type": "number", "minimum": 0, "maximum": 10 },
+    "band": { "enum": ["not-ready", "early", "on-track", "launch-capable", "exemplary"] },
+    "history": {
+      "type": "array",
+      "maxItems": 24,
+      "items": { "$ref": "#/$defs/historyEntry" }
+    },
+    "roadmap": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["phases"],
+      "properties": {
+        "phases": {
+          "type": "array",
+          "minItems": 6,
+          "maxItems": 6,
+          "items": { "$ref": "#/$defs/phase" }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "dimension": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "labelHe", "labelEn", "weight", "score", "confidence", "summary", "topGaps", "criteria"],
+      "properties": {
+        "id": { "enum": ["market", "code", "velocity", "ops"] },
+        "labelHe": { "type": "string", "minLength": 1 },
+        "labelEn": { "type": "string", "minLength": 1 },
+        "weight": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 },
+        "score": { "type": "number", "minimum": 0, "maximum": 10 },
+        "confidence": { "enum": ["low", "medium", "high"] },
+        "summary": { "type": "string", "minLength": 1 },
+        "summaryHe": { "type": "string", "minLength": 1 },
+        "topGaps": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+        "topGapsHe": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+        "criteria": {
+          "type": "array",
+          "minItems": 5,
+          "maxItems": 5,
+          "items": { "$ref": "#/$defs/criterion" }
+        }
+      }
+    },
+    "criterion": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "labelEn", "weight", "score", "evidence"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[A-Z]+[0-9]+$" },
+        "labelEn": { "type": "string", "minLength": 1 },
+        "weight": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 },
+        "score": { "type": "number", "minimum": 0, "maximum": 10 },
+        "evidence": { "type": "string", "minLength": 1 }
+      }
+    },
+    "historyEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["date", "gate", "overall", "market", "code", "velocity", "ops"],
+      "properties": {
+        "date": { "type": "string", "format": "date" },
+        "gate": { "pattern": "^(baseline|G[0-5])$", "type": "string" },
+        "overall": { "type": "number", "minimum": 0, "maximum": 10 },
+        "market": { "type": "number", "minimum": 0, "maximum": 10 },
+        "code": { "type": "number", "minimum": 0, "maximum": 10 },
+        "velocity": { "type": "number", "minimum": 0, "maximum": 10 },
+        "ops": { "type": "number", "minimum": 0, "maximum": 10 }
+      }
+    },
+    "phase": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "gate", "labelHe", "labelEn", "status", "exit"],
+      "properties": {
+        "id": { "enum": ["R0", "R1", "R2", "R3", "R4", "R5"] },
+        "gate": { "enum": ["G0", "G1", "G2", "G3", "G4", "G5"] },
+        "labelHe": { "type": "string", "minLength": 1 },
+        "labelEn": { "type": "string", "minLength": 1 },
+        "status": { "enum": ["done", "active", "todo", "blocked"] },
+        "exit": { "type": "string", "minLength": 1 },
+        "exitHe": { "type": "string", "minLength": 1 },
+        "preview": { "type": "string" },
+        "previewHe": { "type": "string" }
+      }
+    }
+  }
+}
+

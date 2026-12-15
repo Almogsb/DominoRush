@@ -1,4 +1,4 @@
-﻿name: release
+name: release
 
 on:
   push:
@@ -9,21 +9,62 @@ on:
       version:
         description: 'Version to package (without a leading v)'
         required: true
-        default: '0.6.1'
+        default: '1.2.0'
 
 permissions:
   contents: write
 
 jobs:
-  package:
+  verify:
+    # A tag may not publish without the same gates as main (G-39). This job is the release gate.
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
+    permissions:
+      contents: read
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Install the pinned .NET SDK
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
+        with:
+          dotnet-version: '10.0.403'
+
+      - name: Security baseline
+        shell: powershell
+        run: .\scripts\security-scan.ps1
+
+      - name: Install the web toolchain
+        shell: powershell
+        run: npm ci --prefix tools\web
+
+      - name: Web quality
+        shell: powershell
+        run: .\scripts\check-web.ps1
+
+      - name: Verify
+        shell: powershell
+        run: .\scripts\offline-check.ps1
+        env:
+          DOMINORUSH_LOAD_P95_MS: '15000'
+
+      - name: Accessibility gate
+        shell: powershell
+        run: .\scripts\check-a11y.ps1
+
+  package:
+    needs: verify
+    environment: release
+    runs-on: windows-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Install the pinned .NET SDK
+        uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
         with:
           dotnet-version: '10.0.403'
 
@@ -34,13 +75,16 @@ jobs:
       - name: Package
         id: package
         shell: powershell
+        env:
+          VERSION_INPUT: ${{ inputs.version }}
+          REF_NAME: ${{ github.ref_name }}
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
         run: |
-          if ('${{ github.event_name }}' -eq 'workflow_dispatch') {
-            $version = '${{ inputs.version }}'
-          } else {
-            $version = '${{ github.ref_name }}'.TrimStart('v')
-          }
-          if ([string]::IsNullOrWhiteSpace($version)) { throw 'A version is required.' }
+          # Inputs arrive through the environment, never spliced into the script text (G-39).
+          $raw = if ($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch') { $env:VERSION_INPUT } else { $env:REF_NAME.TrimStart('v') }
+          if ($null -eq $raw) { $raw = '' }
+          $version = $raw.Trim()
+          if ($version -notmatch '^\d+\.\d+\.\d+([-.][0-9A-Za-z.-]+)?$') { throw "The version '$version' is not a release version." }
           Write-Host "Packaging DominoRush $version"
           .\scripts\package-release.ps1 -Version $version
           $zip = Get-ChildItem -Path releases -Filter '*.zip' | Sort-Object LastWriteTime -Descending | Select-Object -First 1
@@ -54,7 +98,7 @@ jobs:
           "PACKAGE_VERSION=$version" >> $env:GITHUB_ENV
 
       - name: Upload the package
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: DominoRush-${{ env.PACKAGE_VERSION }}
           path: |
@@ -67,13 +111,16 @@ jobs:
         shell: powershell
         env:
           GH_TOKEN: ${{ github.token }}
+          REF_NAME: ${{ github.ref_name }}
+          COMMIT_SHA: ${{ github.sha }}
         run: |
           $notes = @"
           Domino Rush $env:PACKAGE_VERSION
 
           Release manifest SHA-256: ``$env:MANIFEST_SHA``
 
-          Built from ``${{ github.sha }}`` with .NET SDK 10.0.403 on windows-latest.
+          Built from ``$env:COMMIT_SHA`` with .NET SDK 10.0.403 on windows-latest.
           "@
-          gh release create '${{ github.ref_name }}' "$env:ZIP" "$env:MANIFEST" --title "Domino Rush $env:PACKAGE_VERSION" --notes $notes
+          gh release create $env:REF_NAME "$env:ZIP" "$env:MANIFEST" --title "Domino Rush $env:PACKAGE_VERSION" --notes $notes
+
 

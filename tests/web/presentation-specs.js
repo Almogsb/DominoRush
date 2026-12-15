@@ -1,4 +1,4 @@
-﻿// Browser presentation specs. Executed by the spec runner (VIS-03) in the approved browser, headless
+// Browser presentation specs. Executed by the spec runner (VIS-03) in the approved browser, headless
 // and offline, against TOPPLE responses produced by the real server code (/specs/fixtures.json).
 // Every spec drives the presentation with a deterministic clock; none depends on display timing.
 
@@ -7,6 +7,7 @@ import { Director } from '/js/presentation/director.js';
 import { componentNames } from '/js/presentation/effects.js';
 import { normalizeTheme, presetFor } from '/js/presentation/theme.js';
 import { QualityController } from '/js/presentation/quality.js';
+import { PSEUDO_LOCALE, applyTranslations, isRtl, normalizeLocale, setLocale, t, tn } from '/js/i18n.js';
 import { contactAngle } from '/js/presentation/scene.js';
 import { Canvas2DRenderer } from '/js/render/canvas2d-renderer.js';
 import { assertRenderer, missingVocabulary, supportsEnvironments } from '/js/render/contract.js';
@@ -16,7 +17,6 @@ import {
 } from '/js/render/sequence-strip.js';
 import { depthOf, distanceOf, project } from '/js/shared/projection.js';
 import { QUALITY_TIERS, REQUIRED_STONE_TOKENS } from '/js/shared/vocabulary.js';
-import { absoluteRedirect, base64Url, buildAuthorizeUrl, parseCallback } from '/js/auth/oidc.js';
 import { AutoPlace } from '/js/ui/auto-place.js';
 import { SequencePanel } from '/js/ui/sequence-panel.js';
 import { RecordingRenderer } from './recording-renderer.js';
@@ -188,6 +188,38 @@ async function main() {
     equal(1, broken.theme.presets['stone-x'].power.length, 'only the valid effect remains');
     equal(0, broken.theme.presets['stone-x'].power[0].count, 'the negative count is clamped to 0');
     check(broken.theme.presets.default !== undefined, 'a default preset always exists');
+  });
+
+  spec('I18N-01', 'Localization foundation: tags normalize, {vars} interpolate, plurals select, pseudo marks text, RTL flips dir, and application is text-only', () => {
+    equal('en', normalizeLocale('EN-us'), 'a tag normalizes to its base');
+    equal('en', normalizeLocale('xx'), 'an unknown locale falls back to English');
+    equal(PSEUDO_LOCALE, normalizeLocale('en-X-Pseudo'), 'the pseudo locale is recognized');
+    equal('You are offline', t('offline.title'), 'a catalogue string');
+    equal('5 stones', t('topple.stones.other', { count: 5 }), 'interpolation');
+    equal('1 stone', tn('topple.stones', 1), 'singular plural form');
+    equal('3 stones', tn('topple.stones', 3), 'other plural form');
+    equal('missing.key', t('missing.key'), 'a missing key is visible, not a crash');
+    equal('[!! You are offline !!]', t('offline.title', {}, PSEUDO_LOCALE), 'pseudo wraps every string');
+    check(isRtl('ar-EG') && !isRtl('en'), 'RTL detection');
+    const lang = document.documentElement.lang;
+    equal('ar', setLocale('ar'), 'a supported RTL locale applies');
+    equal('rtl', document.documentElement.dir, 'dir becomes rtl');
+    setLocale('en');
+    equal('ltr', document.documentElement.dir, 'and back to ltr');
+    setLocale(lang || 'en');
+    const host = document.createElement('div');
+    host.innerHTML = '<p data-i18n="offline.title"><img alt="x"></p><p id="plain">keep</p>';
+    equal(1, applyTranslations(host), 'one tagged node');
+    equal('You are offline', host.firstChild.textContent, 'the translation is applied as text');
+    equal(0, host.firstChild.children.length, 'markup inside the node is replaced, never kept');
+    equal('keep', host.querySelector('#plain').textContent, 'untagged content is untouched');
+  });
+  spec('JS-THEME-03', 'Unknown theme sections and text keys are reported and dropped, so dead configuration never ships', () => {
+    const dead = normalizeTheme({ text: { topple: 'TOPPLE!', replay: 'REPLAY' }, replay: 'x' }, componentNames());
+    check(dead.issues.some((i) => i.includes('unknown theme section')), 'an unknown section is reported');
+    check(dead.issues.some((i) => i.includes('text.replay')), 'an unknown text key is reported');
+    equal(undefined, dead.theme.text.replay, 'the unknown text key is dropped');
+    equal('TOPPLE!', dead.theme.text.topple, 'known text keys are kept');
   });
 
   spec('JS-CUE-01', 'Building a script is pure: deterministic, frozen output, input never mutated', () => {
@@ -482,31 +514,6 @@ async function main() {
   });
 
 
-  spec('JS-OIDC-01', 'OIDC PKCE: the authorization URL carries the public client, state, nonce and S256 challenge; the callback parses code and state; redirects resolve absolute', () => {
-    const config = {
-      issuer: 'https://id.example', clientId: 'client-1', scopes: ['openid', 'profile'],
-      redirectUri: '/auth/callback.html',
-      authorizationEndpoint: 'https://id.example/authorize', tokenEndpoint: 'https://id.example/token',
-    };
-    const url = new URL(buildAuthorizeUrl(config, {
-      state: 'state-1', nonce: 'nonce-1', challenge: 'challenge-1',
-      redirectUri: 'https://game.example/auth/callback.html',
-    }));
-    equal('https://id.example/authorize', url.origin + url.pathname, 'authorization endpoint');
-    equal('code', url.searchParams.get('response_type'), 'authorization code flow');
-    equal('client-1', url.searchParams.get('client_id'), 'public client id');
-    equal('openid profile', url.searchParams.get('scope'), 'scopes');
-    equal('state-1', url.searchParams.get('state'), 'state');
-    equal('nonce-1', url.searchParams.get('nonce'), 'nonce');
-    equal('S256', url.searchParams.get('code_challenge_method'), 'PKCE method');
-    equal('challenge-1', url.searchParams.get('code_challenge'), 'PKCE challenge');
-    const callback = parseCallback('?code=abc&state=state-1');
-    equal('abc', callback.code, 'callback code');
-    equal('state-1', callback.state, 'callback state');
-    equal('denied', parseCallback('?error=denied&error_description=No').error, 'callback error');
-    equal('https://game.example/auth/callback.html', absoluteRedirect(config, { origin: 'https://game.example' }), 'absolute redirect');
-    equal('AQID', base64Url(new Uint8Array([1, 2, 3])), 'base64url');
-  });
   spec('JS-TIME-02', 'A huge TOPPLE presentation is capped at 2.8 s Normal and 1.12 s Fast, preserving order', () => {
     const f = fixture('long');
     const stones = [...f.run.stones];
@@ -1210,3 +1217,6 @@ main().catch(async (error) => {
   document.getElementById('results').textContent = JSON.stringify(report, null, 2);
   await fetch('/specs/results', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(report) });
 });
+
+
+

@@ -701,7 +701,6 @@ export class Director {
     this.comboBanner = null;
     this.frameEnd(false);
     this.camera.setRoll(0);
-    const p = this.playback;
     const c = this.ctx;
     c.x = this.camera.target.focusX;
     c.y = this.camera.state.focusY + 0.5;
@@ -716,7 +715,7 @@ export class Director {
     c.now = this.time;
     c.allowCamera = false;
     this.effects.play(this.theme.events.finale, c);
-    const title = p.grants ? this.theme.text.topple : this.theme.text.replay;
+    const title = this.theme.text.topple;
     const items = cue.totals.map((t) => this.bannerItem(t));
     if (Number.isSafeInteger(cue.charge) && cue.charge > 0) {
       items.push({ icon: 'bolt', color: CHARGE_COLOR, text: `+${formatAmount(cue.charge)}` });
@@ -845,3 +844,4 @@ export class Director {
     }
   }
 }
+

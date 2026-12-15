@@ -80,6 +80,7 @@ public static class MetaEndpoints
         DailyEndpoints.Map(api, host, players);
         MachineEmpireEndpoints.Map(api, host, players);
         SeasonEndpoints.Map(api, host, players);
+        SideGameEndpoints.Map(api, host, players);
     }
 }
 

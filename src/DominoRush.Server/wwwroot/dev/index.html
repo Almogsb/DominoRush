@@ -40,6 +40,7 @@
   </header>
 
   <main class="dev-main">
+    <h1 class="visually-hidden">Domino Rush dev sandbox</h1>
     <section class="dev-panel dev-intro" aria-label="About the dev sandbox">
       <p>
         <strong>Development only.</strong> This server plays with its own config
@@ -119,7 +120,7 @@
       <p class="dev-note">Builds and topples sequences in memory with the real PLACE draw and TOPPLE resolver, using the draft above. A seed always gives the same report; nothing is saved.</p>
       <div class="dev-actions">
         <label class="dev-field-inline">Topples <input id="sim-topples" class="dev-input" type="number" min="1" max="10000" step="1" value="1000"></label>
-        <label class="dev-field-inline">Stones per topple <input id="sim-stones" class="dev-input" type="number" min="1" max="2000" step="1" value="25"></label>
+        <label class="dev-field-inline">Stones per topple <input id="sim-stones" class="dev-input" type="number" min="1" max="10000" step="1" value="25"></label>
         <label class="dev-field-inline">Seed <input id="sim-seed" class="dev-input" type="number" step="1" value="1"></label>
         <label class="dev-field-inline">Level <input id="sim-level" class="dev-input" type="number" min="1" step="1" value="1"></label>
         <button id="run-sim" type="button" class="primary small">Run simulation</button>
@@ -144,7 +145,7 @@
       <p id="player-summary" class="dev-note"></p>
       <div class="dev-actions">
         <button id="refill" type="button">Refill turns</button>
-        <label class="dev-field-inline">Place <input id="place-count" class="dev-input" type="number" min="1" max="2000" step="1" value="25"> stones</label>
+        <label class="dev-field-inline">Place <input id="place-count" class="dev-input" type="number" min="1" max="10000" step="1" value="25"> stones</label>
         <button id="place-many" type="button">Place now</button>
         <button id="reset-player" type="button">Restart the dev player</button>
         <a class="dev-link-button" href="/">Open the game to TOPPLE</a>

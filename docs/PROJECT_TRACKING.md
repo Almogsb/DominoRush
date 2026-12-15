@@ -1,4 +1,4 @@
-# Project tracking
+﻿# Project tracking
 
 How progress is recorded and reviewed. The short current snapshot is `STATUS.md`; the staged plan
 is `docs/ROADMAP.md`; the historical execution record is `TASKS.md`.
@@ -60,14 +60,21 @@ dotnet build DominoRush.slnx -c Release --disable-build-servers
 dotnet tests\DominoRush.SpecRunner\bin\Release\net10.0\DominoRush.SpecRunner.dll
 ```
 
-Expected: dependency inventory 4/4 static and 5/5 after build, URL scan 0 violations, 224/224 specs.
+Expected: dependency inventory 4/4 static and 5/5 after build, URL scan 0 violations, 258/258 specs.
 The full wrapper is `scripts\offline-check.ps1`; CI runs it on every push (`.github/workflows/verify.yml`).
 `LOAD-01` keeps its correctness checks strict everywhere; its latency ceiling is 2 s locally and
 `DOMINORUSH_LOAD_P95_MS=15000` on a shared CI runner, because the runner is slower than a developer
-machine.
-
-The spec runner also starts the installed Edge headless for `VIS-03`, so the machine needs
+machine. The spec runner also starts the installed Edge headless for `VIS-03`, so the machine needs
 Microsoft Edge and no network; set `DOMINORUSH_EDGE` to override the path.
+
+## Gate, health and preview review
+
+No gate passes on a document alone. A gate uses `docs/dashboard/GATE_TEMPLATE.md` and needs a written
+standard, an automated check, a dashboard or drill, and a named owner. The Project Health Score
+(`docs/dashboard/HEALTH_SCORE.md`, state in `docs/dashboard/project-state.json`) is refreshed with
+`scripts\sync-dashboard.ps1`. Every gate also attaches a preview artifact: a live URL or a dated
+`preview-shots.ps1` set with its manifest, reviewed by a named person. Gate phases and exit criteria
+are in `docs/GA_ROADMAP.md`; bundles live in `docs/parallel/gates/`.
 
 ## Releases
 
@@ -83,4 +90,11 @@ Microsoft Edge and no network; set `DOMINORUSH_EDGE` to override the path.
   and the next actions. Update it when a milestone starts or a blocker clears.
 - Do not rewrite `TASKS.md` history. Tick a box only when its evidence exists.
 - Issue comments carry decisions and evidence links; the roadmap stays a plan.
+
+
+
+
+
+
+
 

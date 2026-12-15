@@ -50,7 +50,7 @@ public static class MetaTick
 public static class MetaEvents
 {
     public static PlayerState AfterTopple(PlayerState state, ToppleRun run, GameConfig active, SeasonDefinition? season, DateTimeOffset now) =>
-        SeasonEngine.AfterTopple(state, run, active, season, now);
+        SideGames.AfterTopple(SeasonEngine.AfterTopple(state, run, active, season, now), run, active, now);
 
     /// <param name="role">The player's side of the attack (<see cref="AttackRoles"/>).</param>
     public static PlayerState AfterAttack(PlayerState state, AttackResult result, string role, GameConfig active, SeasonDefinition? season, DateTimeOffset now) =>

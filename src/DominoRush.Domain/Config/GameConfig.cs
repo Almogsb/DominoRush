@@ -46,6 +46,9 @@ public sealed record GameConfig(
     /// <summary>Live events; null or empty means no event is running.</summary>
     public IReadOnlyList<GameEventDefinition>? Events { get; init; }
 
+    /// <summary>Temporary side games and their event windows (ADR-0038); null switches side games off.</summary>
+    public SideGamesRules? SideGames { get; init; }
+
     /// <summary>Continuation spec 9: procedural progression generator; null switches procedural worlds off.</summary>
     public GeneratorRules? Generator { get; init; }
 

@@ -1,0 +1,992 @@
+﻿openapi: 3.1.0
+info:
+  title: Domino Rush HTTP API
+  version: 1.0.0
+  status: frozen
+  description: |
+    Contract v1. Every path and method is verified against the mapped endpoints by
+    scripts/check-api-contract.ps1. The deep response objects (bootstrap, progression,
+    timeline) point at the server's documented types; typing them is additive and does not
+    change the route set.
+
+    Global rules:
+    * The server is authoritative. A body carries an intent only; the server decides
+      stones, rewards, outcomes and balances.
+    * Every mutation is idempotent (Idempotency-Key) and revision checked
+      (expectedRevision). The same key with a different body is a 409 conflict.
+    * Errors use the ErrorEnvelope with a stable code, a human message, and the
+      X-Correlation-Id value. 5xx never leaks internals.
+    * The API is no-store and same-origin only (self-only CSP, CORS never granted).
+    * Local mode needs no identity header; dev-users uses X-Dev-User; jwt uses a
+      bearer access token. A player id is never accepted from the request.
+  license:
+    name: Private
+servers:
+  - url: http://localhost:5080
+    description: Local prototype (loopback only)
+  - url: https://pilot.domino-rush.test
+    description: InternalShared behind the trusted proxy
+tags:
+  - name: auth
+    description: Server-side OIDC (BFF) navigations; mapped only with --auth oidc.
+  - name: core
+    description: Bootstrap, place and topple.
+  - name: progression
+    description: Capacity, loadout, attacks, daily, machine, empire, season.
+  - name: admin
+    description: Local development admin endpoints; never mapped on a shared host.
+  - name: dev
+    description: Dev sandbox endpoints; mapped only with --dev.
+paths:
+  /auth/login:
+    get:
+      operationId: bffLogin
+      summary: Start the authorization code flow with state, nonce and PKCE S256.
+      tags: [auth]
+      security: []
+      responses:
+        '302':
+          description: Redirect to the provider; a protected transaction cookie is set.
+        '404':
+          description: Not mapped unless the server runs with --auth oidc.
+  /auth/callback:
+    get:
+      operationId: bffCallback
+      summary: Complete the flow, bind the player and create the opaque session.
+      tags: [auth]
+      security: []
+      parameters:
+        - name: code
+          in: query
+          required: false
+          schema: { type: string }
+        - name: state
+          in: query
+          required: false
+          schema: { type: string }
+      responses:
+        '302':
+          description: Redirect to the game on success, or to /?auth=failed; no session on failure.
+        '404':
+          description: Not mapped unless the server runs with --auth oidc.
+        '500':
+          description: An unexpected provider exchange error; the detail is server-side.
+  /auth/logout:
+    post:
+      operationId: bffLogout
+      summary: Revoke the session and clear the cookies.
+      tags: [auth]
+      security: []
+      parameters: [{ $ref: '#/components/parameters/CsrfToken' }]
+      responses:
+        '302':
+          description: Redirect to /?auth=signed-out after revoking the session.
+        '403':
+          description: Missing or wrong CSRF token, or no session; nothing changes.
+        '404':
+          description: Not mapped unless the server runs with --auth oidc.
+  /auth/oidc.json:
+    get:
+      operationId: getOidcConfig
+      summary: Public OIDC client settings; never a secret.
+      tags: [auth]
+      security: []
+      responses:
+        '200':
+          description: Issuer, audience, client id, scopes, redirect URI and endpoints.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '404':
+          description: No client id is configured, or the auth mode is not jwt/oidc.
+  /api/v1/bootstrap:
+    get:
+      operationId: getBootstrap
+      summary: Player state, active sequence, progression, catalog, features and meta.
+      tags: [core]
+      security: [{ bearerAuth: [] }, { devUser: [] }, {}]
+      responses:
+        '200':
+          description: BootstrapResponse (contracts/http-api.md).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BootstrapResponse'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/place:
+    post:
+      operationId: placeStone
+      summary: Persist one drawn stone; consumes one turn.
+      tags: [core]
+      security: [{ bearerAuth: [] }, { devUser: [] }, {}]
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PlaceRequest' }
+      responses:
+        '200':
+          description: PlaceResponse (revision, wallet, stone, preview).
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/topple:
+    post:
+      operationId: toppleSequence
+      summary: Resolve the active sequence once; TOPPLE is free.
+      tags: [core]
+      security: [{ bearerAuth: [] }, { devUser: [] }, {}]
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ToppleRequest' }
+      responses:
+        '200':
+          description: ToppleResponse; the same bytes are served by the replay endpoint.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/topples/{runId}:
+    get:
+      operationId: getToppleReplay
+      summary: The committed run of the requesting player.
+      tags: [core]
+      security: [{ bearerAuth: [] }, { devUser: [] }, {}]
+      parameters:
+        - name: runId
+          in: path
+          required: true
+          schema: { type: string, pattern: '^[A-Za-z0-9_-]{1,64}$' }
+      responses:
+        '200':
+          description: ToppleResponse, byte-identical to the original.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '404': { $ref: '#/components/responses/NotFound' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/upgrades/capacity:
+    post:
+      operationId: upgradeCapacity
+      summary: Spend Charge for one turn-capacity step.
+      tags: [progression]
+      security: [{ bearerAuth: [] }, { devUser: [] }, {}]
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RevisionRequest' }
+      responses:
+        '200':
+          description: ProgressionResponse.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/legacy-loadout:
+    put:
+      operationId: setLegacyLoadout
+      summary: Replace the Legacy loadout while the active sequence is empty.
+      tags: [progression]
+      security: [{ bearerAuth: [] }, { devUser: [] }, {}]
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoadoutRequest' }
+      responses:
+        '200':
+          description: ProgressionResponse.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/economy/gem-pack:
+    post:
+      operationId: buyGemPack
+      summary: Apply one configured Gem pack once per key.
+      tags: [progression]
+      security: [{ bearerAuth: [] }, { devUser: [] }, {}]
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/GemPackRequest' }
+      responses:
+        '200':
+          description: GemPackResponse.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/attack/start:
+    post:
+      operationId: startAttack
+      summary: Lock a charge and freeze the practice or real target.
+      tags: [progression]
+      security: [{ bearerAuth: [] }, { devUser: [] }, {}]
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AttackStartRequest' }
+      responses:
+        '200':
+          description: Attack session.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/attack/submit:
+    post:
+      operationId: submitAttack
+      summary: Judge a timing tap on the server and close the session once.
+      tags: [progression]
+      security: [{ bearerAuth: [] }, { devUser: [] }, {}]
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AttackSubmitRequest' }
+      responses:
+        '200':
+          description: Attack result.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/attack/log:
+    get:
+      operationId: getAttackLog
+      summary: The requesting player's attack log.
+      tags: [progression]
+      security: [{ bearerAuth: [] }, { devUser: [] }, {}]
+      responses:
+        '200':
+          description: Attack log entries.
+          content:
+            application/json:
+              schema: { type: array, items: { type: object, additionalProperties: true } }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/daily/claim:
+    post:
+      operationId: claimDailyGift
+      summary: Claim the daily gift once per server day.
+      tags: [progression]
+      security: [{ bearerAuth: [] }, { devUser: [] }, {}]
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RevisionRequest' }
+      responses:
+        '200':
+          description: Daily gift result.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/daily:
+    get:
+      operationId: getDaily
+      summary: The daily gift state of the requesting player.
+      tags: [progression]
+      security: [{ bearerAuth: [] }, { devUser: [] }, {}]
+      responses:
+        '200':
+          description: Daily state.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/notifications/read:
+    post:
+      operationId: markNotificationsRead
+      summary: Mark one notification or all of them read; idempotent.
+      tags: [progression]
+      security: [{ bearerAuth: [] }, { devUser: [] }, {}]
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NotificationReadRequest' }
+      responses:
+        '200':
+          description: Notification state.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/notifications:
+    get:
+      operationId: getNotifications
+      summary: The in-app inbox of the requesting player.
+      tags: [progression]
+      security: [{ bearerAuth: [] }, { devUser: [] }, {}]
+      responses:
+        '200':
+          description: Notifications.
+          content:
+            application/json:
+              schema: { type: array, items: { type: object, additionalProperties: true } }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/machine/upgrade:
+    post:
+      operationId: upgradeMachine
+      summary: Buy one Machine track level.
+      tags: [progression]
+      security: [{ bearerAuth: [] }, { devUser: [] }, {}]
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MachineUpgradeRequest' }
+      responses:
+        '200':
+          description: Machine state.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/machine:
+    get:
+      operationId: getMachine
+      summary: The Machine of the requesting player.
+      tags: [progression]
+      security: [{ bearerAuth: [] }, { devUser: [] }, {}]
+      responses:
+        '200':
+          description: Machine state.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/empire/build:
+    post:
+      operationId: buildEmpire
+      summary: Build or level one Empire building.
+      tags: [progression]
+      security: [{ bearerAuth: [] }, { devUser: [] }, {}]
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EmpireBuildRequest' }
+      responses:
+        '200':
+          description: Empire state.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/empire:
+    get:
+      operationId: getEmpire
+      summary: The Empire of the requesting player.
+      tags: [progression]
+      security: [{ bearerAuth: [] }, { devUser: [] }, {}]
+      responses:
+        '200':
+          description: Empire state.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/season/current:
+    get:
+      operationId: getCurrentSeason
+      summary: The current season and its leaderboard; practice rivals only in local mode.
+      tags: [progression]
+      security: [{ bearerAuth: [] }, { devUser: [] }, {}]
+      responses:
+        '200':
+          description: Season state.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/season/quest/claim:
+    post:
+      operationId: claimSeasonQuest
+      summary: Claim a completed quest once.
+      tags: [progression]
+      security: [{ bearerAuth: [] }, { devUser: [] }, {}]
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SeasonQuestClaimRequest' }
+      responses:
+        '200':
+          description: Season claim result.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/season/track/claim:
+    post:
+      operationId: claimSeasonTrack
+      summary: Claim a season track tier once.
+      tags: [progression]
+      security: [{ bearerAuth: [] }, { devUser: [] }, {}]
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SeasonTrackClaimRequest' }
+      responses:
+        '200':
+          description: Season claim result.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/season/collection/claim:
+    post:
+      operationId: claimSeasonCollection
+      summary: Claim the completed login collection once.
+      tags: [progression]
+      security: [{ bearerAuth: [] }, { devUser: [] }, {}]
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RevisionRequest' }
+      responses:
+        '200':
+          description: Season claim result.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/season/complete/claim:
+    post:
+      operationId: claimSeasonCompletion
+      summary: Claim the season completion reward once.
+      tags: [progression]
+      security: [{ bearerAuth: [] }, { devUser: [] }, {}]
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RevisionRequest' }
+      responses:
+        '200':
+          description: Season claim result.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/health:
+    get:
+      operationId: getHealth
+      summary: Liveness, build version, active config version and start time only.
+      tags: [core]
+      responses:
+        '200':
+          description: HealthResponse.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HealthResponse' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/admin/config/validate:
+    post:
+      operationId: validateConfig
+      summary: Validate a config document (local admin only).
+      tags: [admin]
+      x-availability: local-admin-only
+      security: [{ devUser: [] }, {}]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        '200':
+          description: ConfigValidationResponse.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '404': { $ref: '#/components/responses/NotFound' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/admin/audit/verify:
+    get:
+      operationId: verifyAudit
+      summary: Read-only verification of the requesting player's audit ledger (local admin only).
+      tags: [admin]
+      x-availability: local-admin-only
+      security: [{ devUser: [] }, {}]
+      responses:
+        '200':
+          description: Audit verification report.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '404': { $ref: '#/components/responses/NotFound' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/dev/state:
+    get:
+      operationId: getDevState
+      summary: Dev sandbox state (mapped only with --dev).
+      tags: [dev]
+      x-availability: dev-sandbox-only
+      security: [{ devUser: [] }, {}]
+      responses:
+        '200':
+          description: Dev state.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '404': { $ref: '#/components/responses/NotFound' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/dev/analyze:
+    post:
+      operationId: devAnalyze
+      summary: Odds analysis for the dev config.
+      tags: [dev]
+      x-availability: dev-sandbox-only
+      security: [{ devUser: [] }, {}]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        '200': { description: Analysis. }
+        '404': { $ref: '#/components/responses/NotFound' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/dev/simulate:
+    post:
+      operationId: devSimulate
+      summary: Seeded simulation of the real draw and resolver.
+      tags: [dev]
+      x-availability: dev-sandbox-only
+      security: [{ devUser: [] }, {}]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        '200': { description: Simulation result. }
+        '404': { $ref: '#/components/responses/NotFound' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/dev/incentive:
+    post:
+      operationId: devIncentive
+      summary: Bounded incentive simulation.
+      tags: [dev]
+      x-availability: dev-sandbox-only
+      security: [{ devUser: [] }, {}]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        '200': { description: Incentive report. }
+        '404': { $ref: '#/components/responses/NotFound' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/dev/config:
+    put:
+      operationId: devApplyConfig
+      summary: Apply a validated dev config to the sandbox.
+      tags: [dev]
+      x-availability: dev-sandbox-only
+      security: [{ devUser: [] }, {}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        '200': { description: Applied config. }
+        '404': { $ref: '#/components/responses/NotFound' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/dev/player/refill:
+    post:
+      operationId: devRefill
+      summary: Refill the dev player's turns.
+      tags: [dev]
+      x-availability: dev-sandbox-only
+      security: [{ devUser: [] }, {}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RevisionRequest' }
+      responses:
+        '200': { description: Player state. }
+        '404': { $ref: '#/components/responses/NotFound' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/dev/player/grant-turns:
+    post:
+      operationId: devGrantTurns
+      summary: Add turns to the dev player (revision checked).
+      tags: [dev]
+      x-availability: dev-sandbox-only
+      security: [{ devUser: [] }, {}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [expectedRevision, turns]
+              properties:
+                expectedRevision: { type: integer, format: int64 }
+                turns: { type: integer }
+              additionalProperties: false
+      responses:
+        '200': { description: Player state. }
+        '404': { $ref: '#/components/responses/NotFound' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/dev/player/reset:
+    post:
+      operationId: devReset
+      summary: Reset the dev player.
+      tags: [dev]
+      x-availability: dev-sandbox-only
+      security: [{ devUser: [] }, {}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RevisionRequest' }
+      responses:
+        '200': { description: Player state. }
+        '404': { $ref: '#/components/responses/NotFound' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/dev/player/place-many:
+    post:
+      operationId: devPlaceMany
+      summary: Place N stones through the real draw and revision check.
+      tags: [dev]
+      x-availability: dev-sandbox-only
+      security: [{ devUser: [] }, {}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [expectedRevision, count]
+              properties:
+                expectedRevision: { type: integer, format: int64 }
+                count: { type: integer, minimum: 1 }
+              additionalProperties: false
+      responses:
+        '200': { description: Player state. }
+        '404': { $ref: '#/components/responses/NotFound' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/dev/player/grant-charge:
+    post:
+      operationId: devGrantCharge
+      summary: Grant Charge to the dev player.
+      tags: [dev]
+      x-availability: dev-sandbox-only
+      security: [{ devUser: [] }, {}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [expectedRevision, charge]
+              properties:
+                expectedRevision: { type: integer, format: int64 }
+                charge: { type: integer, format: int64 }
+              additionalProperties: false
+      responses:
+        '200': { description: Player state. }
+        '404': { $ref: '#/components/responses/NotFound' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/dev/player/set-level:
+    post:
+      operationId: devSetLevel
+      summary: Set the dev player's level.
+      tags: [dev]
+      x-availability: dev-sandbox-only
+      security: [{ devUser: [] }, {}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [expectedRevision, level]
+              properties:
+                expectedRevision: { type: integer, format: int64 }
+                level: { type: integer, minimum: 1 }
+              additionalProperties: false
+      responses:
+        '200': { description: Player state. }
+        '404': { $ref: '#/components/responses/NotFound' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/dev/player/give-legacy:
+    post:
+      operationId: devGiveLegacy
+      summary: Give a Legacy item to the dev player.
+      tags: [dev]
+      x-availability: dev-sandbox-only
+      security: [{ devUser: [] }, {}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [expectedRevision, itemId]
+              properties:
+                expectedRevision: { type: integer, format: int64 }
+                itemId: { type: string }
+              additionalProperties: false
+      responses:
+        '200': { description: Player state. }
+        '404': { $ref: '#/components/responses/NotFound' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/dev/player/new-perfect-target:
+    post:
+      operationId: devNewPerfectTarget
+      summary: Draw a new Perfect target.
+      tags: [dev]
+      x-availability: dev-sandbox-only
+      security: [{ devUser: [] }, {}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RevisionRequest' }
+      responses:
+        '200': { description: Player state. }
+        '404': { $ref: '#/components/responses/NotFound' }
+        default: { $ref: '#/components/responses/Error' }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Access token of the configured provider (jwt mode).
+    devUser:
+      type: apiKey
+      in: header
+      name: X-Dev-User
+      description: Dev player name (dev-users mode; loopback only).
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: Validated key; the same key with a different body is a 409.
+      schema: { type: string, minLength: 8, maxLength: 200 }
+    CsrfToken:
+      name: X-CSRF-Token
+      in: header
+      required: true
+      description: The session's CSRF token (double-submit cookie). Missing or wrong is a 403.
+      schema: { type: string }
+  responses:
+    Error:
+      description: Structured error envelope.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+    Unauthorized:
+      description: Missing or invalid identity.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+    Conflict:
+      description: Revision or idempotency conflict; nothing changed.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+    Unprocessable:
+      description: A game rule refused the intent; nothing changed.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+    NotFound:
+      description: Not found for this player, or not mapped in this host mode.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+  schemas:
+    ErrorEnvelope:
+      type: object
+      required: [error]
+      properties:
+        error: { $ref: '#/components/schemas/ErrorBody' }
+    ErrorBody:
+      type: object
+      required: [code, message, correlationId]
+      properties:
+        code:
+          type: string
+          description: Stable code; see contracts/error-codes.md.
+        message: { type: string }
+        correlationId:
+          type: string
+          description: Equals the X-Correlation-Id response header.
+        details:
+          type: object
+          additionalProperties: true
+          nullable: true
+    RevisionRequest:
+      type: object
+      required: [expectedRevision]
+      properties:
+        expectedRevision: { type: integer, format: int64 }
+      additionalProperties: false
+    PlaceRequest:
+      allOf:
+        - $ref: '#/components/schemas/RevisionRequest'
+      description: Flat intent; any extra field is rejected.
+    ToppleRequest:
+      type: object
+      required: [expectedRevision, sequenceId, animationMode]
+      properties:
+        expectedRevision: { type: integer, format: int64 }
+        sequenceId: { type: string }
+        animationMode:
+          type: string
+          description: Presentation only; every mode has the same outcome.
+      additionalProperties: false
+    LoadoutRequest:
+      type: object
+      required: [expectedRevision, items]
+      properties:
+        expectedRevision: { type: integer, format: int64 }
+        items:
+          type: array
+          maxItems: 16
+          items: { type: string }
+      additionalProperties: false
+    GemPackRequest:
+      type: object
+      required: [expectedRevision, packId]
+      properties:
+        expectedRevision: { type: integer, format: int64 }
+        packId: { type: string }
+      additionalProperties: false
+    AttackStartRequest:
+      type: object
+      required: [expectedRevision]
+      properties:
+        expectedRevision: { type: integer, format: int64 }
+        revengeOf: { type: string }
+      additionalProperties: false
+    AttackSubmitRequest:
+      type: object
+      required: [expectedRevision, sessionId, tapMs]
+      properties:
+        expectedRevision: { type: integer, format: int64 }
+        sessionId: { type: string }
+        tapMs: { type: integer, format: int64 }
+      additionalProperties: false
+    NotificationReadRequest:
+      type: object
+      required: [expectedRevision]
+      properties:
+        expectedRevision: { type: integer, format: int64 }
+        notificationId: { type: string }
+      additionalProperties: false
+    MachineUpgradeRequest:
+      type: object
+      required: [expectedRevision, trackId]
+      properties:
+        expectedRevision: { type: integer, format: int64 }
+        trackId: { type: string }
+      additionalProperties: false
+    EmpireBuildRequest:
+      type: object
+      required: [expectedRevision, buildingId]
+      properties:
+        expectedRevision: { type: integer, format: int64 }
+        buildingId: { type: string }
+      additionalProperties: false
+    SeasonQuestClaimRequest:
+      type: object
+      required: [expectedRevision, questId]
+      properties:
+        expectedRevision: { type: integer, format: int64 }
+        questId: { type: string }
+      additionalProperties: false
+    SeasonTrackClaimRequest:
+      type: object
+      required: [expectedRevision, tier]
+      properties:
+        expectedRevision: { type: integer, format: int64 }
+        tier: { type: integer, format: int64 }
+      additionalProperties: false
+    HealthResponse:
+      type: object
+      required: [status, version, configVersion, startedAt]
+      properties:
+        status: { type: string, const: ok }
+        version: { type: string }
+        configVersion: { type: string }
+        startedAt: { type: string, format: date-time }
+      additionalProperties: false
+    BootstrapResponse:
+      type: object
+      description: |
+        Top-level members are stable; nested views are typed in the PX-03 follow-up.
+        See src/DominoRush.Application/Contracts.cs.
+      required: [serverTime, revision, configVersion, turnWallet, wallet, rewardTypes, activeSequence, progression, stoneCatalog, featureFlags, animation]
+      properties:
+        serverTime: { type: string, format: date-time }
+        revision: { type: integer, format: int64 }
+        configVersion: { type: string }
+        turnWallet: { type: object, additionalProperties: true }
+        wallet: { type: array, items: { type: object, additionalProperties: true } }
+        rewardTypes: { type: array, items: { type: object, additionalProperties: true } }
+        activeSequence: { type: object, additionalProperties: true }
+        progression: { type: object, additionalProperties: true }
+        stoneCatalog: { type: array, items: { type: object, additionalProperties: true } }
+        lastRun: { type: object, additionalProperties: true, nullable: true }
+        featureFlags: { type: object, additionalProperties: true }
+        animation: { type: object, additionalProperties: true }
+        event: { type: object, additionalProperties: true, nullable: true }
+        session: { type: object, additionalProperties: true, nullable: true }
+        meta: { type: object, additionalProperties: true, nullable: true }
+

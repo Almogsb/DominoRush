@@ -63,3 +63,4 @@ The prototype is developed in the open world. Built-in framework and browser API
 ## Domain/hosting statement
 
 The game can run on `localhost` or a public host. A public deployment still needs an owned domain, TLS, privacy terms and hosting; those are product and operations tasks, not approvals.
+

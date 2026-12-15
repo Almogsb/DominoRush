@@ -32,10 +32,10 @@ public static class EconomyViews
     }
 
     private static bool CanBuy(PlayerState state, GemPack pack) =>
-        state.Balance(Currencies.Gems) >= pack.Gems && (pack.Turns == 0 || state.TurnWallet.Current < state.TurnWallet.Capacity);
+        state.Balance(Currencies.Gems) >= pack.Gems;
 }
 
-/// <summary>Gem packs: the only way Gems become Coins, and Gems for turns (never above the turn capacity).</summary>
+/// <summary>Gem packs: the only way Gems become Coins, and Gems for turns (pack turns add even above capacity).</summary>
 public sealed class EconomyFeature(GameContext context)
 {
     public const string GemPackOperation = "gem-pack";
@@ -60,11 +60,7 @@ public sealed class EconomyFeature(GameContext context)
 
         var state = input.State;
         var wallet = TurnMath.Regenerate(state.TurnWallet, input.Now);
-        int turns = Math.Min(pack.Turns, Math.Max(0, wallet.Capacity - wallet.Current));
-        if (pack.Turns > 0 && turns == 0 && pack.Coins == 0)
-        {
-            return new GameError(GameErrorCode.LimitReached, "The turn wallet is full.");
-        }
+        int turns = pack.Turns;
 
         var changes = new List<CurrencyChange> { new(Currencies.Gems, -pack.Gems, LedgerReasons.GemPackSpend, pack.Id) };
         if (pack.Coins > 0)
@@ -78,8 +74,8 @@ public sealed class EconomyFeature(GameContext context)
             return paid.Error;
         }
 
-        // Regeneration is settled before the turns are added, like a capacity upgrade; the new turns never exceed capacity.
-        var next = paid.Value with { TurnWallet = wallet with { Current = wallet.Current + turns } };
+        // Regeneration is settled first; the pack's turns are a bonus and may leave the wallet above capacity.
+        var next = paid.Value with { TurnWallet = TurnMath.Add(wallet, turns) };
         var response = new GemPackResponse(input.NextRevision, pack.Id, pack.Gems, pack.Coins, turns, next.Wallet, ViewMapper.ToView(next.TurnWallet));
         return GameResult<MetaChange<GemPackResponse>>.Ok(new MetaChange<GemPackResponse>(next, response));
     }

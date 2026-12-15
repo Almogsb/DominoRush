@@ -1,4 +1,4 @@
-﻿# Accessibility, keyboard and touch review (Phase 5)
+# Accessibility, keyboard and touch review (Phase 5)
 
 Date: 2026-12-08. Scope: the game page (`wwwroot/index.html`, `css/app.css`, `css/combos.css`, `css/dev-strip.css`, `js/app.js`), the visual lab (`lab.html`) and the dev panel (`dev/index.html`, read only in this review). Target: WCAG 2.2 AA, plus the 44 px touch targets of the UI style guide for primary controls. Method: reading the markup, styles and scripts, WCAG contrast computed from the CSS tokens, headless screenshots of the focus rings (console buttons, animation modes, retry bar, settings select, dialog close button) in the approved Edge, and a static spec suite that keeps the results (A11Y-01..04).
 
@@ -57,13 +57,13 @@ A11Y-04 recomputes these from the CSS on every run; its lowest values were 5.24:
 
 | Where | Finding | Note |
 |---|---|---|
-| `dev/index.html` (read only) | No `<h1>`; tables built by `dev.js` have header cells but no caption | Development-only page; report to its owner |
+| `dev/index.html` (read only) | Fixed: the page now has one visually hidden `<h1>` and every generated table has a caption (`A11Y-06`) | Closed |
 | `dev/dev.css` (read only) | One raw colour (`#1a1030`) | Style guide asks for tokens only |
 | Game page | Secondary controls (Dismiss, All stones toggle at 38 px, settings checkbox row) are 24 to 40 px high | Meet WCAG 2.5.8 AA (24 px or spacing); below the style guide's 44 px aim for primary controls only |
 | Game page | The canvas scene itself is described by its label and the caption, not stone by stone | The placed-stones grid gives a stone-by-stone keyboard and live-region description |
-| All pages | Windows high-contrast (`forced-colors`) mode not styled or tested | See the manual checklist |
+| All pages | Fixed: Windows high-contrast styles exist (`A11Y-05`) and the badge contrast is checked by the axe gate | Closed |
 
-## Manual checklist (run before a release candidate)
+## Automated gate\n\n`scripts\check-a11y.ps1` starts a throwaway server, runs axe-core (WCAG 2.0/2.1 A+AA) against the real page in Edge and fails on any serious or critical finding. It runs after the offline check in both `verify` and `release` CI, and locally in about ten seconds. The current result is **0 violations, 25 pass rules**.\n\n## Manual checklist (run before a release candidate)
 
 1. Keyboard only: Tab reaches the All stones toggle, PLACE, TOPPLE, the animation modes (arrow keys switch), Sound, Graphics; PLACE and TOPPLE work with Enter and Space; every focused control shows a clearly visible ring.
 2. TOPPLE with the keyboard: the summary opens with Continue focused, Tab cycles inside it, Escape or Continue closes it and focus lands on PLACE.
@@ -115,3 +115,4 @@ Scope: `index.html` (rails, panel sheet, console), `css/layout.css`, `js/ui/auto
 | Touch targets | Rail tiles 58 px (48 px on screens below 640 px high); PLACE and TOPPLE 64 px (54 px); modes 44 px | Code review, A11Y-03 |
 | Reduced motion | The hold bar shows a static half fill instead of filling; the AUTO pulse is removed | A11Y-03 |
 | Zoom | The viewport still allows zoom; the page itself never scrolls, sheet bodies scroll | A11Y-01 |
+

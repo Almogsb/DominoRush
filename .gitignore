@@ -17,3 +17,9 @@ config/dev/*.bak
 releases/
 # Local live-testing servers: PID state and logs from scripts/start-local.ps1.
 .local-servers/
+# Deployment secrets and project-specific identity keys: .env.example is the tracked template.
+.env
+keys/
+!keys/.gitkeep
+# PX-13 dev-only web toolchain: package-lock.json is committed, installed packages are not.
+tools/web/node_modules/

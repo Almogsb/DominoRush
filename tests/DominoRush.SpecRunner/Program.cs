@@ -6,7 +6,7 @@ namespace DominoRush.SpecRunner;
 
 internal static class Program
 {
-    private static readonly string[] GroupOrder = ["DOM", "CFG", "TURN", "PLACE", "TOP", "MYS", "CMB", "WILD", "RCT", "CHG", "LVL", "UPG", "PFT", "LEG", "FRZ", "MAG", "MUL", "PRV", "DET", "SNAP", "REPO", "DBR", "AUD", "BAK", "API", "SEC", "AUTH", "HOST", "SCN", "VIS", "A11Y", "DEV", "INC", "ECO", "BAT", "TIM", "DAY", "NOT", "MCH", "EMP", "GEN", "SEA", "PLAY", "PERF", "LOAD", "DEP"];
+    private static readonly string[] GroupOrder = ["DOM", "CFG", "TURN", "PLACE", "TOP", "MYS", "CMB", "WILD", "RCT", "CHG", "LVL", "UPG", "PFT", "LEG", "FRZ", "MAG", "MUL", "PRV", "DET", "SNAP", "REPO", "DBR", "AUD", "BAK", "API", "SEC", "AUTH", "HOST", "SCN", "VIS", "PWA", "A11Y", "DEV", "INC", "ECO", "BAT", "TIM", "DAY", "NOT", "MCH", "EMP", "GEN", "SEA", "PLAY", "PERF", "LOAD", "MON", "DEP", "JS", "DOC", "I18N"];
 
     private static async Task<int> Main(string[] args)
     {
@@ -128,3 +128,4 @@ internal static class Program
         return ex is SpecFailedException ? ex.Message : $"{ex.GetType().Name}: {ex.Message}\n{ex.StackTrace}";
     }
 }
+

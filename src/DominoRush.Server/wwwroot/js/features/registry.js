@@ -9,8 +9,9 @@ import season from './season.js';
 import daily from './daily.js';
 import notifications from './notifications.js';
 import economy from './economy.js';
+import sideGames from './side-games.js';
 
-const FEATURES = [battle, machine, empire, season, daily, notifications, economy];
+const FEATURES = [battle, machine, empire, season, daily, notifications, economy, sideGames];
 
 // A lost answer is retried with the same key and body, so the server applies the intent at most once.
 const RETRY_DELAYS_MS = [400, 1200];

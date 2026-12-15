@@ -243,6 +243,7 @@ public sealed class LocalGameHost
         Daily = new DailyFeature(Context);
         MachineEmpire = new MachineEmpireFeature(Context);
         Seasons = new SeasonFeature(Context);
+        SideGames = new SideGameFeature(Context);
     }
 
     public GameContext Context { get; }
@@ -304,6 +305,9 @@ public sealed class LocalGameHost
 
     /// <summary>Seasons, quests, reward track and leaderboard (continuation spec 7).</summary>
     public SeasonFeature Seasons { get; }
+
+    /// <summary>Temporary side-game events and the merge board (ADR-0038).</summary>
+    public SideGameFeature SideGames { get; }
 }
 
 

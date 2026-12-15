@@ -1,9 +1,9 @@
-﻿// Composition root and UI shell. Sends intents to the local server, keeps the authoritative state
+// Composition root and UI shell. Sends intents to the local server, keeps the authoritative state
 // from its responses, and hands committed results to the presentation layer, which only animates
 // them. The concrete rendering adapter (Canvas 2D) and sound adapter are chosen here.
 
-import { api, ApiError, isValidDevUser, loadoutIntent, newIdempotencyKey, placeIntent, setDevUser, setTokenProvider, toppleIntent, upgradeIntent } from './api.js';
-import { tokenProvider } from './auth/oidc.js';
+import { api, ApiError, isValidDevUser, loadoutIntent, newIdempotencyKey, placeIntent, setDevUser, toppleIntent, upgradeIntent } from './api.js';
+
 import { createFeatures } from './features/registry.js';
 import { Director, formatAmount } from './presentation/director.js';
 import { CueKind, PresentationError, comboLabel, stageLabel } from './presentation/cues.js';
@@ -17,6 +17,8 @@ import { SequencePanel } from './ui/sequence-panel.js';
 import { AutoPlace } from './ui/auto-place.js';
 import { PanelSheets } from './ui/panel-sheets.js';
 import { Tooltips } from './ui/tooltip.js';
+import { offerInstall, registerPwa } from './pwa.js';
+import { applyTranslations, setLocale, t } from './i18n.js';
 
 const THEME_URL = '/visual/theme.default.json';
 const PREFS_KEY = 'dominoRush.presentation.v1';
@@ -24,11 +26,13 @@ const PREFS_KEY = 'dominoRush.presentation.v1';
 const DEV_USER_KEY = 'dominoRush.devUser';
 // What to do when the server needs an identity the page has not sent yet.
 const SIGNED_OUT_STATUS = {
-  'dev-users': 'Enter a player name above and press Play as.',
-  jwt: 'Sign-in required. Open /auth/login.html to sign in through the configured identity provider.',
+  'dev-users': 'status.signedOut.dev',
+  oidc: 'status.signedOut.oidc',
 };
 const IDLE_FRAME_MS = 50;
-setTokenProvider(tokenProvider);
+// The locale comes from ?lang=, else the document language; the foundation sets lang/dir and applies data-i18n.
+setLocale(new URLSearchParams(location.search).get('lang') || document.documentElement.lang);
+applyTranslations(document);
 
 const byId = (id) => document.getElementById(id);
 const ui = {
@@ -47,6 +51,7 @@ const ui = {
   place: byId('place-button'),
   placeLabel: byId('place-label'),
   placeHint: byId('place-hint'),
+  placeDescription: byId('place-description'),
   topple: byId('topple-button'),
   retryBar: byId('retry-bar'),
   retryMessage: byId('retry-message'),
@@ -218,6 +223,9 @@ function renderIdentity() {
   const devUsers = state.authMode === 'dev-users';
   const session = state.boot && state.boot.session;
   ui.devStrip.hidden = !dev && !devUsers;
+  if (!ui.devStrip.hidden) {
+    ensureDevStripStyles();
+  }
   ui.devUserForm.hidden = !devUsers;
   for (const element of [ui.devTurnAmount, ui.devAddTurns, ui.devPlaceN, ui.devRefill, ui.devPlace10, ui.devPlace50, ui.devPanelLink]) {
     element.hidden = !dev;
@@ -236,6 +244,17 @@ function renderIdentity() {
   }
 }
 
+/** Only a server started with --dev or the dev-users pilot shows the strip; its sheet loads then, never in production. */
+function ensureDevStripStyles() {
+  if (!document.getElementById('dev-strip-styles')) {
+    const link = document.createElement('link');
+    link.id = 'dev-strip-styles';
+    link.rel = 'stylesheet';
+    link.href = '/css/dev-strip.css';
+    document.head.append(link);
+  }
+}
+
 /** A 401 answer tells which authentication mode the server runs; the page shows how to continue. */
 function signedOut(error) {
   state.authMode = (error.details && error.details.authMode) || state.authMode;
@@ -243,10 +262,25 @@ function signedOut(error) {
   state.pending = null;
   hideRetry();
   const missing = error.details && error.details.reason === 'missing';
-  setStatus(missing && SIGNED_OUT_STATUS[state.authMode] ? SIGNED_OUT_STATUS[state.authMode] : error.message);
+  const signedOutKey = SIGNED_OUT_STATUS[state.authMode];
+  setStatus(missing && signedOutKey ? t(signedOutKey) : error.message);
   render();
   if (state.authMode === 'dev-users' && !state.devUser) {
     ui.devUser.focus();
+  } else if (state.authMode === 'oidc' && !state.signingIn) {
+    const reason = error.details && error.details.reason;
+    if (reason === 'csrf') {
+      // The page's CSRF cookie no longer matches the session: a reload re-reads it without a full sign-in.
+      state.signingIn = true;
+      location.reload();
+    } else if (new URLSearchParams(location.search).has('auth')) {
+      // We just came back from the provider and it still refused: explain instead of looping.
+      setStatus('Sign-in did not complete. Check the account and try again.');
+    } else {
+      state.signingIn = true;
+      const back = encodeURIComponent(location.pathname + location.search);
+      location.assign('/auth/login?returnUrl=' + back);
+    }
   }
 }
 
@@ -824,7 +858,7 @@ function renderEvent(boot) {
   const event = boot && boot.event;
   ui.eventBanner.hidden = !event;
   if (event) {
-    ui.eventBanner.textContent = `${event.title} · ends ${new Date(event.endsAt).toLocaleString()}`;
+    ui.eventBanner.textContent = `${event.title} � ends ${new Date(event.endsAt).toLocaleString()}`;
   }
 }
 
@@ -1191,6 +1225,10 @@ function renderAutoPlace() {
   const on = Boolean(autoPlace && autoPlace.active);
   setText(ui.placeLabel, on ? 'STOP' : 'PLACE');
   setText(ui.placeHint, on ? 'AUTO ON' : 'HOLD = AUTO');
+  setText(
+    ui.placeDescription,
+    on ? 'Press to stop placing automatically.' : 'Press to place one stone. Hold to place automatically.',
+  );
 }
 
 function onAutoPlaceChange(active, reason) {
@@ -1658,6 +1696,8 @@ features = createFeatures({
 });
 render();
 refresh();
+offerInstall();
+registerPwa();
 startPresentation().catch((error) => {
   // The game stays fully playable without animation; every result is shown in the summary.
   console.error('Presentation unavailable.', error);
@@ -1665,6 +1705,8 @@ startPresentation().catch((error) => {
   renderer = null;
   setStatus('Animations are unavailable in this browser; results are shown in the summary.');
 });
+
+
 
 
 

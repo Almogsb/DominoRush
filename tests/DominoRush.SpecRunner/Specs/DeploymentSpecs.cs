@@ -134,7 +134,15 @@ internal static class DeploymentSpecs
             Check.Equal(DateTimeOffset.Parse(record["processStartedAt"]!.GetValue<string>(), CultureInfo.InvariantCulture).UtcDateTime, process.StartTime.ToUniversalTime(), "the PID file records the process start time");
         }
 
-        Check.True(SharedRead(record["outLog"]!.GetValue<string>()).Contains("Now listening on", StringComparison.Ordinal), "the server output is logged");
+        string outLog = record["outLog"]!.GetValue<string>();
+        var logDeadline = DateTime.UtcNow.AddSeconds(5);
+        string logText = SharedRead(outLog);
+        while (!logText.Contains("Now listening on", StringComparison.Ordinal) && DateTime.UtcNow < logDeadline)
+        {
+            await Task.Delay(50);
+            logText = SharedRead(outLog);
+        }
+        Check.True(logText.Contains("Now listening on", StringComparison.Ordinal), "the server output is logged; log: " + logText);
         Check.True(File.ReadAllText(Path.Combine(deployment.Root, "logs", "deploy.log")).Contains("install", StringComparison.Ordinal), "deploy.log records the install");
         Check.Empty(PackageProblems(Path.Combine(deployment.Root, "versions", package.Version)), "the installed version matches its manifest");
 

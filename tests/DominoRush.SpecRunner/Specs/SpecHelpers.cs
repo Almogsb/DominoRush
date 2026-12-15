@@ -38,6 +38,12 @@ internal static class ConfigEdit
     /// <summary>Turns <paramref name="config"/> into the shipped v9 document (Splitter stone disabled).</summary>
     public static void UseV9(JsonObject config) => Use(config, "v9");
 
+    /// <summary>Turns <paramref name="config"/> into the shipped v10 document (10,000-stone safety bound).</summary>
+    public static void UseV10(JsonObject config) => Use(config, "v10");
+
+    /// <summary>Turns <paramref name="config"/> into the shipped v11 document (Side Games: Merge Lab).</summary>
+    public static void UseV11(JsonObject config) => Use(config, "v11");
+
     private static void Use(JsonObject config, string version)
     {
         var shipped = JsonNode.Parse(File.ReadAllText(Path.Combine(RepoPaths.ConfigDirectory, $"game-config.{version}.json")))!.AsObject();

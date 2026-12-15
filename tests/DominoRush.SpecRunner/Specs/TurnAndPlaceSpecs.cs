@@ -97,6 +97,22 @@ internal static class TurnSpecs
         Check.Equal(28, after.Current, "27 turns plus one regenerated");
         Check.Equal(T0.AddSeconds(360), after.NextTurnAt, "next turn after restart");
     }
+
+    [Spec("TURN-06", "Bonus turns may exceed capacity; free regeneration only adds while below capacity and never reduces the wallet")]
+    public static void BonusTurnsAboveCapacity()
+    {
+        var bonus = new TurnWallet(230, 30, 180, T0);
+        var afterHours = TurnMath.Regenerate(bonus, T0.AddHours(3));
+        Check.Equal(230, afterHours.Current, "regeneration never reduces bonus turns");
+        Check.Equal<DateTimeOffset?>(null, TurnMath.NextTurnAt(afterHours), "no free turn is due above capacity");
+
+        var state = PlayerFactory.Create("player_bonus", "seq_bonus", ConfigCases.Shipped, T0) with { TurnWallet = bonus };
+        Check.Empty(StateInvariants.Check(state), "a wallet above capacity is valid");
+
+        var spent = bonus with { Current = 25, LastRegenerationAt = T0.AddHours(3) };
+        var regenerated = TurnMath.Regenerate(spent, T0.AddHours(3).AddSeconds(180));
+        Check.Equal(26, regenerated.Current, "free regeneration resumes below capacity");
+    }
 }
 
 internal static class PlaceSpecs

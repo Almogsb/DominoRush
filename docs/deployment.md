@@ -29,7 +29,7 @@ The package, install, rollback, start and stop scripts print one final `PASS` or
 
 ```powershell
 # Version from <Version> in Directory.Build.props (the single source of truth), or -Version to override it.
-powershell -ExecutionPolicy Bypass -File scripts\package-release.ps1 [-Version 0.6.1] [-Output releases]
+powershell -ExecutionPolicy Bypass -File scripts\package-release.ps1 [-Version 1.2.0] [-Output releases]
 ```
 
 - `dotnet publish -c Release -p:Version=<version> -p:UseAppHost=false --artifacts-path releases\.artifacts`, framework-dependent, offline (`scripts\offline-env.ps1`). It never writes `src\*\bin\Release` or `bin\Debug`, so it runs next to a running local server.
@@ -72,7 +72,7 @@ The server is `dotnet.exe <DeployRoot>\versions\<version>\app\DominoRush.Server.
 ## 4. First install and upgrade
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File scripts\install-release.ps1 -Package releases\DominoRush-1.1.0.zip -DeployRoot D:\DominoRush -ExpectedManifestSha256 <sha256>
+powershell -ExecutionPolicy Bypass -File scripts\install-release.ps1 -Package releases\DominoRush-1.2.0.zip -DeployRoot D:\DominoRush -ExpectedManifestSha256 <sha256>
 ```
 
 1. **Verify.** Nothing is written before the whole package verified: the zip entries are compared with the manifest inside the archive (missing, extra or resized files, absolute or `..` paths) and every entry's SHA-256 is computed from the archive; a folder package is hashed in place before it is copied. Any problem refuses the package; nothing changes.
@@ -96,7 +96,7 @@ The failed version stays in `versions\` for diagnosis; installing the same packa
 `GET /api/v1/health` (every host mode, also the dev sandbox), for example `http://localhost:5080/api/v1/health`:
 
 ```json
-{ "status": "ok", "version": "1.1.0", "configVersion": "v4", "startedAt": "2026-12-08T10:15:00.1234567+00:00" }
+{ "status": "ok", "version": "1.2.0", "configVersion": "v11", "startedAt": "2026-12-08T10:15:00.1234567+00:00" }
 ```
 
 - `version` is the product version (`AssemblyInformationalVersion`, from `Directory.Build.props` or `-p:Version`); `configVersion` the active game config; `startedAt` the server start in UTC.
@@ -195,3 +195,5 @@ until a certificate is approved.
 | DEP-04 | Stop and start refuse foreign PIDs (another program, another deployment's server, a server outside the deployment root) and leave them running; PID files of exited or reused processes are removed |
 | DEP-05 | Upgrade from a package folder keeps the data and takes a quiescent pre-upgrade backup; rollback without `-RestoreData` keeps the progress; reinstalling rolls forward; a rollback onto migrated player files is refused with the `-RestoreData` explanation; `-RestoreData` restores the backup and keeps the replaced data |
 | DEP-06 | A real offline `dotnet publish`: build output only under `.artifacts`, nothing written under `src\*\bin` or `obj`, no apphost, the binary reports the package version, manifest and zip complete (runs in the background from DEP-01 on) |
+
+

@@ -4,7 +4,6 @@
   "description": "Original 2.5D stylized cartoon theme for the Canvas 2D prototype. Procedural shapes and generated colors only: no images, fonts, icons or audio files. Presentation only; nothing here can change a gameplay result.",
   "text": {
     "topple": "TOPPLE!",
-    "replay": "REPLAY",
     "combo": "COMBO!",
     "chain": "CHAIN x{depth}",
     "mystery": "SURPRISE!",

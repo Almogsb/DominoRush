@@ -585,7 +585,7 @@ internal static class ProgressionSpecs
     [Spec("SPL-01", "Splitter pushes a share of its own base rewards to the next two stones, never more; deterministic, capped and sealed by the run hash")]
     public static void SplitterPushes()
     {
-        var shipped = ConfigCases.Repo.Find("v9")!;
+        var shipped = ConfigCases.Repo.Find("v11")!;
         var splitter = shipped.FindStone("splitter")! with { Enabled = true, UnlockLevel = 1 };
         var config = shipped with { Stones = [.. shipped.Stones.Where(s => s.Id != "splitter"), splitter] };
 

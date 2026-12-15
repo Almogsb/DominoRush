@@ -3,6 +3,7 @@ namespace DominoRush.Domain;
 /// <summary>A reward or balance amount of one reward type (for example Coins).</summary>
 public sealed record RewardAmount(string RewardType, long Amount);
 
+/// <summary>Current turns may exceed <paramref name="Capacity"/> after a bonus; capacity is the regeneration target.</summary>
 public sealed record TurnWallet(int Current, int Capacity, int RegenerationIntervalSeconds, DateTimeOffset LastRegenerationAt);
 
 /// <summary>
@@ -167,6 +168,9 @@ public sealed record PlayerState(
 
     /// <summary>In-app notification queue (continuation spec 10).</summary>
     public NotificationState Notifications { get; init; } = new();
+
+    /// <summary>Progress in temporary side-game events (ADR-0038).</summary>
+    public SideGamesState SideGames { get; init; } = new();
 
     public long Balance(string rewardType) =>
         Wallet.FirstOrDefault(b => string.Equals(b.RewardType, rewardType, StringComparison.Ordinal))?.Amount ?? 0;

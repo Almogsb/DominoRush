@@ -9,7 +9,7 @@
     "toppleCost": 0
   },
   "sequence": {
-    "maxTechnicalLength": 2000,
+    "maxTechnicalLength": 10000,
     "minimumQualifyingLength": 5
   },
   "progression": {
@@ -761,8 +761,8 @@
   },
   "caps": {
     "maxActivationDepth": 20,
-    "maxAbilityExecutions": 4000,
-    "maxRewardEvents": 20000
+    "maxAbilityExecutions": 20000,
+    "maxRewardEvents": 100000
   },
   "animation": {
     "normalTargetDurationMs": 4500,
@@ -1473,6 +1473,41 @@
       "minCoins": 500,
       "maxCoins": 5000
     }
+  },
+  "sideGames": {
+    "events": [
+      {
+        "id": "merge-lab-2026-12",
+        "gameId": "merge-lab",
+        "title": "Merge Lab",
+        "startsAt": "2026-12-15T00:00:00Z",
+        "endsAt": "2027-02-15T00:00:00Z",
+        "theme": "meadow"
+      }
+    ],
+    "games": [
+      {
+        "id": "merge-lab",
+        "title": "Merge Lab",
+        "kind": "Merge",
+        "startingSideTurns": 10,
+        "sideTurnsPerDominoTurn": 1,
+        "earn": {
+          "sideTurnsPerQualifyingTopple": 5,
+          "maxSideTurnsPerEvent": 500
+        },
+        "merge": {
+          "columns": 5,
+          "rows": 5,
+          "maxTier": 13,
+          "spawnPerAction": 8,
+          "turnsPerAction": 1,
+          "mergeTurnsPerAction": 0,
+          "topTierBonus": 500,
+          "dominoTurnsByTier": [0, 0, 1, 1, 2, 3, 5, 8, 13, 21, 34, 55, 89, 144]
+        }
+      }
+    ]
   }
 }
 

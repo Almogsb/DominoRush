@@ -800,7 +800,7 @@ public sealed class DevPlayerTools(GameContext context)
         return GameResult<DevPlayerView>.Ok(View(state));
     }
 
-    /// <summary>Adds turns to the dev wallet; raises capacity when the grant exceeds it.</summary>
+    /// <summary>Adds turns to the dev wallet; bonus turns may exceed capacity.</summary>
     public async Task<GameResult<DevPlayerView>> GrantTurnsAsync(string playerId, long expectedRevision, int amount, CancellationToken cancellationToken)
     {
         if (amount < 1 || amount > 10_000_000)
@@ -816,12 +816,11 @@ public sealed class DevPlayerTools(GameContext context)
         }
 
         var wallet = TurnMath.Regenerate(document.State.TurnWallet, context.Clock.UtcNow);
-        int current = (int)Math.Min(int.MaxValue, (long)wallet.Current + amount);
-        int capacity = Math.Max(wallet.Capacity, current);
+        var grantedWallet = TurnMath.Add(wallet, amount);
         var state = document.State with
         {
             Revision = document.State.Revision + 1,
-            TurnWallet = wallet with { Current = current, Capacity = capacity },
+            TurnWallet = grantedWallet,
         };
         InvariantGuard.Ensure(state);
         await context.Repository.SaveAsync(document with { State = state }, document.State.Revision, cancellationToken);

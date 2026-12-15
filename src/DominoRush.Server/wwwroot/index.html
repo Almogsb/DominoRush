@@ -1,15 +1,31 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light">
-  <meta name="theme-color" content="#1f5fc4">
+  <meta name="theme-color" content="#1f86ea">
+  <meta name="description" content="Stack dominoes, topple them, and chase the rush. A one-thumb domino game.">
+  <meta name="application-name" content="Domino Rush">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <title>Domino Rush - local prototype</title>
-  <link rel="stylesheet" href="/css/app.css">
-  <link rel="stylesheet" href="/css/dev-strip.css">
+  <meta name="apple-mobile-web-app-title" content="Domino Rush">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Domino Rush">
+  <meta property="og:title" content="Domino Rush">
+  <meta property="og:description" content="Stack dominoes, topple them, and chase the rush. A one-thumb domino game.">
+  <meta property="og:image" content="/icons/og-image.png">
+  <meta property="og:image:alt" content="The Domino Rush wordmark over the boardwalk and a tilted domino.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Domino Rush">
+  <meta name="twitter:description" content="Stack dominoes, topple them, and chase the rush.">
+  <meta name="twitter:image" content="/icons/og-image.png">
+  <title>Domino Rush</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icons/favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon-180.png">
+  <link rel="stylesheet" href="/css/app.css" fetchpriority="high">
   <link rel="stylesheet" href="/css/combos.css">
   <link rel="stylesheet" href="/css/progression.css">
   <link rel="stylesheet" href="/css/features.css">
@@ -20,9 +36,14 @@
   <link rel="stylesheet" href="/css/features/empire.css">
   <link rel="stylesheet" href="/css/features/season.css">
   <link rel="stylesheet" href="/css/layout.css">
-  <script type="module" src="/js/app.js"></script>
+  <script type="module" src="/js/app.js" fetchpriority="high"></script>
 </head>
 <body class="game">
+  <noscript>
+    <p class="noscript" data-i18n="status.noScript">
+      Domino Rush needs JavaScript to play. Turn it on in this browser and reload the page; nothing is lost.
+    </p>
+  </noscript>
   <!-- Portrait phone layout: one screen that never scrolls. Game panels open from the left rail and feature screens from
        the right rail as sheets over the game; only a sheet's own content may scroll. -->
   <header class="hud" aria-label="Player status">
@@ -138,7 +159,7 @@
     <div id="flash" class="flash" aria-hidden="true" hidden></div>
 
     <section class="controls" aria-label="Actions">
-      <button id="place-button" class="primary place" type="button" aria-describedby="place-hint"><span id="place-label" class="place-label">PLACE</span><span id="place-hint" class="place-hint">HOLD = AUTO</span></button>
+      <button id="place-button" class="primary place" type="button" aria-describedby="place-description"><span id="place-label" class="place-label">PLACE</span><span id="place-hint" class="place-hint" aria-hidden="true">HOLD = AUTO</span><span id="place-description" class="visually-hidden">Press to place one stone. Hold to place automatically.</span></button>
       <button id="topple-button" class="primary topple" type="button">TOPPLE</button>
       <fieldset class="modes" data-tip="Topple animation: normal, fast or skip. Results are the same">
         <legend class="visually-hidden">Animation</legend>
@@ -264,3 +285,5 @@
   <canvas id="fx-overlay" class="fx-overlay" aria-hidden="true"></canvas>
 </body>
 </html>
+
+

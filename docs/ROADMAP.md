@@ -1,8 +1,11 @@
-# Domino Rush roadmap
+﻿# Domino Rush roadmap
 
 This is the staged plan for continued development. `TASKS.md` is the historical, phase-by-phase
 execution record; this file is the forward-looking plan and the map to GitHub milestones and issues.
 The repository is the source of truth: `github.com/Almogsb/DominoRush` (private).
+
+GA execution and release gates live in `docs/GA_ROADMAP.md` (phases R0-R5, gates G0-G5, health score);
+the live management surface is the dashboard in `docs/dashboard/README.md` (`http://localhost:5086/`).
 
 ## Where the project stands (2026-12-09)
 
@@ -12,27 +15,55 @@ The repository is the source of truth: `github.com/Almogsb/DominoRush` (private)
   game.
 - The internal approval gate was withdrawn by the product owner on 2026-12-09. Development is
   open-world: public packages, services and tools are allowed under their own licenses.
-- The pinned .NET SDK 10.0.403 is installed and the full suite passes on it: **222/222**
+- The pinned .NET SDK 10.0.403 is installed and the full suite passes on it: **258/258 specs**
   (Release build, 0 warnings, 0 errors).
 - `scripts\approval-inventory.ps1` is now a dependency/hygiene inventory: 4/4 static checks and 5/5
   after a build (no packages, no secrets, runtime data ignored).
-- The file store is still the default; `--store sqlite` adds a single-host transactional store with the
+- The file store is still the default; `--store sqlite` adds a single-host transactional store with
+  the same contract (`REPO-10`, `DBR-02`) and keeps the audit ledger beside the data root (ADR-0022).
 - PostgreSQL is implemented for the shared pilot: `--store postgres`, `REPO-11`/`DBR-03`, a one-way
   file migration and pg_dump/pg_restore scripts (ADR-0023). The managed service remains an external step.
-  same contract (`REPO-10`, `DBR-02`) and keeps the audit ledger beside the data root (ADR-0022).
 - Config **v7** makes turn capacity unbounded and raises the per-run technical sequence cap to 2,000
   (ADR-0020). The economy now has no turn ceiling: capacity upgrades continue without end.
+- Config **v10** raises that per-run safety bound to 10,000 stones, the engine maximum, with matching
+  ability and reward caps (ADR-0032). A TOPPLE therefore has no practical turn limit.
+- Config **v11** adds the first temporary side game, Merge Lab (ADR-0038): a qualifying TOPPLE feeds
+  the side-turn wallet, the 5x5 merge board pays Domino turns, and the event window is two months.
 - The player-facing Replay control was removed. Saved runs still replay through the API for
   determinism and audit. The placed-stones strip stays compact and never opens on hover; the
   explicit **All stones** button opens the full grid and the strip scrolls sideways.
-- `scripts\scan-urls.ps1` passes: 288 text files scanned, 0 violations.
-- **v1.1.0** is published with signed-capable packages, 228/228 specs and a green CI.
+- `scripts\scan-urls.ps1` passes: 422 text files scanned, 0 violations.
+- **v1.2.0** is published with signed-capable packages and a green CI.
 - CI (`.github/workflows/verify.yml`) installs the pinned SDK and runs the same verification on every
   push and pull request. A `v*` tag builds and publishes a GitHub release with the zip and manifest
-  (`release` workflow); **v1.1.0** is published.
+  (`release` workflow); **v1.2.0** is published.
 - The old `PENDING` rows are implementation/deployment work, not blockers. The remaining work is
   deployment infrastructure (database, identity, DNS/TLS, host), open balance decisions and the
   optional content backlog.
+
+## World-class program (2026-12-14)
+
+The product blueprint in the plan file is executed as ordered work packages. A package starts only
+when the previous gate is green; every package adds specs, docs and a rollback note in the same
+change.
+
+| WP | Scope | Exit gate | Status |
+|---|---|---|---|
+| WP0 | Defects D-01..D-12: production branding, PWA, offline, caching, compression, theme, forced colours, a11y, docs | Every defect closed with a regression spec | Done - D-01..D-12 closed (D-01..D-05 by the WP2 BFF); Lighthouse installability and iOS splash art are external/manual |
+| WP1 | Governance: ADRs, architecture, threat model, doc regeneration | Decisions recorded and CI green | Done for ADR-0035..0037; rest with the packages |
+| WP2 | Vertical slice: server-side OIDC BFF, HttpOnly session, CSRF, Redis-ready store, bootstrap/session contract | AUTH-09..AUTH-16 and SEC-07/08 green; no token in JS | Done for the in-process store and stub provider; Redis adapter and the real tenant are external |
+| WP3 | Core game polish and retention | Board, economy and progression evidence | Planned |
+| WP4 | Cloud platform: Postgres, Redis, edge, observability, DR | Load and failover evidence | Planned (adapter done, managed services external) |
+| WP5 | Login, rate limits and abuse defence | Identity gate green | Planned |
+| WP6 | Mobile foundation: Capacitor, adapters, offline sync | Android pilot build | Planned (ADR-0036) |
+| WP7 | Store launch and publishing | Store review package | Planned (ADR-0037) |
+| WP8 | Live operations: events, telemetry, experimentation, support | Operations runbooks | Planned |
+| WP9 | Monetisation: store, IAP validation, economy safety | Receipt and refund evidence | Planned |
+| WP10 | Competitive and social systems | Post-launch track | Planned |
+
+Gates: **G1** vertical slice green and no P0 defect; **G2** 10,000 concurrent LOAD-01 on the managed
+stack; **G3** Android plus PWA pilot with retention data; **G4** store launch with IAP/refunds and
+support; **G5** live-operations season with an incident drill.
 
 ## Stages
 
@@ -47,7 +78,7 @@ Objective: make GitHub the source of truth and keep every push verified on the p
 |---|---|
 | #2 | Automated verification on every push (done: `verify` is green) |
 | #3 | Optional network-disconnected run (closed; the black-holed offline run is proven) |
-| - | SDK 10.0.403 installed locally and 222/222 specs green |
+| - | SDK 10.0.403 installed locally and 258/258 specs green |
 
 Exit criteria:
 - Every push to `main` runs build, specs, dependency inventory and URL scan. (done)
@@ -70,7 +101,8 @@ Exit criteria:
 
 Objective: turn the loopback pilot into a shared deployment. These are now implementation and
 operations tasks; the internal approval gate no longer applies. The storage work starts with
-`docs/STORAGE_ADAPTER_PLAN.md` and #21-#23.
+`docs/STORAGE_ADAPTER_PLAN.md` and #21-#23. The public-launch shape (host, Supabase, domain and the
+10,000-concurrent sizing) is `docs/global-launch.md`.
 
 | Issue | Work item |
 |---|---|
@@ -126,3 +158,13 @@ Exit criteria:
 - Every committed mutation stays idempotent, deterministic and audited.
 - The server remains authoritative; animation and UI never change an outcome.
 - Never commit secrets, player data, backups or `.env` files.
+
+
+
+
+
+
+
+
+
+

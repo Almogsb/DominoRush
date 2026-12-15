@@ -248,6 +248,8 @@ internal static class BattleSpecs
         Check.Equal("400 15 2", $"{after.Balance(Currencies.Coins)} {after.Balance(Currencies.Gems)} {after.Ledger.Count}", "10 Gems became 400 Coins once, as two transactions");
         Check.Ok(await world.Host.Economy.BuyGemPackAsync(world.PlayerId, world.NextKey("pack"), after.Revision, "coin-pouch", CancellationToken.None), "second pouch");
         Check.Fails(await world.Host.Economy.BuyGemPackAsync(world.PlayerId, world.NextKey("pack"), after.Revision + 1, "coin-pouch", CancellationToken.None), GameErrorCode.NotEnoughCurrency, "5 Gems left");
+        var refill = Check.Ok(await world.Host.Economy.BuyGemPackAsync(world.PlayerId, world.NextKey("pack"), world.State().Revision, "turn-refill", CancellationToken.None), "a turn pack at full capacity");
+        Check.Equal("10 40 30", $"{refill.TurnsGained} {refill.TurnWallet.Current} {refill.TurnWallet.Capacity}", "bonus turns exceed capacity");
         await ExpectAuditIntactAsync(world, world.PlayerId);
     }
 

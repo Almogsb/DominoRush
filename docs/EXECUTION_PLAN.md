@@ -12,6 +12,8 @@ Baseline: v0.7.1, 215/215 specs, CI green, release published, live servers at 50
 
 - [x] Open-world policy, CI, release workflow, live DEV/PRODUCTION/PILOT.
 - [x] v7 unbounded turns, replays removed, compact sequence panel.
+- [x] v10 raises the per-run sequence safety bound to 10,000 stones (ADR-0032).
+- [x] v11 side-game envelope + Merge Lab event, API and screen (ADR-0038).
 - [x] Quality recovery and 2.8 s TOPPLE cap; custom DEV amounts.
 - [x] Snapshot this plan on the GitHub board and keep each phase's issue updated.
 

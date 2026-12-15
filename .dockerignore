@@ -1,9 +1,20 @@
-﻿bin/
-obj/
+﻿# Build context for the server image: source and config only. Runtime data, secrets, tests, docs and
+# local build output never enter a layer.
+.git/
+.github/
+.vs/
+**/bin/
+**/obj/
 data/
+backups/
+data.before-restore-*/
+data.restoring-*/
 releases/
 .local-servers/
-.vs/
-.git/
+.env
+keys/
+tests/
+docs/
+*.md
 *.user
 *.suo

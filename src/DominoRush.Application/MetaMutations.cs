@@ -163,7 +163,8 @@ public sealed record MetaView(
     NotificationsView? Notifications,
     MachineView? Machine,
     EmpireView? Empire,
-    SeasonView? Season);
+    SeasonView? Season,
+    SideGamesView? SideGames);
 
 public static class MetaViews
 {
@@ -175,5 +176,6 @@ public static class MetaViews
             NotificationViews.Build(state, active, now),
             MachineViews.Build(state, active),
             EmpireViews.Build(state, active),
-            SeasonViews.Build(state, active, season, now));
+            SeasonViews.Build(state, active, season, now),
+            SideGameFeature.BuildView(state, active, now));
 }

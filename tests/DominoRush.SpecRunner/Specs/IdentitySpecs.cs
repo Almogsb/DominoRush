@@ -309,7 +309,7 @@ internal static class IdentitySpecs
         }
 
         // The header proves nothing, so it counts only from this machine.
-        var authenticator = new RequestAuthenticator(AuthMode.DevUsers, null, NullLogger.Instance);
+        var authenticator = new RequestAuthenticator(AuthMode.DevUsers, null, null, new FakeClock(TestWorld.Epoch), NullLogger.Instance);
         foreach (var (address, expected) in new[] { ("10.0.0.7", AuthReasons.Invalid), ("192.168.1.20", AuthReasons.Invalid), ("fd00::5", AuthReasons.Invalid), ("127.0.0.1", AuthReasons.Ok), ("::1", AuthReasons.Ok), ("::ffff:127.0.0.1", AuthReasons.Ok) })
         {
             var http = new DefaultHttpContext();
@@ -482,3 +482,4 @@ internal static class IdentitySpecs
 
     internal static long Revision(JsonObject boot) => boot["revision"]!.GetValue<long>();
 }
+

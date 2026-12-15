@@ -1,4 +1,4 @@
-# Architecture (Phases 0-5 + visual and animation system)
+﻿# Architecture (Phases 0-5 + visual and animation system)
 
 ## Layers
 
@@ -196,7 +196,7 @@ request -> security headers -> host filtering (InternalShared: exact --allowed-h
 - Combos (Phase 2, done): `ComboRules` between base rewards and caps, `combo:{id}:{tier}` rule ids in the ledger, `ComboBonus` timeline events presented by the existing director cue (ADR-0005).
 - Chain, Fire and Lightning (Phase 3, done): `ToppleEngine` runs the FIFO reaction queue after the combos, with `reaction:{event}` rule ids in the ledger, `ReactionBurst` records in the run and `ChainReaction` timeline events. The cue builder checks each event against the committed firings before it is presented (ADR-0007). A new reaction ability is a `KnownAbilities` id, its validator rule and its engine effect.
 - Charge, Perfect Topple and Legacy (Phase 4, done): `ProgressionStage` after the reaction engine, `ToppleRun.Progress` (run schema 4), player schema 3 with a migration on read, audited as `Upgrade` and `Loadout` (see "Phase 4: progression" below).
-- Database adapter (Phase 6, architecture done, adapter approval-gated): another `IGameRepository` that keeps the compare-and-swap contract of ADR-0011. It maps the "run first, state commit is the commit point" protocol onto one transaction (`docs/db/postgresql-schema.sql`) and must pass the REPO-09 conformance checks; DBR-01 proves two instances on one store.
+- Database adapter (Phase 6, architecture done, adapter approval-gated): another `IGameRepository` that keeps the compare-and-swap contract of ADR-0011. The documented target maps the "run first, state commit is the commit point" protocol onto one transaction (`docs/db/postgresql-schema.sql`); the current adapter still uses separate connections for the run insert and the state commit (G-31) and must pass the REPO-09 conformance checks and the G-31 work before it can claim that. DBR-01 proves two instances on one store.
 - Identity provider (Phase 6, validation done, provider approval-gated): an approved provider such as Microsoft Entra ID or Supabase Auth plugs in through start options (`--jwt-issuer`, `--jwt-audience`, `--jwt-keys` or `--jwt-hs256-secret-env`) and a browser sign-in client that hands tokens to `setTokenProvider` in `api.js`; the server side needs no change. A database adapter also implements `IPlayerDirectory` (ADR-0013).
 
 ## Phase 4: progression (ADR-0008, ADR-0009, ADR-0010)
@@ -224,3 +224,41 @@ Infrastructure  player document schema 3 (migrated when read), AuditBalances (ch
 - **Persistence**: new `PlayerState` members (`Inventory`, `LegacyLoadout`, `PerfectTarget`) and `Progression` members are `init` with defaults, so Phase 1-3 saves load; the idempotency log stores the progression responses (`capacity-upgrade`, `legacy-loadout`).
 - **Dev sandbox**: odds per level (`analysis.levels`), simulation at a chosen level with progression statistics, `POST /api/v1/dev/incentive` (at most 5,000 cycles) and the shortcuts `grant-charge`, `set-level`, `give-legacy`, `new-perfect-target` (revision checked, audited as `Other`), all only with `--dev`.
 - **Incentive simulation**: `IncentiveSimulator` plays seeded independent cycles of 100 stones per strategy in parallel with the real rules; `scripts/incentive-simulation.ps1` writes [economy-report.md](economy-report.md).
+
+## Program architecture (2026-12-14)
+
+The sections above describe the Phase 0-5 engine. This section maps the production program.
+
+### Modules
+
+- **Domain** stays pure (DOM-01). **Application** orchestrates use cases through the repository
+  contract and appends the audit ledger inside the commit protocol. **Infrastructure** implements
+  the stores, ledger, backups and key protection. **Server** owns HTTP, identity, static assets and
+  the PWA shell and never computes an outcome itself.
+
+### Identity and sessions (ADR-0035)
+
+- Modes: `dev-users` (loopback header, prototype/tests), `jwt` (Bearer, tooling) and `oidc`
+  (server-side authorization code + PKCE). `--auth oidc` is the product path.
+- In `oidc` the browser holds only an opaque HttpOnly session cookie; no token or refresh token
+  reaches JavaScript. Mutating cookie-authenticated requests need a double-submit CSRF header.
+- `ISessionStore` is the contract: in-process locally, Redis in production (rotation, revocation,
+  7-day rolling expiry). Dev-users and jwt requests are not cookie-based and need no CSRF.
+
+### Static delivery and the offline shell
+
+- `index.html` is served from a versioned map (D-07): every local `css`, `js`, `visual` and `icons`
+  reference gets `?v=<content hash>`; only the exact hash is `immutable`, everything else is
+  `no-cache`. HTML, `manifest.webmanifest`, `sw.js` and `offline.html` always revalidate.
+- Response compression is Brotli with a gzip fallback for text assets; images are never recompressed.
+- `sw.js` precaches the shell (versioned cache name), navigations are network-first with an
+  `offline.html` fallback, and `js/pwa.js` owns registration, update and install prompts. None of it
+  touches game state.
+
+### Invariants for a new package
+
+- Every package adds specs, a doc/ADR and a rollback note in the same change.
+- No CDN, runtime download or third-party script; no token, secret, subject or balance in the
+  repository, logs or the data directory (subject hashes only).
+- The server is authoritative; a client sends intents only. A failed optional component never fails
+  a committed mutation.

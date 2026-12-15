@@ -96,11 +96,9 @@ export default {
       button.disabled = true;
       try {
         const result = await host.intent(CLAIM_PATH);
-        const lost = result.turnsOffered - result.turnsGranted;
         const chest = result.chestName ? `${result.chestName}! ` : '';
-        const full = lost > 0 ? ` (turn wallet full: ${result.turnsGranted} of ${result.turnsOffered} turns fit)` : '';
         const given = describe(result.granted, result.turnsGranted) || 'nothing new';
-        host.toast(`${chest}Day ${result.day} gift: +${given}.${full}`, 'success');
+        host.toast(`${chest}Day ${result.day} gift: +${given}.`, 'success');
         if (result.streakReset) {
           host.toast('A new streak starts today.', 'info');
         } else if (result.graceDaysUsed > 0) {

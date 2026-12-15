@@ -1,0 +1,336 @@
+{
+    "schemaVersion":  1,
+    "meta":  {
+                 "project":  "Domino Rush",
+                 "baselineDate":  "2026-12-14",
+                 "baselineSpecs":  "256/256",
+                 "baselineSpecsNote":  "The planning draft used 229/229; parallel W0 moved the suite 238 -\u003e 240 -\u003e 256 while this pack was being built. The full offline wrapper passed 10 of 10 stages on 2026-12-15 with 256 of 256 specs, so this snapshot is verified. Count generation still belongs to scripts\\generate-doc-facts.ps1 and G0 (X-01); do not hand-edit a future count.",
+                 "config":  "v11 active (Merge Lab); v10 frozen; next commercial schema number is v12 (v11 was taken by ADR-0038 side games)",
+                 "gaRoadmap":  "docs/GA_ROADMAP.md",
+                 "rubric":  "docs/dashboard/HEALTH_SCORE.md",
+                 "owner":  "program lead (L0)",
+                 "dashboard":  "http://localhost:5086/",
+                 "statePath":  "C:\\DominoRush\\progress\\status.json"
+             },
+    "gaThresholds":  {
+                         "perDimension":  7.5,
+                         "overall":  8.5
+                     },
+    "dimensions":  [
+                       {
+                           "id":  "market",
+                           "labelHe":  "מוכנות לשוק",
+                           "labelEn":  "Market Readiness",
+                           "weight":  0.25,
+                           "score":  3.4,
+                           "confidence":  "medium",
+                           "summary":  "Core loop strong; no distribution, monetization, analytics or FTUE.",
+                           "topGaps":  [
+                                           "No store or compliance artifacts",
+                                           "No FTUE",
+                                           "No IAP, ads or receipt validation",
+                                           "No analytics or consent"
+                                       ],
+                           "criteria":  [
+                                            {
+                                                "id":  "M1",
+                                                "labelEn":  "Store \u0026 compliance artifacts",
+                                                "weight":  0.25,
+                                                "score":  3,
+                                                "evidence":  "docs/public-production.md runbooks only; no store listing, age gate or DSAR job"
+                                            },
+                                            {
+                                                "id":  "M2",
+                                                "labelEn":  "FTUE and first-session conversion",
+                                                "weight":  0.2,
+                                                "score":  4,
+                                                "evidence":  "Deep core loop (256-spec suite); no first-run tutorial (docs/parallel/README.md L3)"
+                                            },
+                                            {
+                                                "id":  "M3",
+                                                "labelEn":  "Monetization and fairness shell",
+                                                "weight":  0.2,
+                                                "score":  2,
+                                                "evidence":  "In-game Gem packs only; no purchase route in contracts/http-api.md; no real money"
+                                            },
+                                            {
+                                                "id":  "M4",
+                                                "labelEn":  "Analytics, consent and market measurement",
+                                                "weight":  0.2,
+                                                "score":  2,
+                                                "evidence":  "No telemetry code; vendors are named only; DEC-08 open (docs/parallel/DECISIONS.md)"
+                                            },
+                                            {
+                                                "id":  "M5",
+                                                "labelEn":  "Craft, accessibility and localization",
+                                                "weight":  0.15,
+                                                "score":  7,
+                                                "evidence":  "docs/UI_STYLE_GUIDE.md and A11Y-05/06; no i18n, no blind panel"
+                                            }
+                                        ],
+                           "summaryHe":  "הלולאה חזקה; אין הפצה, מסחור, אנליטיקה או FTUE.",
+                           "topGapsHe":  [
+                                             "אין ארטיפקטים לחנות ולציות",
+                                             "אין FTUE",
+                                             "אין IAP, פרסומות או אימות קבלות",
+                                             "אין אנליטיקה או הסכמה"
+                                         ]
+                       },
+                       {
+                           "id":  "code",
+                           "labelHe":  "איכות קוד",
+                           "labelEn":  "Code Quality",
+                           "weight":  0.25,
+                           "score":  6.23,
+                           "confidence":  "high",
+                           "summary":  "Strong deterministic domain and verification; contract, typing and doc-integrity gaps.",
+                           "topGaps":  [
+                                           "No generated client or contract tests yet",
+                                           "No JS lint or checkJs",
+                                           "X-07 inline-auth claim still open"
+                                       ],
+                           "criteria":  [
+                                            {
+                                                "id":  "C1",
+                                                "labelEn":  "Build/CI determinism and supply hygiene",
+                                                "weight":  0.2,
+                                                "score":  9,
+                                                "evidence":  "STATUS.md; scripts/offline-check.ps1 7/7; CI green; no SBOM or signed-release verification"
+                                            },
+                                            {
+                                                "id":  "C2",
+                                                "labelEn":  "Test depth and domain invariants",
+                                                "weight":  0.2,
+                                                "score":  7,
+                                                "evidence":  "256/256 specs verified 2026-12-15 (offline wrapper 10/10); 31 browser cases; no contract tests (CTR-01)"
+                                            },
+                                            {
+                                                "id":  "C3",
+                                                "labelEn":  "Architecture and seams",
+                                                "weight":  0.25,
+                                                "score":  6.5,
+                                                "evidence":  "Strong domain; contracts/api.openapi.yaml 0.1 draft, generated client pending PX-03; multi-purpose server files"
+                                            },
+                                            {
+                                                "id":  "C4",
+                                                "labelEn":  "Static analysis, typing, complexity budgets",
+                                                "weight":  0.15,
+                                                "score":  4,
+                                                "evidence":  "No JS lint or checkJs (DEC-02 open); the client entry points are still very large"
+                                            },
+                                            {
+                                                "id":  "C5",
+                                                "labelEn":  "Docs/source-of-truth integrity",
+                                                "weight":  0.2,
+                                                "score":  4,
+                                                "evidence":  "X-01 closed for current claims by generate-doc-facts.ps1; X-07 inline-auth claim open; style-guide cross-links stale"
+                                            }
+                                        ],
+                           "summaryHe":  "דומיין דטרמיניסטי ובדיקות חזקות; פערי חוזה, טיפוסים ואיכות תיעוד.",
+                           "topGapsHe":  [
+                                             "אין לקוח מחולל או בדיקות חוזה",
+                                             "אין JS lint או checkJs",
+                                             "טענת X-07 על auth inline עדיין פתוחה"
+                                         ]
+                       },
+                       {
+                           "id":  "velocity",
+                           "labelHe":  "קצב פיתוח",
+                           "labelEn":  "Development Velocity",
+                           "weight":  0.25,
+                           "score":  6.0,
+                           "confidence":  "medium",
+                           "summary":  "High throughput and active parallel work; GA gates and external inputs still open.",
+                           "topGaps":  [
+                                           "G0 not passed",
+                                           "DEC-01/02/03/08 open",
+                                           "No tenant, DNS/TLS, host or signing certificate"
+                                       ],
+                           "criteria":  [
+                                            {
+                                                "id":  "V1",
+                                                "labelEn":  "Gate and milestone burn-down",
+                                                "weight":  0.25,
+                                                "score":  5.5,
+                                                "evidence":  "M1 done; W0 in progress; G0 not passed (docs/parallel/gates/G0.md)"
+                                            },
+                                            {
+                                                "id":  "V2",
+                                                "labelEn":  "Delivery throughput and release cadence",
+                                                "weight":  0.2,
+                                                "score":  8,
+                                                "evidence":  "v1.2.0 shipped; 258/258 specs verified; parallel W0 enablers landed"
+                                            },
+                                            {
+                                                "id":  "V3",
+                                                "labelEn":  "Decision latency and scope discipline",
+                                                "weight":  0.2,
+                                                "score":  5.5,
+                                                "evidence":  "DEC-01/02/03/08 open; a large uncommitted W0 working set"
+                                            },
+                                            {
+                                                "id":  "V4",
+                                                "labelEn":  "Verification and evidence culture",
+                                                "weight":  0.15,
+                                                "score":  7.5,
+                                                "evidence":  "CI and offline-check enforced; gate evidence bundle defined (docs/parallel/gates/)"
+                                            },
+                                            {
+                                                "id":  "V5",
+                                                "labelEn":  "External blocker exposure",
+                                                "weight":  0.2,
+                                                "score":  4,
+                                                "evidence":  "No tenant, DNS/TLS, host or signing certificate provisioned; blocks R1 and later"
+                                            }
+                                        ],
+                           "summaryHe":  "תפוקה גבוהה ועבודה מקבילה; שערי GA וקלטים חיצוניים עדיין פתוחים.",
+                           "topGapsHe":  [
+                                             "G0 לא עבר",
+                                             "החלטות DEC-01/02/03/08 פתוחות",
+                                             "אין tenant, DNS/TLS, host או תעודת חתימה"
+                                         ]
+                       },
+                       {
+                           "id":  "ops",
+                           "labelHe":  "מוכנות תפעולית",
+                           "labelEn":  "Operational Readiness",
+                           "weight":  0.25,
+                           "score":  3.5,
+                           "confidence":  "medium",
+                           "summary":  "Local backup and release tooling exist; no observability, scale or drill proof.",
+                           "topGaps":  [
+                                           "No metrics, tracing or meaningful health probe",
+                                           "No restore or DR drill",
+                                           "LOAD-01 is 50 users, not 10k",
+                                           "No DAST, pen test or SBOM"
+                                       ],
+                           "criteria":  [
+                                            {
+                                                "id":  "O1",
+                                                "labelEn":  "Observability and SLOs",
+                                                "weight":  0.2,
+                                                "score":  2,
+                                                "evidence":  "No OTEL or metrics; /health never probes database or disk"
+                                            },
+                                            {
+                                                "id":  "O2",
+                                                "labelEn":  "Resilience and DR proof",
+                                                "weight":  0.2,
+                                                "score":  5,
+                                                "evidence":  "Backup/restore scripts and a chained audit exist; no drill evidence"
+                                            },
+                                            {
+                                                "id":  "O3",
+                                                "labelEn":  "Scale and capacity proof",
+                                                "weight":  0.25,
+                                                "score":  2,
+                                                "evidence":  "LOAD-01 is a 50-user local run; whole-document JSONB writes; file audit and identities"
+                                            },
+                                            {
+                                                "id":  "O4",
+                                                "labelEn":  "Security operations",
+                                                "weight":  0.2,
+                                                "score":  5,
+                                                "evidence":  "CSP, headers, audit and signing; no DAST, pen test, SBOM or IR runbook"
+                                            },
+                                            {
+                                                "id":  "O5",
+                                                "labelEn":  "Release, incident, support and cost operations",
+                                                "weight":  0.15,
+                                                "score":  4,
+                                                "evidence":  "Docker/Caddy/compose/rollback scripts; no canary drill, on-call, support SLA or cost model"
+                                            }
+                                        ],
+                           "summaryHe":  "כלי גיבוי ושחרור קיימים; אין הוכחת observability, קנה מידה או תרגול.",
+                           "topGapsHe":  [
+                                             "אין מטריקות, tracing או health משמעותי",
+                                             "אין תרגיל שחזור או DR",
+                                             "LOAD-01 הוא 50 משתמשים, לא 10k",
+                                             "אין DAST, pen test או SBOM"
+                                         ]
+                       }
+                   ],
+    "overall":  4.78,
+    "band":  "early",
+    "history":  [
+                    {
+                        "date":  "2026-12-14",
+                        "gate":  "baseline",
+                        "overall":  4.78,
+                        "market":  3.4,
+                        "code":  6.23,
+                        "velocity":  6.0,
+                        "ops":  3.5
+                    }
+                ],
+    "roadmap":  {
+                    "phases":  [
+                                   {
+                                       "id":  "R0",
+                                       "gate":  "G0",
+                                       "labelHe":  "אמת וחוזים",
+                                       "labelEn":  "Truth \u0026 contracts",
+                                       "status":  "active",
+                                       "exit":  "Counts generated; X-01..X-09 closed; OpenAPI v1 approved; CODEOWNERS; dashboard live",
+                                       "preview":  "Dashboard live on :5086 with baseline score and roadmap; desktop/360 shots in the gallery; current game modes captured",
+                                       "exitHe":  "הספירות מחוללות, הפערים סגורים, החוזה מאושר, הבעלויות חתומות והדשבורד חי",
+                                       "previewHe":  "הדשבורד חי על :5086 עם ציון הבסיס ומפת הדרכים; צילומי דסקטופ/360 בגלריה; מצבי המשחק הנוכחיים מצולמים"
+                                   },
+                                   {
+                                       "id":  "R1",
+                                       "gate":  "G1",
+                                       "labelHe":  "אמון ומעטפת",
+                                       "labelEn":  "Trust \u0026 shell",
+                                       "status":  "todo",
+                                       "exit":  "AUTH-09..14 green; installable PWA under real CSP; contract CI; budgeted asset pipeline; staging up",
+                                       "preview":  "Installable PWA opened from the home screen on a real Android device; hardened shell screens; auth-under-CSP recording",
+                                       "exitHe":  "האימות ירוק, PWA מותקן תחת CSP, CI לחוזה, pipeline נכסים ו-staging פעיל",
+                                       "previewHe":  "PWA מותקן מהמסך הביתי במכשיר Android אמיתי; מסכי המעטפת המוקשחים; הקלטת auth תחת CSP"
+                                   },
+                                   {
+                                       "id":  "R2",
+                                       "gate":  "G2",
+                                       "labelHe":  "פרוסת מסחר לשחק",
+                                       "labelEn":  "Playable commercial slice",
+                                       "status":  "todo",
+                                       "exit":  "Guest to account to FTUE to purchase to social E2E; receipt idempotency; a11y/visual baselines; p95 evidence",
+                                       "preview":  "FTUE played end-to-end by a new player (\u003c= 20 s to first topple); one sandbox purchase; guest-to-account flow",
+                                       "exitHe":  "מסע שלם מאורח לרכישה ולפעולה חברתית, קבלות אידמפוטנטיות ובסיסי איכות",
+                                       "previewHe":  "FTUE משוחק מקצה לקצה על ידי שחקן חדש (עד 20 שניות לטופל הראשון); רכישת sandbox אחת; זרימת אורח לחשבון"
+                                   },
+                                   {
+                                       "id":  "R3",
+                                       "gate":  "G3",
+                                       "labelHe":  "לולאה מסחרית",
+                                       "labelEn":  "Commercial loop",
+                                       "status":  "todo",
+                                       "exit":  "Economy simulation; sandbox purchases; red-team pass; store dry run; budgets met",
+                                       "preview":  "Full shop/pass/social/settings screens; motion/audio reel; error/offline/update states; store dry-run screenshots",
+                                       "exitHe":  "סימולציית כלכלה, רכישות sandbox, red-team, dry run לחנות ותקציבים",
+                                       "previewHe":  "מסכי חנות/פס/חברתי/הגדרות מלאים; ריל תנועה ואודיו; מצבי שגיאה/offline/עדכון; צילומי dry run לחנות"
+                                   },
+                                   {
+                                       "id":  "R4",
+                                       "gate":  "G4",
+                                       "labelHe":  "חנות וקנה מידה",
+                                       "labelEn":  "Store \u0026 scale",
+                                       "status":  "todo",
+                                       "exit":  "Play staged rollout; TestFlight approval; 10k-CCU ladder; restore/DR drill; cost dashboard",
+                                       "preview":  "Store listing previews, TestFlight build, staged-rollout dashboard, 10k-CCU graph, restore/DR drill screenshots",
+                                       "exitHe":  "rollout מדורג, TestFlight, סולם 10k, תרגיל שחזור ודשבורד עלויות",
+                                       "previewHe":  "תצוגות חנות, build ל-TestFlight, דשבורד rollout מדורג, גרף 10k CCU, צילומי תרגיל שחזור/DR"
+                                   },
+                                   {
+                                       "id":  "R5",
+                                       "gate":  "G5",
+                                       "labelHe":  "השקה ותפעול חי",
+                                       "labelEn":  "GA launch \u0026 live ops",
+                                       "status":  "todo",
+                                       "exit":  "Blueprint metric bands; zero P0/P1; on-call/rollback proven; health score at GA thresholds",
+                                       "preview":  "Live GA build, live-ops drill recording, support/refund run-through, first-week SLO dashboard",
+                                       "exitHe":  "יעדי הבלופרינט, אפס P0/P1, on-call ו-rollback מוכחים וציון הבריאות ביעד",
+                                       "previewHe":  "build GA חי, הקלטת תרגיל live-ops, מעבר תמיכה/החזרים, דשבורד SLO לשבוע הראשון"
+                                   }
+                               ]
+                }
+}

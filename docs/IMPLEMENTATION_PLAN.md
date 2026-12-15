@@ -304,6 +304,7 @@ Implemented on 2026-12-08: built-in authentication (`--auth local|dev-users|jwt`
 | HOST-02 | 8.5, 11.4 | `InternalShared` behind a trusted proxy: other peers 403, plain HTTP at the proxy 403, forwarded HTTPS 200 with HSTS, a foreign `Host` 400, no dev or admin endpoints | SpecRunner (HTTP) |
 | HOST-03 | 8.5, 11.4 | `InternalShared` with its own TLS certificate: HTTPS with HSTS and host filtering by the configured names | SpecRunner (HTTPS) |
 | HOST-04 | 11.3, 14 | Per-identity rate limiting: 429 with `Retry-After` and a structured error; other identities, health and static files unaffected | SpecRunner (HTTP) |
+| HOST-05 | 11.4, 14 | `DOMINORUSH_*` environment settings form the same fail-closed options as the command line, the command line wins, and `DOMINORUSH_RNG_KEY` supplies the random key without a key file | SpecRunner |
 | LOAD-01 | 13.8, 14 | 50 concurrent dev-user players (2x the 25-player pilot) bootstrap, PLACE and TOPPLE over HTTP: no 5xx or lost update, every audit ledger verifies, latency percentiles recorded | SpecRunner (HTTP) |
 
 Phase 6 identity files:
@@ -312,10 +313,10 @@ Phase 6 identity files:
 |---|---|---|
 | `src/DominoRush.Application/Identity.cs` | `IPlayerDirectory` port (insert-if-absent binding), provider ids, subject hash, `EnsurePlayer` | AUTH-07, SEC-06 |
 | `src/DominoRush.Infrastructure` (`FilePlayerDirectory`) | `data\identities\{provider}\{subjectHash}.json`, atomic create-only bindings, fail closed on damage | AUTH-07 |
-| `src/DominoRush.Server` | `--host-mode` and `--auth` validation, built-in JWT validator, dev users, per-request player resolution, rate limiting, TLS, trusted proxy, HSTS | AUTH-01..06, SEC-06, HOST-01..04 |
+| `src/DominoRush.Server` | `--host-mode` and `--auth` validation, built-in JWT validator, dev users, per-request player resolution, rate limiting, TLS, trusted proxy, HSTS, `DOMINORUSH_*` environment configuration | AUTH-01..06, SEC-06, HOST-01..05 |
 | `src/DominoRush.Server/wwwroot/js/api.js`, the game page's Player field | `setDevUser`, `setTokenProvider` (tokens in memory), retry after `expired` and 429 with the same idempotency key | AUTH-05, HOST-04 |
 | `run-pilot-server.cmd` | Local multi-player pilot on port 5082 with `dev-users` and `data\pilot` | - |
-| `tests/DominoRush.SpecRunner` | AUTH, SEC-06, HOST and LOAD specs | AUTH-01..07, SEC-06, HOST-01..04, LOAD-01 |
+| `tests/DominoRush.SpecRunner` | AUTH, SEC-06, HOST and LOAD specs | AUTH-01..07, SEC-06, HOST-01..05, LOAD-01 |
 | `docs/internal-shared.md`, `docs/adr/0013-identity-and-internal-shared-host.md` | How to run the modes and the decision record | - |
 
 ## 4. File-by-file plan

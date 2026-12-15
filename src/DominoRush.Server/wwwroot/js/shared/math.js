@@ -1,3 +1,4 @@
+// @ts-check
 // Deterministic math helpers shared by the presentation layer and the rendering adapters.
 // Nothing here reads a clock or a global random source: visuals that need variation use a seeded
 // stream, so a saved run replays with exactly the same look.

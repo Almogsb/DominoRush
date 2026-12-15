@@ -1,3 +1,4 @@
+// @ts-check
 // Color helpers for theme colors. Results are cached because Canvas 2D takes colors as strings and
 // the renderer asks for the same few shades every frame.
 

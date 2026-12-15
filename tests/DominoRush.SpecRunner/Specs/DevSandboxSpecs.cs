@@ -21,7 +21,7 @@ internal static class DevSandboxSpecs
         Check.True(report.IsValid, "config/dev/game-config.dev.json: " + ConfigCases.Format(report.Issues));
         Check.Equal(DevSandbox.ConfigVersion, config!.ConfigVersion, "dev config version");
         Check.False(ConfigCases.Repo.Versions.Contains(DevSandbox.ConfigVersion), "the normal server never installs the dev config");
-        Check.Equal("v9", ConfigCases.Repo.Active.ConfigVersion, "active game config");
+        Check.Equal("v11", ConfigCases.Repo.Active.ConfigVersion, "active game config");
 
         var normal = ServerOptions.FromArgs([]);
         var dev = ServerOptions.FromArgs(["--dev"]);
@@ -104,7 +104,7 @@ internal static class DevSandboxSpecs
 
         var coins = first.RewardsPerTopple.Single(r => r.RewardType == "Coins");
         Check.True(Math.Abs(coins.Average - coins.ExpectedAverage) < coins.ExpectedAverage * 0.03, $"Coins per topple {coins.Average} vs expected {coins.ExpectedAverage}");
-        Check.True(DevSimulator.CheckRequest(config, new DevSimulationRequest(1, 501, 1)) is not null, "longer than maxTechnicalLength is refused");
+        Check.True(DevSimulator.CheckRequest(config, new DevSimulationRequest(1, config.Sequence.MaxTechnicalLength + 1, 1)) is not null, "longer than maxTechnicalLength is refused");
         Check.True(DevSimulator.CheckRequest(config, new DevSimulationRequest(10_000, 500, 1)) is not null, "unbounded work is refused");
 
         // With combos (v2) the exact analysis still covers the base part; combos come on top and are all reported.
@@ -237,7 +237,7 @@ internal static class DevSandboxSpecs
             var placedRevision = placed["player"]!["revision"]!.GetValue<long>();
             var granted = JsonNode.Parse((await PostJsonAsync(server, "/api/v1/dev/player/grant-turns", string.Create(CultureInfo.InvariantCulture, $"{{\"expectedRevision\":{placedRevision},\"amount\":100}}"))).Body)!;
             Check.Equal(100, granted["turnWallet"]!["current"]!.GetValue<int>(), "an arbitrary turn grant is applied");
-            Check.Equal(100, granted["turnWallet"]!["capacity"]!.GetValue<int>(), "capacity grows to hold the grant");
+            Check.Equal(30, granted["turnWallet"]!["capacity"]!.GetValue<int>(), "the grant does not change capacity");
             Check.Equal(409, (await PostJsonAsync(server, "/api/v1/dev/player/grant-turns", string.Create(CultureInfo.InvariantCulture, $"{{\"expectedRevision\":{placedRevision},\"amount\":100}}"))).Status, "a repeated grant is refused");
             var boot = await server.BootstrapAsync();
             shortcutStones = boot["activeSequence"]!["stones"]!.AsArray().Select(s => s!["definitionId"]!.GetValue<string>()).ToList();

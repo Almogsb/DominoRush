@@ -1,3 +1,4 @@
+// @ts-check
 // Particle data format shared by the presentation layer (which writes particle pools) and rendering
 // adapters (which read them). Particles store small indices; these tables resolve them.
 

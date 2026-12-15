@@ -1,4 +1,4 @@
-# AGENTS.md - Domino Rush
+﻿# AGENTS.md - Domino Rush
 
 ## Project
 
@@ -33,7 +33,7 @@ Full verification (also what CI runs):
 powershell -ExecutionPolicy Bypass -File scripts\offline-check.ps1
 ```
 
-Expected: dependency inventory 4/4 and 5/5, 228/228 specs, URL scan 0 violations.
+Expected: dependency inventory 4/4 and 5/5, 258/258 specs, URL scan 0 violations.
 
 The database specs `REPO-11`, `DBR-03` and `REPO-13` skip unless `DOMINORUSH_POSTGRES` names a
 throwaway test database (for example `Host=127.0.0.1;Port=55432;Username=postgres;Database=dominorush_test`);
@@ -63,3 +63,10 @@ store by default and on PostgreSQL when the same variable is set (it resets thos
 - Economy values live in versioned config; a released config version is frozen.
 - A balance or feature change ships as a new `config/game-config.vN.json`.
 - Map work to an issue and a spec before coding. Update `STATUS.md` when the state changes.
+
+
+
+
+
+
+

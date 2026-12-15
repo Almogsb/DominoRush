@@ -113,8 +113,8 @@ internal static class DailySpecs
         await ExpectIntactAsync(world);
     }
 
-    [Spec("DAY-05", "Gift turns settle regeneration first and fill only the free room: the wallet never exceeds capacity and the answer reports what was given")]
-    public static async Task TurnsNeverExceedCapacity()
+    [Spec("DAY-05", "Gift turns settle regeneration first and are added in full even above capacity: the answer reports what was given")]
+    public static async Task TurnsMayExceedCapacity()
     {
         using var world = TestWorld.Create(ConfigEdit.UseV5);
         world.Clock.Set(Noon);
@@ -126,7 +126,7 @@ internal static class DailySpecs
             TurnWallet = wallet with { Current = wallet.Capacity - 10, LastRegenerationAt = Noon.AddSeconds(-4 * interval) },
         });
         var answer = Check.Ok(await ClaimAsync(world), "day 2 (5 turns) after 4 regenerated turns");
-        Check.Equal("5 5", $"{answer.TurnsOffered} {answer.TurnsGranted}", "room for all 5 turns");
+        Check.Equal("5 5", $"{answer.TurnsOffered} {answer.TurnsGranted}", "all 5 turns are given");
         Check.Equal(wallet.Capacity - 1, world.State().TurnWallet.Current, "6 free after regeneration, 5 given");
         Check.Equal(Noon, world.State().TurnWallet.LastRegenerationAt, "regeneration settled before the gift");
 
@@ -135,8 +135,8 @@ internal static class DailySpecs
         world.Clock.Advance(TimeSpan.FromDays(1));
         await EditAsync(world, s => s with { TurnWallet = s.TurnWallet with { Current = s.TurnWallet.Capacity - 3, LastRegenerationAt = world.Clock.UtcNow } });
         answer = Check.Ok(await ClaimAsync(world), "day 4 (10 turns) with 3 free");
-        Check.Equal("10 3", $"{answer.TurnsOffered} {answer.TurnsGranted}", "only the free room");
-        Check.Equal(world.State().TurnWallet.Capacity, world.State().TurnWallet.Current, "exactly full");
+        Check.Equal("10 10", $"{answer.TurnsOffered} {answer.TurnsGranted}", "the gift adds all 10 turns");
+        Check.Equal(world.State().TurnWallet.Capacity + 7, world.State().TurnWallet.Current, "the bonus leaves the wallet above capacity");
         Check.Equal(answer.TurnWallet.Current, world.State().TurnWallet.Current, "the answer shows the wallet");
         await ExpectIntactAsync(world);
     }

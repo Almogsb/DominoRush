@@ -1,6 +1,6 @@
 ﻿# Game rules implemented in Phases 1 to 4
 
-All numbers are prototype values, not final balance. `config/game-config.v9.json` is the active version. The sections up to "Config versions" describe Phases 1 to 4 with the v4 values. v5 adds endless levels, Legacy cards and the portrait screen; v6 adds level-up rewards, stone tiers and higher Machine caps; v7 removes the turn-capacity ceiling and raises the technical sequence cap to 2,000; v8 adds live event windows; v9 adds a disabled Splitter MVP. Their defaults are in `docs/DECISIONS_AND_ASSUMPTIONS.md` and `docs/BALANCING_TODO.md`.
+All numbers are prototype values, not final balance. `config/game-config.v11.json` is the active version. The sections up to "Config versions" describe Phases 1 to 4 with the v4 values. v5 adds endless levels, Legacy cards and the portrait screen; v6 adds level-up rewards, stone tiers and higher Machine caps; v7 removes the turn-capacity ceiling; v8 adds live event windows; v9 adds a disabled Splitter MVP; v10 raises the per-run sequence safety bound from 2,000 to 10,000 stones; v11 adds the Merge Lab side-game event. Their defaults are in `docs/DECISIONS_AND_ASSUMPTIONS.md` and `docs/BALANCING_TODO.md`.
 
 These versions stay installed so that sequences and replays started with them keep their values (ADR-0006):
 - `game-config.v1.json`: no Wild, no combos; Gold 70, Gem 20, Mystery 10.
@@ -18,7 +18,8 @@ These versions stay installed so that sequences and replays started with them ke
 | TOPPLE cost | 0 (validator enforces 0) |
 
 - `newTurns = floor(elapsed / interval)`; the anchor `lastRegenerationAt` moves by whole intervals only (no drift).
-- Turns never exceed capacity. A clock that moves backwards gives no credit and changes nothing.
+- Capacity is the regeneration target, not a hard cap: a bonus (daily gift, Gem pack, quest or dev grant) adds its turns in full and may leave the wallet above capacity. Free regeneration adds only while below capacity and never reduces a bonus balance; `nextTurnAt` is null at or above capacity.
+- A clock that moves backwards gives no credit and changes nothing.
 - Regeneration is computed when read and persisted only by a mutation.
 
 ## Stones (v3 catalog)
@@ -117,13 +118,28 @@ The server returns one canonical timeline in integer milliseconds:
 
 The browser presents that timeline. It adds a camera reveal, the stones' visual powers, beams from each reaction to its targets, one banner at a time for combos and for chains two or more levels deep, and a finale, all timed from the visual theme. It offers **Normal**, **Fast** (40% of the Normal duration) and **Skip** (summary at once; the default when `prefers-reduced-motion` is set). The mode never changes the outcome or the rewards shown. See [VISUAL_ARCHITECTURE.md](VISUAL_ARCHITECTURE.md).
 
+## Side games (v11)
+
+A side game is a temporary event with its own turn wallet and progress. The first is **Merge Lab**
+(48 h to 60 d windows are supported by config; v11 runs a two-month event):
+
+- A qualifying TOPPLE grants `sideTurnsPerQualifyingTopple` side turns (5 in v11), capped per event
+  (`maxSideTurnsPerEvent`, 500). Starting side turns are 10.
+- The player may also exchange Domino turns for side turns; v11 exchanges 1:1.
+- `spawn` costs one side turn and places a batch of tier-1 pieces (`spawnPerAction`, 8).
+- `merge` is free and combines two equal pieces into the next tier. Tier 2..13 pay the configured
+  Domino turns (1, 1, 2, 3, 5, 8, 13, 21, 34, 55, 89, 144); reaching tier 13 pays a 500-turn bonus
+  and completes the run.
+- Side turns are event-scoped and do not regenerate. The board is deterministic: no randomness,
+  and the server owns every result. `docs/SIDE_GAMES_AND_EVENTS.md` is the full envelope and roadmap.
+
 ## Config versions
 
 A balance change is a new file and version (for example `game-config.v5.json`). A version that sequences were already built with must not be edited in place: the server refuses to start and says so. Started sequences finish with the exact values they were built with (ADR-0006). Try values first in the dev sandbox (`run-dev-server.cmd`).
 
-## Phase 4: progression (config v4; v9 active)
+## Phase 4: progression (config v4; v11 active)
 
-Phase 4 implements Topple Charge, levels and unlocks, capacity upgrades, Perfect Topple, Legacy items, the Freeze, Magnet and Legacy stones and the Topple Multiplier. `config/game-config.v9.json` (v4 plus endless progression, level-up/tier values, unbounded turns, event windows and the Splitter MVP) is the active version; v1 to v8 stay installed and unchanged. With v9 the flags `toppleCharge`, `perfectTopple`, `legacy`, `capacityUpgrades` and `toppleMultiplier` are `true`. Reasons and details: ADR-0008, ADR-0009, ADR-0010, ADR-0015, ADR-0019, ADR-0020, ADR-0027 and ADR-0031. Balance evidence: [economy-report.md](economy-report.md).
+Phase 4 implements Topple Charge, levels and unlocks, capacity upgrades, Perfect Topple, Legacy items, the Freeze, Magnet and Legacy stones and the Topple Multiplier. `config/game-config.v11.json` (v4 plus endless progression, level-up/tier values, unbounded turns, event windows, the Splitter MVP, the raised sequence safety bound and the Merge Lab side game) is the active version; v1 to v10 stay installed and unchanged. With v11 the flags `toppleCharge`, `perfectTopple`, `legacy`, `capacityUpgrades` and `toppleMultiplier` are `true`. Reasons and details: ADR-0008, ADR-0009, ADR-0010, ADR-0015, ADR-0019, ADR-0020, ADR-0027, ADR-0031, ADR-0032 and ADR-0038. Balance evidence: [economy-report.md](economy-report.md).
 
 ### Only a qualifying TOPPLE progresses
 
@@ -206,7 +222,7 @@ Nothing in v5 has a last level. Every step still costs more, or adds a little le
 
 - **Levels.** After level 4 (350 lifetime Charge) each level needs 100 more Charge than the step before: level 5 at 650, 6 at 1,050, 7 at 1,550, ... (`progression.levelCurve`: 300, +100).
 - **Topple Multiplier.** The cap is x1.50 at level 1 and rises by 1% per level (x1.53 at level 4, x2.49 at level 100; `multiplier.maxBonusPerLevelBasisPoints` 100). The multiplier still rises +2% per qualifying TOPPLE with a combo, up to the cap of the level the TOPPLE reaches, and never decreases.
-- **Turn capacity.** From v7 there is no ceiling: capacity upgrades continue without end, each costing 20 Charge more than the last. Turns also regenerate without end; capacity is only how many can be banked at once. The technical sequence cap is 2,000 stones per run (a safety bound, not an economy limit).
+- **Turn capacity.** From v7 there is no ceiling: capacity upgrades continue without end, each costing 20 Charge more than the last. Turns also regenerate without end; capacity is only how many can be banked by regeneration. Bonus turns from gifts, packs or quests may exceed it, and free regeneration resumes only once the wallet falls below capacity (ADR-0033). From v10 the per-run sequence safety bound is 10,000 stones (an engine limit, not an economy limit).
 - **Legacy cards.** A card helps only while it is in one of the 3 slots (the first PLACE locks them). A Legacy stone in a qualifying TOPPLE reveals a card: a new card at level 1, or a copy of one you own. Level L needs L copies for level L+1, and the copies are used up. Levels never end, and copies never become Charge.
 - **Level-up rewards (v6, ADR-0019).** Reaching level L pays 100 + 50 x (L - 1) Coins and 2 Gems, once, in the TOPPLE that reaches it (level 2: 150 Coins, level 100: 5,050 Coins), and refills the turns to capacity. A TOPPLE that crosses several levels pays each of them.
 - **Stone tiers (v6, ADR-0019).** Every 5 levels the stones reach the next tier (tier 2 at level 6, tier 3 at level 11, ...). Each tier above 1 adds 10% of the sequence's own Coins at every TOPPLE, shown as a "Stone tier" bonus. The Level sheet shows the next levels as a road with their rewards and tiers.

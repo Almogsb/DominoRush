@@ -38,6 +38,19 @@ Invoke-Stage 'Dependency inventory (static)' 'scripts\approval-inventory.ps1' {
     & (Join-Path $PSScriptRoot 'approval-inventory.ps1') -Root $root
 }
 
+# Source-derived facts, the contract pack and the layer graph need no build, so drift fails before the long stages (PX-01/PX-03/PX-04).
+Invoke-Stage 'Architecture fitness' 'scripts\check-architecture.ps1' {
+    & powershell -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'check-architecture.ps1') -Root $root
+}
+
+Invoke-Stage 'Documentation facts' 'scripts\generate-doc-facts.ps1 -Check -FailOnDrift' {
+    & powershell -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'generate-doc-facts.ps1') -Root $root -Check -FailOnDrift
+}
+
+Invoke-Stage 'API contract' 'scripts\check-api-contract.ps1' {
+    & powershell -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'check-api-contract.ps1') -Root $root
+}
+
 Invoke-Stage 'Clean build outputs' 'remove bin and obj under src and tests' {
     Get-ChildItem -Path (Join-Path $root 'src'), (Join-Path $root 'tests') -Recurse -Directory -Force |
         Where-Object { $_.Name -in 'bin', 'obj' } |

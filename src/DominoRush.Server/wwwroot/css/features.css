@@ -46,8 +46,9 @@
   line-height: 1.4rem;
   text-align: center;
   text-shadow: none;
+  -webkit-text-stroke: 0;
   color: #fff;
-  background: var(--berry);
+  background: var(--berry-dark);
   border: 2px solid #fff;
   border-radius: 999px;
 }
@@ -176,3 +177,33 @@
 .ledger-credit .ledger-amount { color: var(--leaf-dark); font-weight: 800; }
 .ledger-debit .ledger-amount { color: var(--berry-dark); font-weight: 800; }
 .ledger-balance { color: var(--color-muted); }
+
+/* Side-game merge event (side-games.js, ADR-0038). */
+.side-game { display: grid; gap: 0.7rem; margin-bottom: 1.25rem; }
+.side-head { display: flex; align-items: start; justify-content: space-between; gap: 0.75rem; }
+.side-head h3 { margin: 0; font: 900 1.2rem var(--font-display); color: var(--royal-ink); }
+.side-muted { margin: 0; color: var(--color-muted); font-size: 0.9rem; }
+.side-turns { text-align: right; }
+.side-turns-value { font: 900 1.5rem var(--font-display); color: var(--leaf-dark); }
+.side-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.side-board { display: grid; gap: 0.35rem; max-width: 26rem; padding: 0.6rem; border-radius: var(--radius-lg); background: var(--paper-sunken); border: 1px solid var(--paper-edge); }
+.side-cell { display: grid; place-items: center; aspect-ratio: 1; border-radius: 0.6rem; border: 2px solid var(--paper-edge); background: var(--paper); color: var(--royal-ink); font: 900 1rem var(--font-display); cursor: pointer; transition: transform 80ms ease, border-color 80ms ease; }
+.side-cell:disabled { cursor: default; background: var(--paper-sunken); border-style: dashed; opacity: 0.55; }
+.side-cell:not(:disabled):hover { transform: translateY(-1px); border-color: var(--royal); }
+.side-selected { border-color: var(--berry-dark); box-shadow: 0 0 0 3px color-mix(in srgb, var(--berry) 30%, transparent); }
+.side-piece { pointer-events: none; }
+.side-tier-2 { background: #e8f3ff; }
+.side-tier-3 { background: #d5ecff; }
+.side-tier-4 { background: #c4e4ff; }
+.side-tier-5 { background: #b4dbff; }
+.side-tier-6 { background: #d8f5d4; }
+.side-tier-7 { background: #c8efc2; }
+.side-tier-8 { background: #f9e8b8; }
+.side-tier-9 { background: #f7d99a; }
+.side-tier-10 { background: #f4c27e; }
+.side-tier-11 { background: #ef9f6c; }
+.side-tier-12 { background: #e47b6a; color: #fff; }
+.side-tier-13 { background: linear-gradient(135deg, #6c4bd6, #b13bd6); color: #fff; }
+.side-stats { display: flex; flex-wrap: wrap; gap: 0.9rem; font-size: 0.85rem; color: var(--color-muted); }
+.side-done { color: var(--leaf-dark); font-weight: 900; }
+

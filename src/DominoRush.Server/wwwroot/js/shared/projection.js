@@ -1,3 +1,4 @@
+// @ts-check
 // Perspective camera shared by the presentation layer (visibility, screen anchors) and every
 // rendering adapter, so all of them agree on where a world point appears.
 // World axes: x to the right along the track, y up, z towards the side the stone faces look at.

@@ -1,4 +1,4 @@
-﻿# Domino Rush
+# Domino Rush
 
 Offline, dependency-free prototype of the Domino Rush PLACE / TOPPLE loop: Phase 0 guardrails, the Phase 1 vertical slice, Phase 2 combinations (Collection, Streak and Interaction combos, the Wild stone, the guaranteed/possible preview and versioned config snapshots), Phase 3 chain reactions (Fire, Lightning and Chain in a FIFO queue with hard caps), Phase 4 progression (Topple Charge, levels, capacity upgrades, Perfect Topple, Legacy items, the Freeze, Magnet and Legacy stones, the capped multiplier and the incentive simulation), Phase 5 hardening, and the visual and animation system of `docs/VISUAL_ANIMATION_REQUIREMENTS.md` (2.5D Canvas 2D presentation, Normal/Fast/Skip).
 
@@ -66,11 +66,11 @@ Useful options: `start-local.ps1 -NoBuild` skips the builds and `-Open` opens th
 
 The launchers use `scripts\find-dotnet.ps1` to find the SDK pinned by `global.json` (10.0.403). If it is installed in a nonstandard place, set `DOMINORUSH_DOTNET` to its `dotnet.exe`. This is why the launchers kept failing when the machine only had a different SDK on `PATH`.
 
-Only `pilot` is a local multi-player mode. `--auth jwt` uses the browser sign-in at `/auth/login.html` or a pre-issued Bearer token, and `--host-mode InternalShared` needs TLS, an allowed host name and a network interface (see `docs/internal-shared.md`); those are deployment modes, not localhost tabs.
+Only `pilot` is a local multi-player mode. `--auth oidc` signs in server-side through `/auth/login` and an HttpOnly session cookie (the browser never holds a token); `--auth jwt` is the tooling/service Bearer mode. `--host-mode InternalShared` needs TLS, an allowed host name and a network interface (see `docs/internal-shared.md`); those are deployment modes, not localhost tabs.
 
 Runtime data lives in `data\`, which is gitignored and holds the player state, topple runs, the config snapshots that started sequences play with, and the local random key. Delete the folder to start over. `data\secrets\rng.key` is a `DRKEY2` DPAPI envelope; a legacy plain key is encrypted once on the next start.
 
-The active game config is `config/game-config.v9.json`; `v1` to `v8` stay installed for sequences and replays that started with them. A config version that sequences were built with is frozen: editing it in place makes the server refuse to start with an explanation. Ship new values as a new file and version (for example `game-config.v10.json`; see ADR-0006).
+The active game config is `config/game-config.v11.json`; `v1` to `v10` stay installed for sequences and replays that started with them. A config version that sequences were built with is frozen: editing it in place makes the server refuse to start with an explanation. Ship new values as a new file and version (for example `game-config.v12.json`; see ADR-0006).
 
 ## Dev sandbox (development only)
 
@@ -92,7 +92,7 @@ How it stays separate from the real game:
 - **Apply** validates the draft, saves the file (the previous one is kept as `.bak`) and restarts the dev player in the same locked step, so new turn rules take effect at once and no sequence mixes old and new values. A hand edit of the file while the server is stopped has the same effect at the next start; a restart without a change keeps the dev player.
 - `/dev/` and `/api/v1/dev/*` exist only with `--dev`; a normal server answers 404 and its game page hides the DEV strip. Dev shortcuts are revision checked, so a double click can never apply twice.
 - It listens on port 5081 and builds in Debug, so it can run next to a normal server.
-- To make tuned values real, copy the file to the next free version, for example `config/game-config.v9.json` with `"configVersion": "v9"`: a balance change is a new config version, and released versions are never edited in place.
+- To make tuned values real, copy the file to the next free version, for example `config/game-config.v12.json` with `"configVersion": "v12"`: a balance change is a new config version, and released versions are never edited in place.
 
 Browser-side animation timing (camera reveal, Mystery suspense, finale) lives in `src/DominoRush.Server/wwwroot/visual/theme.default.json`; the dev panel shows its values and `/lab.html` previews every effect.
 
@@ -130,7 +130,7 @@ It reads `data\players\*\runs\*.json` (newest by file time, orphan runs from int
 
 ## Progression and the incentive simulation (Phase 4)
 
-`config/game-config.v9.json` is the active config (v7 removed the turn-capacity ceiling and raised the sequence cap; v8 adds live event windows; v9 adds a disabled Splitter MVP): Topple Charge, levels with stone unlocks, capacity upgrades bought with Charge, the Perfect Topple target, Legacy items with a three-slot loadout, the Freeze, Magnet and Legacy stones and the capped Topple Multiplier (rules and values: `docs/game-rules.md`, ADR-0008 to ADR-0010, ADR-0031). Only a TOPPLE of at least 5 stones progresses. The game page shows Charge and the level in the HUD and a progression panel with the upgrade button, the Perfect target, the Freeze bank and the Legacy loadout, which can change only while the sequence is empty.
+`config/game-config.v11.json` is the active config (v7 removed the turn-capacity ceiling; v8 adds live event windows; v9 adds a disabled Splitter MVP; v10 raises the per-run safety bound to 10,000 stones; v11 adds the Merge Lab side-game event): Topple Charge, levels with stone unlocks, capacity upgrades bought with Charge, the Perfect Topple target, Legacy items with a three-slot loadout, the Freeze, Magnet and Legacy stones and the capped Topple Multiplier (rules and values: `docs/game-rules.md`, ADR-0008 to ADR-0010, ADR-0031). Bonus turns may exceed capacity; free regeneration resumes only below it (ADR-0033). Only a TOPPLE of at least 5 stones progresses. A qualifying TOPPLE feeds the active side-game wallet; the merge board pays Domino turns (ADR-0038, `docs/SIDE_GAMES_AND_EVENTS.md`). The game page shows Charge and the level in the HUD and a progression panel with the upgrade button, the Perfect target, the Freeze bank and the Legacy loadout, which can change only while the sequence is empty. A Side games tab appears while an event is running.
 
 ```powershell
 # Incentive simulation of spec 13.6 (TOPPLE habits per 100 stones) with the real rules; writes docs\economy-report.md.
@@ -147,11 +147,11 @@ Release mechanics for the internal pilot, on this machine or a later host, with 
 ```powershell
 # Package: offline dotnet publish (never bin\Release or bin\Debug) -> releases\DominoRush-<version>\ and .zip with release-manifest.json
 # (SHA-256 of every file). The version comes from <Version> in Directory.Build.props unless -Version is given.
-powershell -ExecutionPolicy Bypass -File scripts\package-release.ps1 [-Version 0.6.1] [-Output releases]
+powershell -ExecutionPolicy Bypass -File scripts\package-release.ps1 [-Version 1.2.0] [-Output releases]
 
 # First install or upgrade: verify, unpack to <DeployRoot>\versions\<version>, stop the verified server, back up data,
 # switch current.json, start in the background, health-check; a failed health check rolls back automatically.
-powershell -ExecutionPolicy Bypass -File scripts\install-release.ps1 -Package releases\DominoRush-0.6.1.zip -DeployRoot D:\DominoRush [-Port 5080] [-DataDirectory D:\DominoRush\data] [-ExpectedManifestSha256 <sha256>]
+powershell -ExecutionPolicy Bypass -File scripts\install-release.ps1 -Package releases\DominoRush-1.2.0.zip -DeployRoot D:\DominoRush [-Port 5080] [-DataDirectory D:\DominoRush\data] [-ExpectedManifestSha256 <sha256>]
 
 # Back to the version before the last install; -RestoreData also restores the pre-upgrade backup
 # (required when the newer version migrated the player files; the output says so).
@@ -172,6 +172,10 @@ Invoke-RestMethod http://localhost:5080/api/v1/health
 
 The game supports three stores: the file layout (default), SQLite (`--store sqlite`) and PostgreSQL (`--store postgres`, ADR-0023). The relational layout is `docs/db/postgresql-schema.sql`; the shared pilot uses PostgreSQL, and the one-way migration is `scripts\migrate-data-to-store.ps1`. The managed service, credentials and hosting remain deployment inputs, not code gaps.
 
+## Global deployment
+
+The public-launch plan, sizing for 10,000 concurrent players and the Supabase/host/domain steps are in [docs/global-launch.md](docs/global-launch.md). The container reads `DOMINORUSH_*` environment settings (HOST-05), takes the random key from `DOMINORUSH_RNG_KEY`, and runs behind the Caddy template in `deploy/Caddyfile`; start from `.env.example` and `docker-compose.prod.yml`. This is configuration only: no external service, domain or credential is committed.
+
 ## Shared pilot: identity and host modes (Phase 6)
 
 Three launchers in the repository root, all on this machine only (loopback):
@@ -182,7 +186,7 @@ Three launchers in the repository root, all on this machine only (loopback):
 | `run-dev-server.cmd` | The dev sandbox (development only, data in `data\dev\`) | `http://localhost:5081/` |
 | `run-pilot-server.cmd` | Local multi-player pilot (`--auth dev-users`, the real config, data in `data\pilot\`): open several tabs and give each a different name in the **Player** field | `http://localhost:5082/` |
 
-- `--auth dev-users` names the player in the `X-Dev-User` header; it proves nothing and works only on loopback. `--auth jwt` checks `Authorization: Bearer` tokens with a built-in validator (RS256 and ES256 keys from a local JWKS file, HS256 from an environment variable). The browser sign-in page `/auth/login.html` uses authorization code + PKCE with a public client id (`--oidc-client-id`) and keeps the token in `sessionStorage`; the server still verifies every token.
+- `--auth dev-users` names the player in the `X-Dev-User` header; it proves nothing and works only on loopback. `--auth jwt` checks `Authorization: Bearer` tokens with a built-in validator (RS256 and ES256 keys from a local JWKS file, HS256 from an environment variable). `--auth oidc` performs authorization code + PKCE on the server (`/auth/login`, `/auth/callback`), validates the id token and its nonce, and keeps only an opaque HttpOnly session cookie plus a CSRF cookie; no access or refresh token is stored in the browser (ADR-0035).
 - The server finds the player of each request from its identity; the client never sends a player id.
 - `--host-mode InternalShared` serves other machines: it requires `jwt`, `--listen`, `--allowed-hosts` and a certificate or a trusted gateway, adds HSTS and per-identity rate limiting, and refuses the dev tools. Invalid options stop the start with exit code 2.
 - The real identity tenant/consent (for example Microsoft Entra ID or Supabase Auth), the internal-CA certificate, the DNS name and the network host remain external inputs. No client secret is stored in the repository.
@@ -192,7 +196,7 @@ How to run every mode, all options, rate limits and what an operator provides: [
 ## Layout
 
 ```text
-config/                  game-config.v1.json to v9.json (v9 active) + game-config.schema.json
+config/                  game-config.v1.json to v11.json (v11 active) + game-config.schema.json
 config/dev/              game-config.dev.json: dev sandbox values (never loaded by the normal server)
 config/seasons/          monthly season definitions (November 2026 to February 2027)
 src/DominoRush.Domain/          pure rules (no I/O, clock or random globals)
@@ -240,3 +244,4 @@ Errors are returned as `{ "error": { "code", "message", "correlationId", "detail
 ## Scope
 
 The local prototype uses `localhost` and needs no purchased domain, database or hosting. A shared or public deployment is a later, approval-controlled phase.
+

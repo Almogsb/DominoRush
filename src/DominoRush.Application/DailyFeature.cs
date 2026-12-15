@@ -201,14 +201,12 @@ public sealed class DailyFeature(GameContext context)
             state = paid.Value;
         }
 
-        // Regeneration is settled before the turns are added, like a Gem pack; the gift never fills above capacity.
-        int offered = day.TotalTurns();
-        int turns = 0;
-        if (offered > 0)
+        // Regeneration is settled first; gift turns are a bonus and may leave the wallet above capacity.
+        int turns = day.TotalTurns();
+        if (turns > 0)
         {
             var wallet = TurnMath.Regenerate(state.TurnWallet, input.Now);
-            turns = Math.Min(offered, Math.Max(0, wallet.Capacity - wallet.Current));
-            state = state with { TurnWallet = wallet with { Current = wallet.Current + turns } };
+            state = state with { TurnWallet = TurnMath.Add(wallet, turns) };
         }
 
         state = state with { Daily = DailyGift.Claimed(state.Daily, status) };
@@ -224,7 +222,7 @@ public sealed class DailyFeature(GameContext context)
             GraceDaysUsed: status.UsesGrace ? status.MissedDays : 0,
             granted,
             turns,
-            offered,
+            turns,
             day.Chest?.DisplayName,
             state.Wallet,
             ViewMapper.ToView(TurnMath.Regenerate(state.TurnWallet, input.Now)),

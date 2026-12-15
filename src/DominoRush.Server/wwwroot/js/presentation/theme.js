@@ -14,6 +14,11 @@ const EFFECT_LISTS = ['idle', 'place', 'power', 'suspense'];
 const EVENT_LISTS = ['land', 'push', 'comboBonus', 'chainReaction', 'finale', 'reset', 'attackCharge', 'shieldGain'];
 const ENVIRONMENT_ID = /^[a-z0-9-]{1,32}$/;
 export const DEFAULT_ENVIRONMENT = 'meadow';
+// Every section a theme file may carry. A misspelt or removed section is reported, never ignored silently.
+const THEME_KEYS = new Set([
+  'themeId', 'themeVersion', 'description', 'text', 'environment', 'environments', 'stone', 'camera', 'timing',
+  'quality', 'rewardTypes', 'presets', 'events',
+]);
 
 // [min, max, default] for every numeric effect parameter a component may read.
 const EFFECT_NUMBERS = {
@@ -92,7 +97,7 @@ const FALLBACK_ENVIRONMENT = Object.freeze({
 const FALLBACK_DECORATIONS = Object.freeze(['tree', 'pine', 'bush', 'flowers', 'rock']);
 
 const FALLBACK_TEXT = Object.freeze({
-  topple: 'TOPPLE!', replay: 'REPLAY', combo: 'COMBO!', chain: 'CHAIN x{depth}', mystery: 'SURPRISE!', charge: 'CHARGE +{amount}',
+  topple: 'TOPPLE!', combo: 'COMBO!', chain: 'CHAIN x{depth}', mystery: 'SURPRISE!', charge: 'CHARGE +{amount}',
 });
 
 /** Minimal built-in theme used when the theme file cannot be loaded. */
@@ -381,6 +386,18 @@ export function normalizeTheme(raw, knownComponents) {
   for (const [key, fallback] of Object.entries(FALLBACK_TEXT)) {
     text[key] = typeof textSource[key] === 'string' && textSource[key].length <= 40 ? textSource[key] : fallback;
   }
+  for (const key of Object.keys(textSource)) {
+    if (!(key in FALLBACK_TEXT)) {
+      issues.push(`text.${key}: unknown key ignored`);
+    }
+  }
+
+  // Dead configuration is a defect, not a harmless extra: a misspelt section silently changes nothing.
+  for (const key of Object.keys(source)) {
+    if (!THEME_KEYS.has(key)) {
+      issues.push(`${key}: unknown theme section ignored`);
+    }
+  }
 
   const theme = {
     themeId: typeof source.themeId === 'string' ? source.themeId.slice(0, 40) : 'unnamed',
@@ -445,3 +462,4 @@ export function presetFor(theme, visualToken, isMystery = false) {
 export function rewardStyle(theme, rewardType) {
   return theme.rewardTypes[rewardType] ?? theme.rewardTypes.default;
 }
+

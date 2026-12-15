@@ -1,4 +1,4 @@
-﻿/* Portrait phone layout of the game page (docs/UI_STYLE_GUIDE.md, "Portrait single screen"): one screen that never
+/* Portrait phone layout of the game page (docs/UI_STYLE_GUIDE.md, "Portrait single screen"): one screen that never
    scrolls. Top: the wooden HUD. Middle: the scene, with the game panels on a left rail and the feature screens on a
    right rail over its edges. Bottom: the action console. Panels and features open as sheets; only a sheet's content
    scrolls. On a wide screen the same phone column is centred. Built only from the tokens in app.css. */
@@ -195,16 +195,17 @@ body.game .feature-badge {
   padding: 0 0.3rem;
   border: 2px solid #ffffff;
   border-radius: 999px;
-  background: var(--berry);
+  background: var(--berry-dark);
   font: 900 0.72rem/1.15rem var(--font-display);
   color: #ffffff;
-  -webkit-text-stroke: 3px var(--berry-dark);
-  paint-order: stroke fill;
+  /* The parent tab carries a thick wood stroke; the tiny badge must not inherit it (white on berry-dark is 7.5:1). */
+  -webkit-text-stroke: 0;
+  paint-order: normal;
   text-shadow: none;
   text-align: center;
 }
 
-.rail-level .rail-badge { background: var(--gold-dark); -webkit-text-stroke-color: var(--gold-ink); }
+.rail-level .rail-badge { background: var(--gold-dark); color: #2b1600; }
 .rail-badge[hidden] { display: none; }
 
 /* ---- Console: status, retry and the two big actions ------------------------------------------ */
@@ -503,3 +504,5 @@ body.game .modes span { min-width: 3rem; padding: 0.2rem 0.7rem; font: 900 0.95r
   font: 900 0.8rem/1.1 var(--font-ui);
   color: var(--ink);
 }
+
+

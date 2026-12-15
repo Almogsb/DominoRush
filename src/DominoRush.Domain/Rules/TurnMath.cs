@@ -20,7 +20,15 @@ public static class TurnMath
         }
 
         long newTurns = elapsedTicks / intervalTicks;
-        int current = (int)Math.Min(wallet.Capacity, wallet.Current + newTurns);
+        int current = wallet.Current;
+
+        // Capacity is the regeneration target, not a hard ceiling: a bonus can leave the wallet above it. Free
+        // regeneration adds turns only while below capacity and never reduces a bonus balance.
+        if (current < wallet.Capacity)
+        {
+            long room = wallet.Capacity - current;
+            current = (int)Math.Min(wallet.Capacity, current + Math.Min(newTurns, room));
+        }
 
         // Advance by whole intervals, never to `now`, so partial progress toward the next turn is kept (no drift).
         return wallet with
@@ -30,7 +38,19 @@ public static class TurnMath
         };
     }
 
-    /// <summary>Null when the wallet is full.</summary>
+    /// <summary>Adds granted turns (a bonus, gift or purchase) even when the wallet is already full or above capacity.</summary>
+    public static TurnWallet Add(TurnWallet wallet, int turns)
+    {
+        if (turns <= 0)
+        {
+            return wallet;
+        }
+
+        int current = (int)Math.Min(int.MaxValue, (long)wallet.Current + turns);
+        return wallet with { Current = current };
+    }
+
+    /// <summary>Null when the wallet is full (below capacity is when free regeneration runs).</summary>
     public static DateTimeOffset? NextTurnAt(TurnWallet regenerated) =>
         regenerated.Current >= regenerated.Capacity
             ? null

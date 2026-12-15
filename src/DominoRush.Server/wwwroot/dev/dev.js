@@ -164,12 +164,22 @@ function el(tag, props = {}, children = []) {
 
 const td = (text, className) => el('td', { className, text });
 
-function table(target, headers, rows) {
+function table(target, headers, rows, caption) {
   const head = el('thead', {}, el('tr', {}, headers.map((h) => {
     const header = typeof h === 'string' ? { label: h } : h;
     return el('th', { className: header.num ? 'num' : undefined, title: header.title, text: header.label });
   })));
-  target.replaceChildren(head, el('tbody', {}, rows));
+  const label = caption || captionFor(target);
+  const cap = el('caption', { className: 'visually-hidden', text: label });
+  target.replaceChildren(cap, head, el('tbody', {}, rows));
+}
+
+/** Every table needs a caption; the section heading is the name of the table it holds. */
+function captionFor(target) {
+  const section = target.closest('section');
+  const heading = section && section.querySelector('h2, h3');
+  const text = heading ? heading.textContent.replace(/\s+/g, ' ').trim() : '';
+  return text || 'Dev sandbox table';
 }
 
 const clone = (value) => JSON.parse(JSON.stringify(value));
@@ -1303,7 +1313,7 @@ function sequenceGroup() {
     el('div', { className: 'dev-fields' }, [
       numberField('Starting level', 'progression.startingLevel', 'Level of a new player; stones with a higher unlock level are not drawn until lifetime Charge reaches their level.', { min: 1 }),
       numberField('Minimum qualifying length', 'sequence.minimumQualifyingLength', 'From this length a TOPPLE counts as qualifying (Charge and Perfect Topple, Phase 4).', { min: 1 }),
-      numberField('Maximum sequence length', 'sequence.maxTechnicalLength', 'PLACE is refused once the sequence is this long (at most 10000).', { min: 1, max: 10000 }),
+      numberField('Sequence safety bound', 'sequence.maxTechnicalLength', 'Technical guardrail, not a gameplay cap: PLACE is refused only at this engine maximum (at most 10000).', { min: 1, max: 10000 }),
       numberField('Max activation depth', 'caps.maxActivationDepth', 'Deepest reaction level (each Chain replay adds one); deeper firings are skipped.', { min: 1 }),
       numberField('Max ability executions', 'caps.maxAbilityExecutions', 'Per TOPPLE, own activations plus reaction effects; must allow one per stone of a maximum-length sequence, at most 100,000. Reactions beyond it stop early.', { min: 1, max: 100000 }),
       numberField('Max reward events', 'caps.maxRewardEvents', 'Per TOPPLE; must cover every base and combo reward of a maximum-length sequence plus the progression bonuses. Reactions beyond it stop early.', { min: 1 }),

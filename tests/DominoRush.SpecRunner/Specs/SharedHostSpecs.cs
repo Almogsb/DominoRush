@@ -44,7 +44,7 @@ internal static class SharedHostSpecs
             ("a proxy in LocalPrototype", [.. proxy], "requires --host-mode InternalShared"),
             ("TLS in LocalPrototype", ["--tls-cert-thumbprint", thumbprint], "requires --host-mode InternalShared"),
             ("ExternalProduction", ["--host-mode", "ExternalProduction"], "ExternalProduction is out of scope"),
-            ("an unknown authentication mode", ["--auth", "anonymous"], "--auth must be local, dev-users or jwt"),
+            ("an unknown authentication mode", ["--auth", "anonymous"], "--auth must be local, dev-users, jwt or oidc"),
             ("jwt without its settings", ["--auth", "jwt"], "--auth jwt requires"),
             ("an issuer without an audience", ["--auth", "jwt", "--jwt-issuer", "i", "--jwt-keys", "k.json"], "both required"),
             ("jwt settings without --auth jwt", ["--jwt-issuer", "i", "--jwt-audience", "a", "--jwt-keys", "k.json"], "require --auth jwt"),
@@ -227,4 +227,48 @@ internal static class SharedHostSpecs
 
         Check.True(anonymous.Contains(401) && anonymous.Contains(429), "requests without an identity share a smaller bucket: " + string.Join(",", anonymous));
     }
+
+    [Spec("HOST-05", "Environment configuration: DOMINORUSH_* settings form the same fail-closed options as the command line, the command line wins, and DOMINORUSH_RNG_KEY supplies the random key without a key file")]
+    public static void EnvironmentConfiguration()
+    {
+        string root = Path.Combine(Path.GetTempPath(), "DominoRushSpecs", "host05-" + Guid.NewGuid().ToString("N")[..8]);
+        string[] paths = ["--data", Path.Combine(root, "data"), "--config", Path.Combine(root, "config"), "--webroot", Path.Combine(root, "web")];
+        byte[] key = Enumerable.Range(1, 32).Select(i => (byte)i).ToArray();
+        var environment = new Dictionary<string, string?>(StringComparer.Ordinal)
+        {
+            ["DOMINORUSH_HOST_MODE"] = "InternalShared",
+            ["DOMINORUSH_AUTH"] = "jwt",
+            ["DOMINORUSH_LISTEN"] = "10.0.0.5:8443",
+            ["DOMINORUSH_ALLOWED_HOSTS"] = "game.pilot.internal",
+            ["DOMINORUSH_BEHIND_PROXY"] = "yes",
+            ["DOMINORUSH_TRUSTED_PROXIES"] = "10.0.0.2",
+            ["DOMINORUSH_JWT_ISSUER"] = "spec-issuer",
+            ["DOMINORUSH_JWT_AUDIENCE"] = "spec-audience",
+            ["DOMINORUSH_JWT_KEYS"] = Path.Combine(root, "jwks.json"),
+            ["DOMINORUSH_RATE_LIMIT"] = "12",
+            ["DOMINORUSH_RATE_LIMIT_BURST"] = "24",
+            ["DOMINORUSH_RNG_KEY"] = Convert.ToBase64String(key),
+        };
+
+        var options = ServerOptions.FromArgs([.. paths], environment);
+        Check.Equal(HostMode.InternalShared, options.HostMode, "host mode from the environment");
+        Check.Equal("game.pilot.internal", string.Join(",", options.AllowedHostNames), "allowed hosts from the environment");
+        Check.Equal((12, 24), options.EffectiveRateLimit!.Value, "rate limit from the environment");
+        Check.Equal("10.0.0.2", string.Join(",", options.TrustedProxies), "trusted proxy from the environment");
+        Check.True(options.RandomKey is { Length: 32 } && options.RandomKey.SequenceEqual(key), "the random key comes from the environment");
+
+        var overridden = ServerOptions.FromArgs([.. paths, "--listen", "10.0.0.6:9443"], environment);
+        Check.Equal("10.0.0.6:9443", overridden.Listen!.ToString(), "the command line wins over the environment");
+
+        var badFlag = new Dictionary<string, string?>(environment, StringComparer.Ordinal) { ["DOMINORUSH_BEHIND_PROXY"] = "maybe" };
+        Check.Throws<ServerConfigurationException>(() => ServerOptions.FromArgs([.. paths], badFlag), "an unknown boolean is refused");
+
+        var shortKey = new Dictionary<string, string?>(environment, StringComparer.Ordinal) { ["DOMINORUSH_RNG_KEY"] = Convert.ToBase64String(key[..31]) };
+        var shortError = Check.Throws<ServerConfigurationException>(() => ServerOptions.FromArgs([.. paths], shortKey), "a short random key is refused");
+        Check.True(shortError.Message.Contains("32", StringComparison.Ordinal), shortError.Message);
+
+        var badKey = new Dictionary<string, string?>(environment, StringComparer.Ordinal) { ["DOMINORUSH_RNG_KEY"] = "not base64" };
+        Check.Throws<ServerConfigurationException>(() => ServerOptions.FromArgs([.. paths], badKey), "a key that is not base64 is refused");
+    }
 }
+

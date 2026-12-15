@@ -1,4 +1,6 @@
-﻿using System.Globalization;
+using System.Collections;
+using System.Globalization;
+using System.IO.Compression;
 using System.Net;
 using System.Security.Authentication;
 using System.Security.Cryptography.X509Certificates;
@@ -6,167 +8,13 @@ using DominoRush.Domain;
 using DominoRush.Infrastructure;
 using DominoRush.Server.Auth;
 using DominoRush.Server.Http;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HostFiltering;
+using Microsoft.AspNetCore.ResponseCompression;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.Extensions.FileProviders;
 
 namespace DominoRush.Server;
-
-public sealed partial class ServerOptions
-{
-    public const int DefaultPort = 5080;
-
-    /// <summary>The dev sandbox has its own port, so it can run next to the normal server.</summary>
-    public const int DefaultDevPort = 5081;
-
-    public required string DataDirectory { get; init; }
-
-    public required string ConfigDirectory { get; init; }
-
-    public required string WebRoot { get; init; }
-
-    /// <summary>0 selects a free loopback port (spec runner).</summary>
-    public int Port { get; init; } = DefaultPort;
-
-    /// <summary>Enables <c>POST /api/v1/admin/config/validate</c> (local development only).</summary>
-    public bool EnableDevAdmin { get; init; }
-
-    /// <summary>
-    /// Development sandbox: plays with <see cref="DevConfigFile"/>, serves the <c>/dev/</c> panel and the
-    /// <c>/api/v1/dev</c> endpoints, and implies <see cref="EnableDevAdmin"/>. Never set for normal play.
-    /// </summary>
-    public bool DevMode { get; init; }
-
-    /// <summary>Dev sandbox config; null means <c>&lt;ConfigDirectory&gt;/dev/game-config.dev.json</c>.</summary>
-    public string? DevConfigFile { get; init; }
-
-    public bool Quiet { get; init; }
-
-    public int IdempotencyRetention { get; init; } = 500;
-    /// <summary>Player store: the file layout (default) or the SQLite database.</summary>
-    public PlayerStoreKind Store { get; init; } = PlayerStoreKind.File;
-    /// <summary>SQLite database path; null means &lt;DataDirectory&gt;/dominorush.db.</summary>
-    public string? DatabasePath { get; init; }
-
-    public IClock? Clock { get; init; }
-
-    public IIdGenerator? Ids { get; init; }
-
-    public byte[]? RandomKey { get; init; }
-
-    public Action<string, AtomicWritePhase>? FaultHook { get; init; }
-
-    public static ServerOptions FromArgs(string[] args)
-    {
-        string? data = null;
-        string? config = null;
-        string? webRoot = null;
-        string? devConfig = null;
-        string? store = null;
-        string? database = null;
-        int? port = null;
-        bool devAdmin = false;
-        bool dev = false;
-        var shared = new SharedHostArguments();
-        for (int i = 0; i < args.Length; i++)
-        {
-            switch (args[i])
-            {
-                case "--data": data = Value(args, ref i); break;
-                case "--config": config = Value(args, ref i); break;
-                case "--webroot": webRoot = Value(args, ref i); break;
-                case "--port":
-                    port = int.TryParse(Value(args, ref i), NumberStyles.None, CultureInfo.InvariantCulture, out int parsed) && parsed <= 65535
-                        ? parsed
-                        : throw new ServerConfigurationException("--port must be a TCP port between 0 (a free loopback port) and 65535.");
-                    break;
-                case "--dev-admin": devAdmin = true; break;
-                case "--dev": dev = true; break;
-                case "--dev-config": devConfig = Value(args, ref i); break;
-                case "--store": store = Value(args, ref i); break;
-                case "--database" or "--store-path": database = Value(args, ref i); break;
-                default:
-                    if (shared.TryParse(args, ref i))
-                    {
-                        break;
-                    }
-
-                    throw new ServerConfigurationException($"Unknown argument '{args[i]}'. Use --data, --config, --webroot, --port, --dev-admin, --dev, --dev-config, --store file|sqlite|postgres, --database (or --store-path), {SharedHostArguments.Usage}.");
-            }
-        }
-
-        if (devConfig is not null && !dev)
-        {
-            throw new ServerConfigurationException("--dev-config requires --dev.");
-        }
-
-        PlayerStoreKind storeKind = store?.ToLowerInvariant() switch
-        {
-            null or "file" => PlayerStoreKind.File,
-            "sqlite" => PlayerStoreKind.Sqlite,
-            "postgres" or "postgresql" => PlayerStoreKind.Postgres,
-            _ => throw new ServerConfigurationException("--store must be file, sqlite or postgres."),
-        };
-        if (storeKind == PlayerStoreKind.File && database is not null)
-        {
-            throw new ServerConfigurationException("--database requires --store sqlite or postgres.");
-        }
-        if (storeKind == PlayerStoreKind.Postgres && string.IsNullOrWhiteSpace(database))
-        {
-            throw new ServerConfigurationException("--database is required for --store postgres.");
-        }
-
-        shared.CheckCommandLine(portGiven: port is not null);
-
-        string Root() => FindRepositoryRoot(AppContext.BaseDirectory) ?? FindRepositoryRoot(Directory.GetCurrentDirectory())
-            ?? throw new ServerConfigurationException("Repository root not found; pass --data, --config and --webroot explicitly.");
-
-        var options = new ServerOptions
-        {
-            // The sandbox never shares the real player's data directory.
-            DataDirectory = data ?? (dev ? Path.Combine(Root(), "data", "dev") : Path.Combine(Root(), "data")),
-            ConfigDirectory = config ?? Path.Combine(Root(), "config"),
-            WebRoot = webRoot ?? Path.Combine(Root(), "src", "DominoRush.Server", "wwwroot"),
-            Port = port ?? (dev ? DefaultDevPort : DefaultPort),
-            EnableDevAdmin = devAdmin || dev,
-            DevMode = dev,
-            DevConfigFile = devConfig,
-            Store = storeKind,
-            DatabasePath = database,
-            HostMode = shared.HostMode,
-            Auth = shared.Auth,
-            Listen = shared.Listen,
-            AllowedHostNames = [.. shared.AllowedHosts],
-            TlsCertificateThumbprint = shared.Thumbprint,
-            TlsCertificateStore = shared.Store ?? StoreLocation.LocalMachine,
-            TlsPfxFile = shared.Pfx,
-            TlsPfxPasswordVariable = shared.PfxPasswordVariable,
-            BehindProxy = shared.BehindProxy,
-            TrustedProxies = [.. shared.TrustedProxies],
-            Jwt = shared.JwtSettings(),
-            RateLimitPerSecond = shared.RateLimit,
-            RateLimitBurst = shared.RateLimitBurst,
-        };
-        options.Validate();
-        return options;
-    }
-
-    private static string Value(string[] args, ref int index) =>
-        ++index < args.Length ? args[index] : throw new ServerConfigurationException($"Missing value for {args[index - 1]}.");
-
-    private static string? FindRepositoryRoot(string start)
-    {
-        for (var directory = new DirectoryInfo(start); directory is not null; directory = directory.Parent)
-        {
-            if (File.Exists(Path.Combine(directory.FullName, "DominoRush.slnx")))
-            {
-                return directory.FullName;
-            }
-        }
-
-        return null;
-    }
-}
 
 public static class ServerApp
 {
@@ -179,6 +27,7 @@ public static class ServerApp
         var hosting = SharedHosting.Prepare(options, options.Clock ?? new SystemClock());
         bool shared = options.HostMode == HostMode.InternalShared;
         var dataLock = DataDirectoryLock.Acquire(options.DataDirectory);
+        var assets = StaticAssets.Load(options.WebRoot);
         try
         {
             var builder = WebApplication.CreateBuilder(new WebApplicationOptions
@@ -206,6 +55,20 @@ public static class ServerApp
 
             // First startup filter = outermost middleware: even host-filter rejections carry the security headers.
             builder.Services.Insert(0, ServiceDescriptor.Singleton<IStartupFilter>(new SecurityHeadersStartupFilter(hsts: shared)));
+
+            StaticHost.Add(builder.Services, assets);
+
+            if (options.Auth == AuthMode.Oidc)
+            {
+                // Transaction and key material stay under the data directory (never the repository); a restart
+                // mid-login simply fails that one transaction closed instead of trusting an unsigned cookie.
+                string keyRing = Path.Combine(options.DataDirectory, "dp-keys");
+                Directory.CreateDirectory(keyRing);
+                builder.Services
+                    .AddDataProtection()
+                    .SetApplicationName("DominoRush")
+                    .PersistKeysToFileSystem(new DirectoryInfo(keyRing));
+            }
 
             builder.WebHost.ConfigureKestrel(kestrel =>
             {
@@ -304,15 +167,36 @@ public static class ServerApp
             }
 
             var hostingLogger = loggers.CreateLogger("DominoRush.Hosting");
+            ISessionStore? sessions = null;
+            LoginTransactions? transactions = null;
+            OidcClient? oidc = null;
+            if (options.Auth == AuthMode.Oidc && options.Jwt is { } jwt)
+            {
+                sessions = new InMemorySessionStore(host.Context.Clock);
+                transactions = new LoginTransactions(app.Services.GetRequiredService<IDataProtectionProvider>(), host.Context.Clock);
+                string? clientSecret = jwt.ClientSecretVariable is { } variable ? Environment.GetEnvironmentVariable(variable) : null;
+                oidc = new OidcClient(
+                    jwt.Issuer,
+                    jwt.ClientId,
+                    clientSecret,
+                    jwt.AuthorizationEndpoint,
+                    jwt.TokenEndpoint,
+                    hosting.Jwt!,
+                    new HttpClient(new SocketsHttpHandler { UseProxy = false }) { Timeout = TimeSpan.FromSeconds(10) },
+                    hostingLogger);
+            }
+
             RequestAuthenticator? authenticator = options.Auth == AuthMode.Local
                 ? null
-                : new RequestAuthenticator(options.Auth, hosting.Jwt, hostingLogger);
+                : new RequestAuthenticator(options.Auth, hosting.Jwt, sessions, host.Context.Clock, hostingLogger);
             var players = new PlayerResolver(host, options.Auth == AuthMode.Local ? localPlayerId : null, authenticator);
             LogModes(hostingLogger, options, hosting);
 
             app.Lifetime.ApplicationStopped.Register(dataLock.Dispose);
 
+            var metrics = new RequestMetrics();
             app.UseExceptionHandler(errorApp => errorApp.Run(ApiResults.WriteUnhandledAsync));
+            app.UseRequestMetrics(metrics);
             if (options.BehindProxy)
             {
                 var guard = new ProxyGuard(options.TrustedProxies);
@@ -321,23 +205,7 @@ public static class ServerApp
                 app.Use(ProxyGuard.RequireHttpsAsync);
             }
 
-            if (!options.DevMode)
-            {
-                app.Use(DevEndpoints.HideDevPanelAsync);
-            }
-
-            // A normal server must not serve the dev panel under any spelling of its path (//dev/, /dev./, /dev\).
-            var webRoot = new PhysicalFileProvider(Path.GetFullPath(options.WebRoot));
-            app.Lifetime.ApplicationStopped.Register(webRoot.Dispose);
-            IFileProvider files = options.DevMode
-                ? webRoot
-                : new HiddenDirectoryFileProvider(webRoot, Path.Combine(webRoot.Root, DevEndpoints.PanelPath.TrimStart('/')));
-            app.UseDefaultFiles(new DefaultFilesOptions { FileProvider = files });
-            app.UseStaticFiles(new StaticFileOptions
-            {
-                FileProvider = files,
-                OnPrepareResponse = file => file.Context.Response.Headers.CacheControl = "no-cache",
-            });
+            StaticHost.Use(app, options, assets);
 
             // Authentication before the rate limiter, so that the limiter counts per identity (ADR-0013).
             if (authenticator is not null)
@@ -350,29 +218,12 @@ public static class ServerApp
                 app.UseRateLimiter();
             }
 
-            // Public OIDC client configuration for the browser sign-in page; never a secret.
-            app.MapGet("/auth/oidc.json", () =>
-            {
-                if (options.Auth != AuthMode.Jwt || options.Jwt is not { } jwt || jwt.ClientId is not { Length: > 0 } clientId)
-                {
-                    return Results.NotFound();
-                }
-
-                return Results.Json(new
-                {
-                    issuer = jwt.Issuer,
-                    audience = jwt.Audience,
-                    clientId = clientId,
-                    scopes = jwt.Scopes,
-                    redirectUri = jwt.RedirectUri,
-                    authorizationEndpoint = jwt.AuthorizationEndpoint,
-                    tokenEndpoint = jwt.TokenEndpoint,
-                });
-            });
-
-            app.MapGet("/favicon.ico", () => Results.NoContent());
+            AuthEndpoints.Map(app, options);
+            BffEndpoints.Map(app, options, host, sessions, transactions, oidc, host.Context.Clock);
+            StaticHost.MapFavicon(app, assets);
             GameEndpoints.Map(app, host, players, options.EnableDevAdmin || options.DevMode);
             HealthEndpoint.Map(app, host, host.Context.Clock.UtcNow);
+            app.MapRequestMetrics(metrics);
             if (sandbox is not null)
             {
                 DevEndpoints.Map(app, sandbox, players);
@@ -407,7 +258,6 @@ public static class ServerApp
         }
     }
 }
-
 
 
 

@@ -1,15 +1,15 @@
-﻿// Same-origin API client. Every user intent gets one idempotency key; a retry reuses the
+// Same-origin API client. Every user intent gets one idempotency key; a retry reuses the
 // exact same key and body, so the server can never apply the intent twice.
 //
-// Identity (ADR-0013): the server resolves the player of every request itself. In the dev-users mode each request
-// names its dev player in the X-Dev-User header (local pilots and load tests); in the jwt mode it carries an access
-// token from a pluggable token provider (the OIDC sign-in page). The local mode sends neither. Tokens live in sessionStorage for this tab, never in localStorage.
+// Identity (ADR-0013, ADR-0035): the server resolves the player of every request itself. The dev-users mode names
+// its dev player in X-Dev-User (local pilots and load tests). The oidc mode authenticates with the HttpOnly session
+// cookie the browser sends automatically; a mutating request adds the readable CSRF cookie as X-CSRF-Token. No token
+// ever lives in JavaScript.
 
 const TIMEOUT_MS = 10000;
 const DEV_USER_PATTERN = /^[a-z0-9_-]{1,32}$/;
 
 let devUser = null;
-let tokenProvider = null;
 
 /** A dev player name as the server stores it: 1-32 lower-case letters, digits, '-' or '_'. */
 export function isValidDevUser(name) {
@@ -22,14 +22,6 @@ export function setDevUser(name) {
     throw new TypeError('A dev player name is 1-32 lower-case letters, digits, "-" or "_".');
   }
   devUser = name;
-}
-
-/**
- * jwt mode: `provider({ forceRefresh })` resolves to an access token of the approved identity provider, or null when
- * nobody is signed in. Signing in belongs to that provider's own approved client, which this build does not have.
- */
-export function setTokenProvider(provider) {
-  tokenProvider = typeof provider === 'function' ? provider : null;
 }
 
 export class ApiError extends Error {
@@ -50,39 +42,28 @@ export function newIdempotencyKey() {
   return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-async function request(method, path, body, idempotencyKey) {
-  try {
-    return await send(method, path, body, idempotencyKey, false);
-  } catch (error) {
-    // An expired token is refreshed once. The retry repeats the exact request (same key and body), so it is safe.
-    if (error instanceof ApiError && error.status === 401 && tokenProvider && error.details && error.details.reason === 'expired') {
-      return send(method, path, body, idempotencyKey, true);
-    }
-    throw error;
-  }
+/** The readable CSRF cookie is the second half of the double submit (ADR-0035). */
+function csrfToken() {
+  const match = document.cookie.match(/(?:^|;\s*)dr_csrf=([^;]+)/);
+  return match ? decodeURIComponent(match[1]) : null;
 }
 
-async function identityHeaders(forceRefresh) {
+function identityHeaders(method) {
   const headers = {};
   if (devUser) {
     headers['X-Dev-User'] = devUser;
   }
-  if (tokenProvider) {
-    let token = null;
-    try {
-      token = await tokenProvider({ forceRefresh });
-    } catch {
-      // No token: the server answers 401 and the page explains that sign-in is needed.
-    }
-    if (typeof token === 'string' && token.length > 0) {
-      headers.Authorization = `Bearer ${token}`;
+  if (method !== 'GET' && method !== 'HEAD') {
+    const token = csrfToken();
+    if (token) {
+      headers['X-CSRF-Token'] = token;
     }
   }
   return headers;
 }
 
-async function send(method, path, body, idempotencyKey, forceRefresh) {
-  const headers = { Accept: 'application/json', ...(await identityHeaders(forceRefresh)) };
+async function request(method, path, body, idempotencyKey) {
+  const headers = { Accept: 'application/json', ...identityHeaders(method) };
   const controller = new AbortController();
   // The timeout covers the whole exchange, including reading the body, so no wait is unbounded.
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
@@ -127,7 +108,7 @@ async function send(method, path, body, idempotencyKey, forceRefresh) {
     }
     if (!complete || data === null) {
       // The intent may already be committed, so only a retry with the same key is safe.
-      throw new ApiError(response.status, 'IncompleteResponse', 'The local server response was incomplete.', true);
+      throw new ApiError(response.status, 'IncompleteResponse', 'The server response was incomplete.', true);
     }
     return data;
   } finally {
@@ -138,7 +119,7 @@ async function send(method, path, body, idempotencyKey, forceRefresh) {
 function transportError(error) {
   const timedOut = error && error.name === 'AbortError';
   return new ApiError(0, timedOut ? 'Timeout' : 'NetworkError',
-    timedOut ? 'The local server did not answer in time.' : 'The local server is unreachable.', true);
+    timedOut ? 'The server did not answer in time.' : 'The server is unreachable.', true);
 }
 
 export const api = {
@@ -167,4 +148,3 @@ export function upgradeIntent(expectedRevision) {
 export function loadoutIntent(expectedRevision, items) {
   return { kind: 'loadout', method: 'PUT', path: '/api/v1/legacy-loadout', key: newIdempotencyKey(), body: { expectedRevision, items: [...items] } };
 }
-

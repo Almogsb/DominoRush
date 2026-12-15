@@ -280,8 +280,8 @@ function legacyRevealShow(event, run, stoneById) {
 }
 
 /**
- * @param run ToppleResponse JSON from POST /api/v1/topple or GET /api/v1/topples/{runId}
- * @param options { mode, fastSpeedFactor, timing } where timing comes from the visual theme
+ * @param {object} run ToppleResponse JSON from POST /api/v1/topple or GET /api/v1/topples/{runId}
+ * @param {{ mode: string, fastSpeedFactor: number, timing: object }} options timing comes from the visual theme
  */
 export function buildToppleScript(run, options) {
   ensure(run && typeof run === 'object', 'A run is required.');

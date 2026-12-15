@@ -1,0 +1,57 @@
+# Production shape for a single host: the game server behind Caddy (automatic TLS).
+# Copy .env.example to .env, fill it in, put the identity provider's public JWKS in keys/jwks.json,
+# then: docker compose -f docker-compose.prod.yml up -d --build
+#
+# The game server is not published directly. Caddy reaches it over the private network, and the server
+# only accepts forwarded requests from Caddy's fixed address (172.28.0.2). If you change the subnet,
+# change DOMINORUSH_TRUSTED_PROXIES and the two addresses together.
+services:
+  app:
+    build: .
+    image: domino-rush:prod
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      DOMINORUSH_HOST_MODE: InternalShared
+      DOMINORUSH_AUTH: jwt
+      DOMINORUSH_LISTEN: 0.0.0.0:5080
+      DOMINORUSH_ALLOWED_HOSTS: ${DOMAIN}
+      DOMINORUSH_BEHIND_PROXY: "1"
+      DOMINORUSH_TRUSTED_PROXIES: 172.28.0.2
+    volumes:
+      - domino-rush-data:/app/data
+      - ./keys:/app/keys:ro
+    networks:
+      default:
+        ipv4_address: 172.28.0.10
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on:
+      - app
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMAIN: ${DOMAIN}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    networks:
+      default:
+        ipv4_address: 172.28.0.2
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 172.28.0.0/24
+
+volumes:
+  domino-rush-data:
+  caddy-data:
+  caddy-config:

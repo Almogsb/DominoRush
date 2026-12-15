@@ -105,7 +105,7 @@ Status `Mitigated` means a control exists and a spec proves it; `Accepted` and `
 | T-01 | T, E | Client forges stone types, rewards or outcomes | Intents only; allowlisted JSON fields; server draws and resolves | API-03, MYS-06 | Mitigated |
 | T-06 | S, T | Cross-site requests from a malicious page | JSON-only content type, custom header (preflight never granted), no CORS | API-02, API-03, SEC-02 | Mitigated |
 | T-07 | S | DNS rebinding | Loopback binding and a Host allowlist | API-08, SEC-01 | Mitigated |
-| T-08 | T, I | XSS or external content injection | CSP `default-src 'self'`, no inline script or style, DOM text only (`textContent`) | API-05, G-04, SEC-01 | Mitigated |
+| T-08 | T, I | XSS or external content injection | CSP `default-src 'self'`, no inline script or style in the shipped game pages (the transitional auth pages are replaced by the BFF, X-07), DOM text only (`textContent`) | API-05, G-04, SEC-01, SEC-08 | Mitigated |
 | T-10 | T | Animation or presentation code changing an outcome | Results are committed before the browser sees them; presentation code has no path to the API, network or storage; cue scripts refuse runs whose timeline disagrees with the ledger; the HUD only interpolates towards the committed wallet; replays grant nothing | VIS-02, VIS-03, VIS-04, TOP-05 | Mitigated |
 | T-11 | T | Malicious or broken visual theme | Same-origin static file under CSP; every value is clamped, unknown names dropped, colors validated; text is drawn on canvas, never injected as HTML | JS-THEME-02, API-05 | Mitigated |
 | T-19 | T | Combo or Wild results chosen by the client | Combos and Wild choices are computed by the server from stone types fixed at PLACE, granted as ledger entries, sealed in the outcome hash and re-checked by the run invariants; the browser banner may only show committed grants | CMB-01, CMB-02, JS-CUE-06 | Mitigated |
@@ -154,8 +154,8 @@ Status `Mitigated` means a control exists and a spec proves it; `Accepted` and `
 | T-35 | T, D | Two server processes write one data directory | `.server.lock` held exclusively while a server runs | BAK-02 | Mitigated |
 | T-36 | I | `rng.key` read from disk | The key is stored only as a DPAPI `DRKEY2` envelope; a copy on another account or machine cannot be unsealed | KEY-01 | Mitigated (ADR-0024) |
 | T-52 | T | Two server instances sharing one store commit on the same revision: a lost update or a double grant | Every player save is a compare-and-swap on the revision the use case loaded; a lost race changes nothing and the use case retries from a fresh load, where a retried intent finds its stored answer and a stale one gets 409; correctness no longer depends on the in-process player lock | REPO-09, DBR-01 | Mitigated (Phase 6, ADR-0011) |
-| T-53 | T, R | A future database adapter weakens the contract (a non-atomic update, a missing revision check, overwritable runs, an audit record outside the commit) | ADR-0011 maps every operation to one statement or one transaction (`docs/db/postgresql-schema.sql`); an adapter must pass the REPO-09 conformance checks before use | REPO-09 | Designed; the adapter is approval-gated |
-| T-54 | I, E | Database credentials or a provider's service key leak (repository, browser, logs), or public client roles of a managed database reach the tables | Only the game server connects, as its own least-privilege role; credentials in an approved secret store or an environment variable, never in the repository or the browser; row level security enabled with no policies on every table; the browser keeps `connect-src 'self'` | - | Designed (ADR-0011); open until an approved database and secret store exist |
+| T-53 | T, R | A future database adapter weakens the contract (a non-atomic update, a missing revision check, overwritable runs, an audit record outside the commit) | ADR-0011 requires every operation to map to one statement or one transaction; the documented schema is the target. The current Postgres adapter still opens separate connections for the run insert and the state commit (G-31), so it is not yet conformant | REPO-09 | Designed; the adapter is approval-gated |
+| T-54 | I, E | Database credentials or a provider's service key leak (repository, browser, logs), or public client roles of a managed database reach the tables | Only the game server connects, as its own least-privilege role; credentials in an approved secret store or an environment variable, never in the repository or the browser; the documented schema enables row level security with no policies on every table. The current adapter creates only three tables and does not enable RLS, so this is a target, not a shipped control (G-37); the browser keeps `connect-src 'self'` | - | Designed (ADR-0011); open until an approved database and secret store exist |
 
 ### 5.5 Operator scripts and backups (F8, A9) across TB3
 
@@ -249,3 +249,27 @@ Template:
 | Id | STRIDE | Threat | Control | Verified by | Status |
 |---|---|---|---|---|---|
 | T-xx | T | ... | ... | SPEC-xx | Mitigated |
+
+## 8. Server-side sign-in delta (BFF, ADR-0035; reviewed 2026-12-15)
+
+Scope: `--auth oidc` with an authorization-code + PKCE exchange on the server, an opaque HttpOnly
+session cookie, CSRF double submit and a shared-store-ready session interface. The browser sign-in
+pages and any token in JavaScript are deleted.
+
+| Id | STRIDE | Threat | Control | Verified by | Status |
+|---|---|---|---|---|---|
+| T-71 | S | A token stolen from the page is replayed as the player | No access or id token ever reaches the browser; the cookie carries an opaque 256-bit id only | AUTH-11, AUTH-15 | Mitigated |
+| T-72 | T | A forged or edited transaction cookie changes the provider answer | DataProtection-signed cookie plus state, nonce and PKCE verifier held server-side; a tampered value is refused | AUTH-10, AUTH-16 | Mitigated |
+| T-73 | S | Login CSRF: an attacker signs the victim into the attacker's account | The state binds the callback to this browser's transaction; the transaction is single-use and cleared | AUTH-10 | Mitigated |
+| T-74 | T | A cross-site page submits a mutation with the victim's cookie | Every unsafe cookie-authenticated request needs `X-CSRF-Token` equal to the session's token; a mismatch is 403 and changes nothing | AUTH-12 | Mitigated |
+| T-75 | I | A secret, token or subject leaks to the client, disk or logs | Only the subject hash is bound; the client bundle, state and cookies contain neither token nor secret; the client secret comes from one environment variable and is never logged | AUTH-11, SEC-06 | Mitigated |
+| T-76 | E | Session fixation or an id guessed by an attacker | 256-bit random ids and CSRF tokens, rotated daily and on renewal; the old id dies at rotation | AUTH-13, AUTH-15 | Mitigated |
+| T-77 | D | Expired sessions accumulate and exhaust memory | The in-process store prunes expired entries on access; the production adapter must set the same TTL | AUTH-15 | Mitigated (single instance) |
+| T-78 | S | An open redirect after sign-in sends the player to another origin | `returnUrl` accepts only a local path, never a scheme, host, protocol-relative form or `/auth` route | AUTH-16 | Mitigated |
+| T-79 | R | An authorization code is replayed | PKCE binds the code to the verifier; the transaction is consumed on first use | AUTH-10, AUTH-16 | Mitigated |
+
+Known gaps, external until W4: the shared session store (Redis) is an interface implementation, not
+provisioned; revocation on provider-side password change relies on the seven-day session lifetime
+(no refresh token is stored); the real tenant, consent screen, redirect URI and client secret are
+release inputs. A compromised host can read the DataProtection key ring under the data directory,
+which is why it never lives in the repository.

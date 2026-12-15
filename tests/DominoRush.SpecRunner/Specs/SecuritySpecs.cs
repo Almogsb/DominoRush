@@ -37,7 +37,7 @@ internal static class SecuritySpecs
             ("stylesheet", HttpMethod.Get, "/css/app.css", null, null, "", 200),
             ("visual theme", HttpMethod.Get, "/visual/theme.default.json", null, null, "", 200),
             ("visual lab", HttpMethod.Get, "/lab.html", null, null, "", 200),
-            ("favicon", HttpMethod.Get, "/favicon.ico", null, null, "", 204),
+            ("favicon", HttpMethod.Get, "/favicon.ico", null, null, "", 200),
             ("HEAD of a page", HttpMethod.Head, "/", null, null, "", 200),
             ("missing static file", HttpMethod.Get, "/missing.js", null, null, "", 404),
             ("POST to a static file", HttpMethod.Post, "/index.html", "{}", null, "application/json", 404),

@@ -1,7 +1,8 @@
-﻿# Runtime URL/CDN/font scan (G-04). Read-only.
+# Runtime URL/CDN/font scan (G-04). Read-only.
 #   Runtime files (src\, config\): no scheme URL at all, no protocol-relative URL, no CDN host,
 #   no CSS @import or @font-face.
-#   Other text files (docs, tests, scripts): URLs may only point at loopback (localhost/127.0.0.1/[::1]).
+#   Other text files (docs, tests, scripts): URLs may only point at loopback (localhost/127.0.0.1/[::1]),
+#   the reserved example/test hosts, a JSON Schema $schema identifier in a .json file, or a dependency lock file.
 #   Every file is scanned unless its content is binary (NUL bytes without a UTF-16 byte order mark), so a new
 #   file type (.cmd, .jsonl, .svg, ...) can never slip through an extension list; binary files are listed
 #   and left to scripts\approval-inventory.ps1, which refuses unregistered ones.
@@ -21,6 +22,7 @@ $urlPattern = '(?i)\b(?:https?|wss?|ftp)://([^\s/''"`)<>]+)'
 $loopbackPattern = '^(?i)(localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])(:(\d+|\$\w+))?$'
 $packageFeedPattern = '^(?i)api\.nuget\.org$'
 $examplePattern = '^(?i)([a-z0-9-]+\.)*(example|test)(:\d+)?$'
+$schemaIdentifierPattern = '^(?i)json-schema\.org$'
 $containerPattern = '^(?i)mcr\.microsoft\.com$'
 $protocolRelativePattern = '(?i)(?:\b(?:src|href|action)\s*=\s*["'']//)|(?:url\(\s*["'']?//)|(?:\bfrom\s+["'']//)|(?:\bimport\(\s*["'']//)'
 $cssExternalPattern = '(?i)@import\b|@font-face\b'
@@ -74,6 +76,12 @@ foreach ($file in $files) {
             elseif ($urlHost -match $examplePattern) {
                 # reserved example/test host in tests and docs
             }
+            elseif ($urlHost -match $schemaIdentifierPattern -and $file.Extension -ieq '.json') {
+                # a JSON Schema $schema is an identifier, not a fetched resource
+            }
+            elseif ($file.Name -in @('package-lock.json', 'npm-shrinkwrap.json', 'pnpm-lock.yaml', 'yarn.lock')) {
+                # a dependency lock records package provenance for the toolchain; it is never fetched at run time
+            }
             elseif ($urlHost -notmatch $loopbackPattern) {
                 $violations.Add("${relative}:${lineNumber} non-loopback URL: $($match.Value)")
             }
@@ -96,6 +104,7 @@ if ($violations.Count -eq 0) {
 
 Write-Host "FAIL  G-04  URL/CDN/font scan: $scanned text files scanned ($runtimeScanned runtime), $($binaries.Count) binary skipped, $($violations.Count) violation(s)"
 exit 1
+
 
 
 

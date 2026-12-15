@@ -1,4 +1,4 @@
-﻿using System.Globalization;
+using System.Globalization;
 using System.Net;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
@@ -29,6 +29,9 @@ public enum AuthMode
 
     /// <summary>Bearer access tokens validated by the built-in <see cref="JwtValidator"/>.</summary>
     Jwt,
+
+    /// <summary>Server-side OIDC authorization code + PKCE with an HttpOnly session cookie (ADR-0035).</summary>
+    Oidc,
 }
 
 public static class AuthModes
@@ -36,11 +39,13 @@ public static class AuthModes
     public const string Local = "local";
     public const string DevUsers = "dev-users";
     public const string Jwt = "jwt";
+    public const string Oidc = "oidc";
 
     public static string Name(AuthMode mode) => mode switch
     {
         AuthMode.DevUsers => DevUsers,
         AuthMode.Jwt => Jwt,
+        AuthMode.Oidc => Oidc,
         _ => Local,
     };
 }
@@ -72,6 +77,9 @@ public sealed record JwtSettings(string Issuer, string Audience)
 
     /// <summary>The allowlist (RS256, ES256, HS256); empty means every algorithm with configured key material.</summary>
     public IReadOnlyList<string> Algorithms { get; init; } = [];
+
+    /// <summary>Name of the environment variable that holds the OIDC client secret (server-side exchange only; never an argument or a file).</summary>
+    public string? ClientSecretVariable { get; init; }
 }
 
 public sealed partial class ServerOptions
@@ -151,16 +159,16 @@ public sealed partial class ServerOptions
             ValidateInternalShared();
         }
 
-        if (Auth == AuthMode.Jwt)
+        if (Auth is AuthMode.Jwt or AuthMode.Oidc)
         {
             if (Jwt is null)
             {
-                throw new ServerConfigurationException("--auth jwt requires --jwt-issuer, --jwt-audience and key material (--jwt-keys or --jwt-hs256-secret-env).");
+                throw new ServerConfigurationException($"--auth {AuthModes.Name(Auth)} requires --jwt-issuer, --jwt-audience and key material (--jwt-keys or --jwt-hs256-secret-env).");
             }
 
             if (Jwt.KeysFile is null && Jwt.Hs256SecretVariable is null)
             {
-                throw new ServerConfigurationException("--auth jwt requires --jwt-keys (RS256, ES256) or --jwt-hs256-secret-env (HS256).");
+                throw new ServerConfigurationException($"--auth {AuthModes.Name(Auth)} requires --jwt-keys (RS256, ES256) or --jwt-hs256-secret-env (HS256).");
             }
 
             if (Jwt.Hs256SecretVariable is { } variable && !IsVariableName(variable))
@@ -172,10 +180,33 @@ public sealed partial class ServerOptions
             {
                 throw new ServerConfigurationException("--jwt-algorithms accepts RS256, ES256 and HS256, each at most once.");
             }
+
+            if (Jwt.ClientSecretVariable is { } secretVariable && !IsVariableName(secretVariable))
+            {
+                throw new ServerConfigurationException("--oidc-client-secret-env must name an environment variable (letters, digits and '_').");
+            }
+
+            if (Auth == AuthMode.Oidc)
+            {
+                if (Jwt.ClientId is not { Length: > 0 })
+                {
+                    throw new ServerConfigurationException("--auth oidc requires --oidc-client-id.");
+                }
+
+                if (Jwt.RedirectUri != BffPaths.CallbackPath)
+                {
+                    throw new ServerConfigurationException("--oidc-redirect-uri must be the local callback path /auth/callback.");
+                }
+
+                if (Jwt.AuthorizationEndpoint is null != Jwt.TokenEndpoint is null)
+                {
+                    throw new ServerConfigurationException("--oidc-authorize-endpoint and --oidc-token-endpoint go together; omit both to use issuer discovery.");
+                }
+            }
         }
         else if (Jwt is not null)
         {
-            throw new ServerConfigurationException("The --jwt-* options require --auth jwt.");
+            throw new ServerConfigurationException("The --jwt-* and --oidc-* options require --auth jwt or --auth oidc.");
         }
 
         if (RateLimitPerSecond is < 0 or > 100_000)
@@ -191,9 +222,9 @@ public sealed partial class ServerOptions
 
     private void ValidateInternalShared()
     {
-        if (Auth != AuthMode.Jwt)
+        if (Auth is not (AuthMode.Jwt or AuthMode.Oidc))
         {
-            throw new ServerConfigurationException("InternalShared requires --auth jwt: 'local' and 'dev-users' do not authenticate anyone and are for LocalPrototype on loopback only.");
+            throw new ServerConfigurationException("InternalShared requires --auth jwt or --auth oidc: 'local' and 'dev-users' do not authenticate anyone and are for LocalPrototype on loopback only.");
         }
 
         if (DevMode || EnableDevAdmin || DevConfigFile is not null)
@@ -310,6 +341,7 @@ internal sealed class SharedHostArguments
     public string? OidcRedirectUri { get; private set; }
     public string? OidcAuthorizeEndpoint { get; private set; }
     public string? OidcTokenEndpoint { get; private set; }
+    public string? OidcClientSecretVariable { get; private set; }
 
     public List<IPAddress> TrustedProxies { get; } = [];
 
@@ -328,9 +360,9 @@ internal sealed class SharedHostArguments
     public int? RateLimitBurst { get; private set; }
 
     public const string Usage =
-        "--host-mode LocalPrototype|InternalShared, --auth local|dev-users|jwt, --listen, --allowed-hosts, --tls-cert-thumbprint, --tls-cert-store, "
+        "--host-mode LocalPrototype|InternalShared, --auth local|dev-users|jwt|oidc, --listen, --allowed-hosts, --tls-cert-thumbprint, --tls-cert-store, "
         + "--tls-pfx, --tls-pfx-password-env, --behind-proxy, --trusted-proxy, --jwt-issuer, --jwt-audience, --jwt-keys, --jwt-hs256-secret-env, "
-        + "--jwt-algorithms, --oidc-client-id, --oidc-scopes, --oidc-redirect-uri, --oidc-authorize-endpoint, --oidc-token-endpoint, --rate-limit or --rate-limit-burst";
+        + "--jwt-algorithms, --oidc-client-id, --oidc-scopes, --oidc-redirect-uri, --oidc-authorize-endpoint, --oidc-token-endpoint, --oidc-client-secret-env, --rate-limit or --rate-limit-burst";
 
     public bool TryParse(string[] args, ref int index)
     {
@@ -351,7 +383,8 @@ internal sealed class SharedHostArguments
                     AuthModes.Local => AuthMode.Local,
                     AuthModes.DevUsers => AuthMode.DevUsers,
                     AuthModes.Jwt => AuthMode.Jwt,
-                    var other => throw new ServerConfigurationException($"--auth must be local, dev-users or jwt, not '{Shorten(other)}'."),
+                    AuthModes.Oidc => AuthMode.Oidc,
+                    var other => throw new ServerConfigurationException($"--auth must be local, dev-users, jwt or oidc, not '{Shorten(other)}'."),
                 };
                 break;
             case "--listen":
@@ -422,6 +455,9 @@ internal sealed class SharedHostArguments
             case "--oidc-token-endpoint":
                 OidcTokenEndpoint = Value(args, ref index);
                 break;
+            case "--oidc-client-secret-env":
+                OidcClientSecretVariable = Value(args, ref index);
+                break;
             case "--rate-limit":
                 RateLimit = Number(args, ref index);
                 break;
@@ -456,11 +492,11 @@ internal sealed class SharedHostArguments
         bool anyJwt = JwtIssuer is not null || JwtAudience is not null || JwtKeys is not null || JwtSecretVariable is not null || JwtAlgorithms.Count > 0;
         if (anyJwt && (JwtIssuer is null || JwtAudience is null))
         {
-            throw new ServerConfigurationException("--jwt-issuer and --jwt-audience are both required with --auth jwt.");
+            throw new ServerConfigurationException("--jwt-issuer and --jwt-audience are both required with --auth jwt or --auth oidc.");
         }
         if (OidcClientId is not null && (JwtIssuer is null || JwtAudience is null))
         {
-            throw new ServerConfigurationException("--oidc-client-id requires --jwt-issuer and --jwt-audience (with --auth jwt).");
+            throw new ServerConfigurationException("--oidc-client-id requires --jwt-issuer and --jwt-audience (with --auth oidc).");
         }
         if ((OidcScopes.Count > 0 || OidcRedirectUri is not null || OidcAuthorizeEndpoint is not null || OidcTokenEndpoint is not null) && Auth != AuthMode.Jwt)
         {
@@ -478,7 +514,8 @@ internal sealed class SharedHostArguments
                 Algorithms = [.. JwtAlgorithms],
                 ClientId = OidcClientId,
                 Scopes = OidcScopes.Count > 0 ? [.. OidcScopes] : ["openid", "profile", "email"],
-                RedirectUri = OidcRedirectUri ?? "/auth/callback.html",
+                RedirectUri = OidcRedirectUri ?? (Auth == AuthMode.Oidc ? BffPaths.CallbackPath : "/auth/callback.html"),
+                ClientSecretVariable = OidcClientSecretVariable,
                 AuthorizationEndpoint = OidcAuthorizeEndpoint,
                 TokenEndpoint = OidcTokenEndpoint,
             };
@@ -541,7 +578,7 @@ public static class SharedHosting
         }
 
         JwtValidator? jwt = null;
-        if (options.Auth == AuthMode.Jwt && options.Jwt is { } settings)
+        if ((options.Auth is AuthMode.Jwt or AuthMode.Oidc) && options.Jwt is { } settings)
         {
             var keySet = settings.KeysFile is { } file ? JsonWebKeySet.Load(file) : null;
             byte[]? secret = null;
@@ -670,3 +707,8 @@ public static class SharedHosting
         return path.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
     }
 }
+
+
+
+
+

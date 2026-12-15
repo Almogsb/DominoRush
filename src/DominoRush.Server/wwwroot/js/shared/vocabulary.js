@@ -1,3 +1,4 @@
+// @ts-check
 // Visual vocabulary shared by the theme configuration, the presentation layer and every rendering
 // adapter. A renderer must be able to draw every symbol, finish, pattern and particle shape listed
 // here; the browser presentation specs check this for the Canvas 2D adapter.

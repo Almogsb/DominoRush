@@ -9,8 +9,19 @@ RUN rm -f global.json && dotnet restore src/DominoRush.Server/DominoRush.Server.
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 WORKDIR /app
 COPY --from=build /app .
-ENV ASPNETCORE_URLS=http://0.0.0.0:5080
+# The config directory is repository data, not build output; the server reads it as --config.
+COPY --from=build /src/config ./config
+RUN rm -rf /app/config/dev /app/wwwroot/dev \
+    && useradd --create-home --uid 10001 dominorush \
+    && mkdir -p /app/data \
+    && chown -R dominorush:dominorush /app/data
+USER dominorush
+# Container/platform settings (HOST-05). The listen address, proxy and authentication come from the deployment:
+# LocalPrototype is loopback-only, so a published container must run InternalShared behind its TLS proxy.
+ENV DOMINORUSH_DATA=/app/data \
+    DOMINORUSH_CONFIG=/app/config \
+    DOMINORUSH_WEBROOT=/app/wwwroot \
+    ASPNETCORE_URLS=http://0.0.0.0:5080
 EXPOSE 5080
 VOLUME ["/app/data"]
-ENTRYPOINT ["dotnet", "DominoRush.Server.dll", "--port", "5080", "--data", "/app/data"]
-
+ENTRYPOINT ["dotnet", "DominoRush.Server.dll"]

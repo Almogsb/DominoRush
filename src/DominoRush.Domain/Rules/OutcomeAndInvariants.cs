@@ -242,14 +242,32 @@ public static class StateInvariants
             violations.Add("Turn capacity and regeneration interval must be positive.");
         }
 
-        if (turns.Current < 0 || turns.Current > turns.Capacity)
+        if (turns.Current < 0)
         {
-            violations.Add($"Turns {turns.Current} are outside [0, {turns.Capacity}].");
+            violations.Add($"Turns {turns.Current} must not be negative.");
         }
 
         if (state.Revision < PlayerFactory.InitialRevision)
         {
             violations.Add("Revision must be at least 1.");
+        }
+
+        if (state.SideGames.Runs.Select(r => r.EventId).Distinct(StringComparer.Ordinal).Count() != state.SideGames.Runs.Count)
+        {
+            violations.Add("Side-game event ids must be unique.");
+        }
+
+        foreach (var run in state.SideGames.Runs)
+        {
+            if (run.SideTurns < 0 || run.SideTurnsEarned < 0 || run.DominoTurnsEarned < 0 || run.Merges < 0)
+            {
+                violations.Add($"Side-game run {run.EventId} has a negative balance.");
+            }
+
+            if (run.Cells.Any(cell => cell < 0))
+            {
+                violations.Add($"Side-game run {run.EventId} has a negative board tier.");
+            }
         }
 
         if (state.Wallet.Any(b => b.Amount < 0))

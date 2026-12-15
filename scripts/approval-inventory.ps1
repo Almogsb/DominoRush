@@ -17,7 +17,7 @@ $Root = (Resolve-Path $Root).Path
 $results = New-Object System.Collections.Generic.List[object]
 # Runtime data, backups and restore leftovers hold player data and the random key, never source;
 # releases\ holds published binaries.
-$excluded = @('\bin\', '\obj\', '\data\', '\.git\', '\.vs\', '\backups\', '\data.before-restore-', '\data.restoring-', '\releases\', '\.local-servers\')
+$excluded = @('\bin\', '\obj\', '\data\', '\.git\', '\.vs\', '\node_modules\', '\backups\', '\data.before-restore-', '\data.restoring-', '\releases\', '\.local-servers\')
 
 function Add-Result([string]$Id, [bool]$Passed, [string]$Detail) {
     $results.Add([pscustomobject]@{ Id = $Id; Passed = $Passed; Detail = $Detail })
