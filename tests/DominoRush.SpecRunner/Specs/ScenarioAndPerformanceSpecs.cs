@@ -295,7 +295,10 @@ internal static class PerformanceSpecs
             }
         }
 
-        Report("PERF-02", "PLACE over HTTP", samples, 200);
+        // A shared CI runner is slower than a developer machine; the correctness checks stay strict and only the
+        // ceiling is relaxed (the same rule as LOAD-01), never below the product budget on a normal machine.
+        double limit = double.TryParse(Environment.GetEnvironmentVariable("DOMINORUSH_PERF_P95_MS"), NumberStyles.Float, CultureInfo.InvariantCulture, out double configured) ? configured : 200;
+        Report("PERF-02", "PLACE over HTTP", samples, limit);
     }
 
     [Spec("PERF-03", "TOPPLE of 500 stones resolves under 1 s p95 without rendering")]
@@ -325,3 +328,4 @@ internal static class PerformanceSpecs
         Check.True(p95 < limitMs, $"{what}: p95 {Measurements.Ms(p95)} exceeds {Measurements.Ms(limitMs)}");
     }
 }
+

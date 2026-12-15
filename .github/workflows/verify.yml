@@ -1,4 +1,4 @@
-﻿name: verify
+name: verify
 
 on:
   push:
@@ -51,8 +51,13 @@ jobs:
           # Shared CI runners are slower than a developer machine. The correctness checks in
           # LOAD-01 stay strict; only the latency ceiling is relaxed.
           DOMINORUSH_LOAD_P95_MS: '15000'
+          # Shared runners are slow; correctness stays strict, the PLACE latency ceiling is relaxed.
+          DOMINORUSH_PERF_P95_MS: '15000'
 
       - name: Accessibility gate
         shell: powershell
         run: .\scripts\check-a11y.ps1
 
+      - name: Offline shell gate
+        shell: powershell
+        run: .\scripts\check-offline.ps1

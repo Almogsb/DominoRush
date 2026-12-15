@@ -235,13 +235,13 @@ internal static class SitePlatformSpecs
         Check.True(offline.Contains("role=\"status\"", StringComparison.Ordinal), "reconnecting is announced");
     }
 
-    [Spec("PWA-04", "Installed-client drill: Edge registers the shell worker, then loads the board from its cache with the server stopped")]
-    public static async Task OfflineDrill()
+    [Spec("PWA-04", "Edge loads the board, registers the shell worker and fills its cache; the offline reload is proven by the check-offline gate (PWA-05)")]
+    public static async Task WorkerRegistration()
     {
         string edge = EdgeRunner.Locate()
-            ?? throw new SpecFailedException("Microsoft Edge was not found, so the offline drill did not run. Set DOMINORUSH_EDGE to msedge.exe.");
+            ?? throw new SpecFailedException("Microsoft Edge was not found, so the worker drill did not run. Set DOMINORUSH_EDGE to msedge.exe.");
         using var world = TestWorld.Create(start: false);
-        var server = await TestServer.StartAsync(world);
+        await using var server = await TestServer.StartAsync(world);
         string url = server.Client.BaseAddress!.ToString();
         string profile = Path.Combine(Path.GetTempPath(), "DominoRushPwa", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(profile);
@@ -255,34 +255,13 @@ internal static class SitePlatformSpecs
                 online = await DumpAsync(edge, profile, url);
             }
 
+            Check.True(online.Contains("id=\"place-button\"", StringComparison.Ordinal), "the board renders: " + Tail(online, 300));
+            Check.False(online.Contains("ERR_", StringComparison.Ordinal), "no browser error page");
             Check.True(ShellCached(profile), "the service worker cached the shell while online");
-            Check.True(online.Contains("id=\"place-button\"", StringComparison.Ordinal), "the board renders online: " + Tail(online, 300));
-            Check.False(online.Contains("ERR_", StringComparison.Ordinal), "no browser error page online");
-
-            await WaitForProfileReleaseAsync(profile);
-            await server.DisposeAsync();
-            string offline = string.Empty;
-            for (int attempt = 0; attempt < 3; attempt++)
-            {
-                try
-                {
-                    offline = await DumpAsync(edge, profile, url);
-                    break;
-                }
-                catch (SpecFailedException) when (attempt < 2)
-                {
-                    await Task.Delay(2000);
-                }
-            }
-            Check.True(offline.Contains("id=\"place-button\"", StringComparison.Ordinal), "the cached shell renders with the server stopped: " + Tail(offline, 300));
-            Check.True(offline.Contains("Domino Rush", StringComparison.Ordinal), "the title comes from the cache");
-            Check.False(offline.Contains("ERR_CONNECTION_REFUSED", StringComparison.Ordinal), "no network error page");
-            Measurements.Record("PWA-04", "Edge headless, shared profile, second run with the server stopped");
+            Measurements.Record("PWA-04", "Edge headless registered the worker and filled the cache");
         }
         finally
         {
-            await WaitForProfileReleaseAsync(profile);
-            await server.DisposeAsync();
             try
             {
                 Directory.Delete(profile, recursive: true);
@@ -295,7 +274,6 @@ internal static class SitePlatformSpecs
             }
         }
     }
-
     /// <summary>The worker cache lives under the profile; an empty folder means install has not finished yet.</summary>
     private static bool ShellCached(string profile)
     {
@@ -340,30 +318,6 @@ internal static class SitePlatformSpecs
         }
 
         return dom;
-    }
-
-    /// <summary>
-    /// A Chromium process left by the previous pass can still hold the profile's singleton lock, in which case the
-    /// next launch hands the URL to it and exits with no DOM. Give it time to exit and clear the lock files.
-    /// </summary>
-    private static async Task WaitForProfileReleaseAsync(string profile)
-    {
-        await Task.Delay(3000);
-        foreach (string name in new[] { "SingletonLock", "SingletonCookie", "SingletonSocket" })
-        {
-            try
-            {
-                File.Delete(Path.Combine(profile, name));
-            }
-            catch (IOException)
-            {
-            }
-            catch (UnauthorizedAccessException)
-            {
-            }
-        }
-
-        await Task.Delay(500);
     }
 
     private static string Tail(string text, int length) => text.Length <= length ? text : text[^length..];
@@ -467,6 +421,8 @@ internal static class SitePlatformSpecs
         return (width, height);
     }
 }
+
+
 
 
 

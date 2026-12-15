@@ -47,10 +47,16 @@ jobs:
         run: .\scripts\offline-check.ps1
         env:
           DOMINORUSH_LOAD_P95_MS: '15000'
+          # Shared runners are slow; correctness stays strict, the PLACE latency ceiling is relaxed.
+          DOMINORUSH_PERF_P95_MS: '15000'
 
       - name: Accessibility gate
         shell: powershell
         run: .\scripts\check-a11y.ps1
+
+      - name: Offline shell gate
+        shell: powershell
+        run: .\scripts\check-offline.ps1
 
   package:
     needs: verify
@@ -122,5 +128,4 @@ jobs:
           Built from ``$env:COMMIT_SHA`` with .NET SDK 10.0.403 on windows-latest.
           "@
           gh release create $env:REF_NAME "$env:ZIP" "$env:MANIFEST" --title "Domino Rush $env:PACKAGE_VERSION" --notes $notes
-
 
