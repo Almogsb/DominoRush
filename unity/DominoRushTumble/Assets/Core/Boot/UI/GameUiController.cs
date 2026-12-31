@@ -1769,6 +1769,41 @@ namespace DominoRush.Core.UI
         private RectTransform gridRow;
         private int gridColumn;
 
+        // Card art that tells rewards apart at a glance: coins fan out into one, two or three by amount,
+        // and a second reward kind (card, shield) rides as a small badge on the corner.
+        private static void AddRewardArt(RectTransform card, string rewardText, string fallbackKind, float size, float top)
+        {
+            var lower = (rewardText ?? string.Empty).ToLowerInvariant();
+            var kinds = new List<string>();
+            var coinMatch = System.Text.RegularExpressions.Regex.Match(lower, @"(\d+)\s*c\b");
+            var coins = 0;
+            if (coinMatch.Success) int.TryParse(coinMatch.Groups[1].Value, out coins);
+            if (coinMatch.Success || lower.Contains("coin")) kinds.Add("coin");
+            if (lower.Contains("gem")) kinds.Add("gem");
+            if (lower.Contains("card")) kinds.Add("card");
+            if (lower.Contains("shield")) kinds.Add("shield");
+            if (kinds.Count == 0) kinds.Add(fallbackKind ?? "coin");
+
+            var root = UiFactory.CreateRect("RewardArt", card);
+            UiFactory.Anchor(root, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f));
+            root.sizeDelta = new Vector2(size, size);
+            root.anchoredPosition = new Vector2(0f, -top);
+
+            var copies = kinds[0] == "coin" ? (coins >= 1500 ? 3 : (coins >= 300 ? 2 : 1)) : 1;
+            for (var i = 0; i < copies; i++)
+            {
+                var icon = UiFactory.RichIcon(root, "RewardIcon", kinds[0], copies == 1 ? size : size * 0.78f);
+                var spread = copies == 1 ? 0f : (i - (copies - 1) * 0.5f) * size * 0.34f;
+                icon.rectTransform.anchoredPosition = new Vector2(spread, copies == 3 && i == 1 ? size * 0.08f : 0f);
+            }
+
+            for (var k = 1; k < kinds.Count && k < 3; k++)
+            {
+                var extra = UiFactory.RichIcon(root, "RewardExtra", kinds[k], size * 0.46f);
+                extra.rectTransform.anchoredPosition = new Vector2((k == 1 ? 1f : -1f) * size * 0.52f, -size * 0.26f);
+            }
+        }
+
         // Store-style card for the two-column grids: reward icon, title, detail, optional progress bar, action button.
         // Call with a fresh grid (gridRow = null) after any full-width row.
         private Button AddGridCard(RectTransform content, string title, string detail, string rewardText, float progress, string buttonText, bool ready, Action onClick)
@@ -1788,9 +1823,7 @@ namespace DominoRush.Core.UI
             card.offsetMax = new Vector2(gridColumn == 0 ? -6f : 0f, 0f);
             gridColumn = 1 - gridColumn;
 
-            var icon = UiFactory.RichIcon(card, "RewardIcon", RewardIconKind(rewardText) ?? "coin", 84f);
-            UiFactory.Anchor(icon.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f));
-            icon.rectTransform.anchoredPosition = new Vector2(0f, -18f);
+            AddRewardArt(card, rewardText, "coin", 84f, 18f);
 
             var titleLabel = UiFactory.Label(card, "Text", title, 25, UiTheme.Text, TextAnchor.MiddleCenter, true, false);
             UiFactory.Anchor(titleLabel.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f));
@@ -2361,36 +2394,29 @@ namespace DominoRush.Core.UI
                 }, 260f, true);
             }
 
+            gridRow = null;
             for (var tier = 1; tier <= game.Config.pass.tiers; tier++)
             {
                 var t = tier;
                 var unlocked = tier <= pass.Tier;
                 var freeClaimed = pass.IsFreeClaimed(tier);
                 var premiumClaimed = pass.IsPremiumClaimed(tier);
-                var row = AddRow(content, 122f);
-                var text = "Tier " + tier + (unlocked ? string.Empty : " (locked)") + "\nFree: " + pass.FreeCoins(tier) + "c" + (freeClaimed ? " (claimed)" : string.Empty) + "   Premium: " + pass.PremiumCoins(tier) + "c" + (tier % game.Config.pass.premiumEveryTiers == 0 ? " + card" : string.Empty) + (premiumClaimed ? " (claimed)" : string.Empty);
-                RowText(row, text, 23, 270f);
-                var free = RowButton(row, freeClaimed ? "FREE OK" : "FREE", () =>
+                var premiumReward = pass.PremiumCoins(tier) + "c" + (tier % game.Config.pass.premiumEveryTiers == 0 ? " + card" : string.Empty);
+                var premiumReady = pass.PremiumUnlocked && unlocked && !premiumClaimed;
+                var freeReady = unlocked && !freeClaimed;
+                // One button per card: the premium reward first when it is claimable, as the list did.
+                string action;
+                if (!unlocked) action = "LOCKED";
+                else if (premiumReady) action = "PREMIUM";
+                else if (freeReady) action = "FREE";
+                else action = "CLAIMED";
+                AddGridCard(content, "Tier " + tier, "Free " + pass.FreeCoins(tier) + "c" + (freeClaimed ? " (claimed)" : string.Empty) + "\nPremium " + premiumReward + (premiumClaimed ? " (claimed)" : string.Empty),
+                    premiumReady ? premiumReward : pass.FreeCoins(tier) + "c", -1f, action, premiumReady || freeReady, () =>
                 {
-                    var claim = game.Session.ClaimPassTier(t, false);
+                    var claim = game.Session.ClaimPassTier(t, premiumReady);
                     if (game.AudioDirector != null) game.AudioDirector.PlayRedeem(claim.ok);
-                    ShowBanner(claim.ok ? "Tier " + claim.tier + " free reward claimed!" : "Tier not ready.");
-                }, 240f, unlocked && !freeClaimed);
-                UiFactory.SetButtonInteractable(free, unlocked && !freeClaimed);
-                if (pass.PremiumUnlocked && unlocked && !premiumClaimed)
-                {
-                    var hc = AccessibilitySettings.HighContrast;
-                    var premiumButton = UiFactory.Button(row, "PremiumAction", "PREMIUM", hc ? UiTheme.Accent : UiTheme.Gold, hc ? Color.black : UiTheme.Brown, () =>
-                    {
-                        var claim = game.Session.ClaimPassTier(t, true);
-                        if (game.AudioDirector != null) game.AudioDirector.PlayRedeem(claim.ok);
-                        ShowBanner(claim.ok ? "Tier " + claim.tier + " premium reward claimed!" : "Tier not ready.");
-                    }, 24);
-                    UiFactory.Anchor(premiumButton.GetComponent<RectTransform>(), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f));
-                    premiumButton.GetComponent<RectTransform>().sizeDelta = new Vector2(230f, 96f);
-                    premiumButton.GetComponent<RectTransform>().anchoredPosition = new Vector2(-12f, 0f);
-                    free.gameObject.SetActive(false);
-                }
+                    ShowBanner(claim.ok ? "Tier " + claim.tier + (premiumReady ? " premium" : " free") + " reward claimed!" : "Tier not ready.");
+                });
             }
         }
 
@@ -2401,7 +2427,7 @@ namespace DominoRush.Core.UI
             AddHeroCard(content, "chest", session.Shop.IsOwned("starter-pack") ? "FEATURED: ROYAL CHEST" : "FEATURED: STARTER PACK", "1,500 coins + 3 relic cards + 1 shield", 162f);
             AddInfoRow(content, "Preview shop: purchases are simulated and no real money is charged. Every pack shows exactly what is inside. Daily gem spend cap " + game.Config.shop.dailySpendCapGems + "; spent today " + session.Shop.SpendTodayGems + ". Gems: " + session.Gems + ".");
             // Store-style grid: two cards a row, each with a big reward icon, what is inside and a price button.
-            RectTransform gridRow = null;
+            RectTransform shopRow = null;
             var column = 0;
             foreach (var sku in game.Config.shop.skus)
             {
@@ -2409,11 +2435,11 @@ namespace DominoRush.Core.UI
                 var id = sku.id;
                 if (column == 0)
                 {
-                    gridRow = UiFactory.CreateRect("ShopGridRow", content);
-                    UiFactory.PreferredHeight(gridRow.gameObject, 338f);
+                    shopRow = UiFactory.CreateRect("ShopGridRow", content);
+                    UiFactory.PreferredHeight(shopRow.gameObject, 338f);
                 }
 
-                var fill = UiFactory.Card(gridRow, "Row", 26);
+                var fill = UiFactory.Card(shopRow, "Row", 26);
                 var row = (RectTransform)fill.transform.parent;
                 row.anchorMin = new Vector2(column == 0 ? 0f : 0.5f, 0f);
                 row.anchorMax = new Vector2(column == 0 ? 0.5f : 1f, 1f);
@@ -2426,10 +2452,7 @@ namespace DominoRush.Core.UI
                 if (sku.unlocksPass) contents = "Premium pass track";
                 var owned = sku.oneTime && session.Shop.IsOwned(sku.id);
                 var available = session.Shop.IsAvailable(sku, session.FirstSocialWin);
-                var iconKind = RewardIconKind(contents) ?? (sku.unlocksPass ? "card" : "gem");
-                var icon = UiFactory.RichIcon(row, "RewardIcon", iconKind, 104f);
-                UiFactory.Anchor(icon.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f));
-                icon.rectTransform.anchoredPosition = new Vector2(0f, -34f);
+                AddRewardArt(row, contents, sku.unlocksPass ? "card" : (sku.pushes > 0 ? "shield" : "gem"), 104f, 34f);
 
                 var title = UiFactory.Label(row, "Text", sku.name, 27, UiTheme.Text, TextAnchor.MiddleCenter, true, false);
                 UiFactory.Anchor(title.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f));
@@ -2495,22 +2518,17 @@ namespace DominoRush.Core.UI
             var session = game.Session;
             AddHeroCard(content, "guild", "GUILD CHEST  Lv " + session.Guild.ChestLevel, "Guild XP " + session.Guild.GuildXp + "  \u2022  Preview roster", 162f);
             AddInfoRow(content, "Your guild has " + game.Config.guild.size + " members (preview). Once a day you can request a card and gift " + game.Config.guild.requestCoins + " coins. Helping each other fills the guild chest.");
-            var requestRow = AddRow(content, 112f);
-            RowText(requestRow, "Request a relic card from the guild (1/day)", 26, 268f);
-            var request = RowButton(requestRow, session.Guild.CanRequest ? "REQUEST" : "DONE", () =>
+            gridRow = null;
+            AddGridCard(content, "Request a card", "From your guild, once a day", "1 card", -1f, session.Guild.CanRequest ? "REQUEST" : "DONE", session.Guild.CanRequest, () =>
             {
                 var action = game.Session.RequestGuildCard();
                 ShowBanner(action.ok ? "Guild Preview: received " + action.cards + " card." : "Already requested today.");
-            }, 240f, session.Guild.CanRequest);
-            UiFactory.SetButtonInteractable(request, session.Guild.CanRequest);
-            var giftRow = AddRow(content, 112f);
-            RowText(giftRow, "Gift " + game.Config.guild.requestCoins + " coins to a guild pal (1/day)", 26, 268f);
-            var gift = RowButton(giftRow, session.Guild.CanGift ? "GIFT" : "DONE", () =>
+            });
+            AddGridCard(content, "Gift coins", game.Config.guild.requestCoins + " coins to a guild pal, once a day", game.Config.guild.requestCoins + "c", -1f, session.Guild.CanGift ? "GIFT" : "DONE", session.Guild.CanGift, () =>
             {
                 var action = game.Session.GiftGuildCoins();
                 ShowBanner(action.ok ? "Guild Preview: gifted " + action.coins + " coins." : "Already gifted today.");
-            }, 240f, session.Guild.CanGift);
-            UiFactory.SetButtonInteractable(gift, session.Guild.CanGift);
+            });
             for (var i = 0; i < 3; i++)
             {
                 var phrase = session.Guild.QuickChat(i);

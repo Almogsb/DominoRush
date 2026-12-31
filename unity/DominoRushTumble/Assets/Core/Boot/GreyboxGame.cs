@@ -470,8 +470,12 @@ namespace DominoRush.Core.Boot
             {
                 RenderSettings.skybox = photoSky;
                 MainCamera.clearFlags = CameraClearFlags.Skybox;
-                RenderSettings.defaultReflectionMode = UnityEngine.Rendering.DefaultReflectionMode.Custom;
-                RenderSettings.customReflectionTexture = photoSky.GetTexture("_Tex");
+                var skyCube = photoSky.GetTexture("_Tex");
+                if (skyCube != null)
+                {
+                    RenderSettings.defaultReflectionMode = UnityEngine.Rendering.DefaultReflectionMode.Custom;
+                    RenderSettings.customReflectionTexture = skyCube;
+                }
             }
 
             World = GreyboxWorldBuilder.Build(Config);

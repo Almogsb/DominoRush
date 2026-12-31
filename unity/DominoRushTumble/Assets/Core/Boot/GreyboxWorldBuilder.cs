@@ -888,7 +888,10 @@ namespace DominoRush.Core.Boot
             view.root = root.gameObject;
 
             Part(root, PrimitiveType.Cylinder, "Base", new Vector3(0f, 0.08f, 0f), new Vector3(3.4f, 0.07f, 3.3f), p.yellow);
-            var plotGrass = worldIndex == 1 ? null : RealMaterial("Grass", 6f, 6f, GrassTint);
+            // Photo grass only in the green valley: later worlds recolour their ground, and the plots follow the palette.
+            // One shared material, because landmarks are rebuilt on every world switch.
+            if (plotGrassMaterial == null) plotGrassMaterial = RealMaterial("Grass", 6f, 6f, GrassTint);
+            var plotGrass = worldIndex == 0 ? plotGrassMaterial : null;
             AddTexturedTop(Part(root, PrimitiveType.Cylinder, "BaseGrass", new Vector3(0f, 0.13f, 0f), new Vector3(3.15f, 0.05f, 3.05f), plotGrass ?? (worldIndex == 1 ? p.mint : p.leafLight)), plotGrass);
             Part(root, PrimitiveType.Quad, "ContactShadow", new Vector3(0f, 0.014f, 0f), new Vector3(4.15f, 4.0f, 1f), BlobShadowMaterial(), new Vector3(90f, 0f, 0f));
             root.localScale = Vector3.one * 1.16f;
@@ -1657,7 +1660,12 @@ namespace DominoRush.Core.Boot
                 height = heights[k];
             }
 
-            if (Resources.Load<GameObject>("KayKit/" + main) == null || !GreyboxGame.RealisticLook) return -1f;
+            // All-or-nothing: a missing stage or ruin model would leave an empty plot, so fall back to primitives.
+            if (!GreyboxGame.RealisticLook) return -1f;
+            foreach (var needed in new[] { main, "building_destroyed", "building_scaffolding", "building_stage_A", "building_stage_B", "building_stage_C" })
+            {
+                if (Resources.Load<GameObject>("KayKit/" + needed) == null) return -1f;
+            }
             var ruin = root.Find("Ruin");
             if (ruin != null)
             {
@@ -1690,6 +1698,7 @@ namespace DominoRush.Core.Boot
 
         private static readonly Color GrassTint = new Color(1.25f, 2.1f, 0.9f);
         private static Mesh discMesh;
+        private static Material plotGrassMaterial;
 
         // Flat top for a built-in cylinder. The cylinder's own cap UVs are radial and smear a photo texture,
         // so textured ground gets this disc with planar UVs laid just above the cap.
