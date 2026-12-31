@@ -1,6 +1,6 @@
 # Keeps the three local game environments alive and publishes their live state to the progress page.
 #
-#   powershell -ExecutionPolicy Bypass -File scripts\dev-servers.ps1 -Action status   # one check, no writes to the game
+#   powershell -ExecutionPolicy Bypass -File scripts\dev-servers.ps1 -Action status   # one check, starts nothing
 #   powershell -ExecutionPolicy Bypass -File scripts\dev-servers.ps1 -Action ensure   # start anything down
 #   powershell -ExecutionPolicy Bypass -File scripts\dev-servers.ps1 -Action watch    # keep them up (persistent)
 #   powershell -ExecutionPolicy Bypass -File scripts\dev-servers.ps1 -Action pause    # do not restart while rebuilding
@@ -8,15 +8,16 @@
 #   powershell -ExecutionPolicy Bypass -File scripts\dev-servers.ps1 -Action stop
 #
 # It never rebuilds: a missing build is reported as unavailable, so run start-all.cmd after code changes.
-# It writes C:\DominoRush\progress\env-status.json, which the dashboard reads every 15 seconds.
+# It writes env-status.json, which the dashboard reads every 15 seconds, to C:\DominoRush\progress or the folder in
+# DOMINORUSH_PROGRESS. A missing folder is not created.
 [CmdletBinding()]
 param(
     [ValidateSet('watch', 'ensure', 'status', 'stop', 'pause', 'resume', 'start')]
     [string]$Action = 'status',
     [int]$Interval = 5,
-    [int]$PauseMinutes = 15,
+    [int]$PauseMinutes = 5,
     [string]$Root = '',
-    [string]$DashboardPath = 'C:\DominoRush\progress\env-status.json'
+    [string]$DashboardPath = "$(if ($env:DOMINORUSH_PROGRESS) { $env:DOMINORUSH_PROGRESS } else { 'C:\DominoRush\progress' })\env-status.json"
 )
 
 $ErrorActionPreference = 'Continue'
@@ -126,7 +127,7 @@ function Get-ErrorSummary([string]$Path) {
     return $line
 }
 
-function Get-ServerState($Mode, [bool]$Paused) {
+function Get-ServerState($Mode, [bool]$Paused, [bool]$Start) {
     $health = Get-Health $Mode.Port
     if ($null -ne $health) {
         return [pscustomobject]@{ status = 'up'; version = [string]$health.version; configVersion = [string]$health.configVersion; error = ''; pid = $null }
@@ -140,6 +141,9 @@ function Get-ServerState($Mode, [bool]$Paused) {
     }
     if ($Paused) {
         return [pscustomobject]@{ status = 'paused'; error = 'Supervisor paused.'; pid = $null }
+    }
+    if (-not $Start) {
+        return [pscustomobject]@{ status = 'down'; error = 'Not running; start it with dev-servers.cmd start.'; pid = $null }
     }
     $started = Start-Mode $Mode
     if ($started.Ok) {
@@ -162,10 +166,10 @@ function Write-Status([bool]$Paused, $Records) {
     Move-Item -LiteralPath $temporary -Destination $DashboardPath -Force
 }
 
-function Update-All([bool]$Paused) {
+function Update-All([bool]$Paused, [bool]$Start) {
     $records = @()
     foreach ($mode in $modes) {
-        $state = Get-ServerState $mode $Paused
+        $state = Get-ServerState $mode $Paused $Start
         $records += [ordered]@{
             name          = $mode.Name
             port          = $mode.Port
@@ -212,10 +216,13 @@ if ($Action -eq 'resume') {
     Write-Host 'PASS  Supervisor resumed.'
     exit 0
 }
+if (-not (Test-Path -LiteralPath (Split-Path -Parent $DashboardPath))) {
+    Write-Host "SKIP  No dashboard folder at $(Split-Path -Parent $DashboardPath); env-status.json is not written."
+}
 if ($Action -eq 'stop') {
     Set-Content -LiteralPath $pauseFile -Value (Get-Date).ToString('o') -Encoding ASCII
     foreach ($mode in $modes) { Stop-Mode $mode }
-    $records = Update-All $true
+    $records = Update-All $true $false
     Show-Status $records $true
     Write-Host 'PASS  Servers stopped and supervisor paused. Resume with -Action resume.'
     exit 0
@@ -227,14 +234,14 @@ if ($Action -eq 'start') {
 
 $paused = Test-Paused
 if ($Action -eq 'status') {
-    $records = Update-All $paused
+    $records = Update-All $paused $false
     Show-Status $records $paused
     $up = @($records | Where-Object { $_.status -eq 'up' }).Count
     if ($up -eq $modes.Count) { exit 0 }
     exit 1
 }
 if ($Action -eq 'ensure') {
-    $records = Update-All $paused
+    $records = Update-All $paused $true
     Show-Status $records $paused
     $up = @($records | Where-Object { $_.status -eq 'up' }).Count
     if ($up -eq $modes.Count) { Write-Host "PASS  All $up environments are up."; exit 0 }
@@ -247,7 +254,7 @@ if ($Action -eq 'watch') {
     while ($true) {
         try {
             $paused = Test-Paused
-            $records = Update-All $paused
+            $records = Update-All $paused $true
             $signature = ($records | ForEach-Object { "$($_.name):$($_.status)" }) -join ','
             if ($signature -ne $last) {
                 Show-Status $records $paused

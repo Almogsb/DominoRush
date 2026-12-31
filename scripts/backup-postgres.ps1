@@ -11,8 +11,15 @@ param(
 $ErrorActionPreference = 'Stop'
 $directory = Split-Path -Parent $OutFile
 if ($directory) { New-Item -ItemType Directory -Path $directory -Force | Out-Null }
-& $PgDump --dbname=$ConnectionString --format=custom --no-owner --no-privileges --file=$OutFile
-if ($LASTEXITCODE -ne 0) { Write-Host 'FAIL  pg_dump failed.'; exit 1 }
+# Dump beside the target first, so a failed dump never replaces the last good backup.
+$temporary = "$OutFile.tmp"
+& $PgDump --dbname=$ConnectionString --format=custom --no-owner --no-privileges --file=$temporary
+if ($LASTEXITCODE -ne 0) {
+    Remove-Item -LiteralPath $temporary -Force -ErrorAction SilentlyContinue
+    Write-Host 'FAIL  pg_dump failed.'
+    exit 1
+}
+Move-Item -LiteralPath $temporary -Destination $OutFile -Force
 $hash = (Get-FileHash -LiteralPath $OutFile -Algorithm SHA256).Hash.ToLowerInvariant()
 Write-Host ("PASS  PostgreSQL backup $OutFile (SHA-256 $hash)")
 

@@ -1,5 +1,6 @@
 # Ensures the live roadmap command center is running and current:
-#   * the read-only progress site on http://localhost:5086/ (C:\DominoRush\progress\serve.ps1), if present
+#   * the read-only progress site on http://localhost:5086/ (serve.ps1 in C:\DominoRush\progress
+#     or the folder in DOMINORUSH_PROGRESS), if present
 #   * scripts\roadmap-watch.ps1 (projects roadmap.json -> status.json on every change)
 #   * one roadmap-sync -Update pass so the site is current immediately
 #
@@ -7,7 +8,7 @@
 [CmdletBinding()]
 param(
     [string]$Root = '',
-    [string]$DashboardDirectory = 'C:\DominoRush\progress',
+    [string]$DashboardDirectory = $(if ($env:DOMINORUSH_PROGRESS) { $env:DOMINORUSH_PROGRESS } else { 'C:\DominoRush\progress' }),
     [int]$Port = 5086,
     [switch]$NoSync
 )

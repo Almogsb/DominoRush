@@ -69,8 +69,7 @@ try {
     $serverDll = Join-Path $Root 'src\DominoRush.Server\bin\Release\net10.0\DominoRush.Server.dll'
     $startSeconds = $null
     if (Test-Path -LiteralPath $serverDll) {
-        $dotnet = Join-Path $env:USERPROFILE '.dotnet403\dotnet.exe'
-        if (-not (Test-Path -LiteralPath $dotnet)) { $dotnet = 'dotnet' }
+        $dotnet = & (Join-Path $PSScriptRoot 'find-dotnet.ps1') -Root $Root
         $startWatch = [System.Diagnostics.Stopwatch]::StartNew()
         $server = Start-Process -FilePath $dotnet -ArgumentList @($serverDll, '--port', "$Port", '--data', $restoreTarget, '--config', (Join-Path $Root 'config'), '--webroot', (Join-Path $Root 'src\DominoRush.Server\wwwroot')) -PassThru -RedirectStandardOutput (Join-Path $logs 'server.out.log') -RedirectStandardError (Join-Path $logs 'server.err.log') -WindowStyle Hidden
         $healthy = $false

@@ -15,7 +15,8 @@ Score; this folder is its durable, versioned source of truth.
 | `../parallel/FINDINGS.md` | The register behind every `topGaps` entry: id, owner, state, target gate, evidence. |
 | `../roadmap/roadmap.json` | **Canonical live roadmap** (phases, tasks, findings, plans, decisions, blockers). |
 
-Generated output lives outside git: `C:\DominoRush\progress\status.json` (and the served page on
+Generated output lives outside git: `C:\DominoRush\progress\status.json`, or the folder in the environment
+variable `DOMINORUSH_PROGRESS`; a missing folder is skipped, never created (and the served page on
 `http://localhost:5086/`). `scripts/roadmap-sync.ps1` is the only writer of the roadmap/status projection;
 `scripts/sync-dashboard.ps1` remains the health-score writer. Never hand-edit the generated blocks, and
 never hand-edit the dashboard copy as the source. `docs/ROADMAP.generated.md` is generated too.
@@ -82,9 +83,9 @@ modes, `scripts/preview-shots.ps1` for a repeatable capture set.
 ## Live environments
 
 The dashboard's **סביבות פיתוח** strip is live, not hand-written. `scripts\dev-servers.ps1` checks
-`/api/v1/health` on 5080 (Main), 5081 (DEVELOP) and 5082 (User Testing), restarts a missing server
-from the existing build, and writes `C:\DominoRush\progress\env-status.json` atomically every five
-seconds. The page polls that file every 15 seconds.
+`/api/v1/health` on 5080 (Main), 5081 (DEVELOP) and 5082 (User Testing) and writes `env-status.json` to the dashboard folder
+atomically. `watch` repeats that every five seconds and restarts a missing server from the existing build; `ensure`
+and `start` do it once; `status` (the default) starts nothing. The page polls that file every 15 seconds.
 
 ```powershell
 .\dev-servers.cmd          # one status check

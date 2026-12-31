@@ -125,6 +125,8 @@ Several agents often work here at the same time.
 2. After a task, update `docs/roadmap/roadmap.json` (status, evidence, `updatedAt`) and run
    `scripts\roadmap-sync.ps1 -Update`. Update `STATUS.md` when the state changed. Never edit
    `docs/ROADMAP.generated.md` or `docs/parallel/generated/` by hand; the full check fails on drift.
+   The dashboard folder is `C:\DominoRush\progress`, or `DOMINORUSH_PROGRESS`; in a worktree set that variable to a
+   temporary folder, so the shared dashboard keeps showing `main`.
 3. Commit one logical change at a time: `type(scope): summary`, at most 72 characters, then what changed, why, and
    the evidence. Types: `feat`, `fix`, `docs`, `test`, `refactor`, `chore`, `ci`, `build`, `perf`, `style`, `revert`.
 4. Push `main` with
