@@ -46,7 +46,7 @@
   --dr-night: #102b50;
   --dr-night-2: #0a1c38;
 
-  /* Stone palette (keep in sync with js/line/line-art.js and js/line/line-scene.js STONES) */
+  /* Stone palette (keep in sync with js/line/line-scene.js STONES) */
   --stone-gold-1: #fff8d6;
   --stone-gold-2: #ffd85a;
   --stone-gold-3: #9c5206;

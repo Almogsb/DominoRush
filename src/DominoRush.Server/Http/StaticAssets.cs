@@ -66,9 +66,6 @@ public sealed partial class StaticAssets
         return new StaticAssets(versions, html, worker, Path.Combine(webRoot, "icons", "favicon.ico"));
     }
 
-    /// <summary>The fingerprint in the page, or null when the path is not a versioned asset.</summary>
-    public string? VersionOf(string path) => _versions.GetValueOrDefault(path);
-
     public bool MatchesVersion(PathString path, string? version) =>
         version is { Length: > 0 } && _versions.TryGetValue(path.Value ?? string.Empty, out string? current)
         && string.Equals(current, version, StringComparison.Ordinal);

@@ -383,7 +383,7 @@
                                        ],
                       "evidence":  [
                                        "BuildModeController + BuildStage: 60-level trail, 3D board and slot pads, ten stone models, tap-to-place/remove, CLEAR/AUTO/TOPPLE, committed replay, SPEED x1/x2/INSTANT, STONE CODEX and result sheet (STATUS.md 2026-12-27)",
-                                       "Build screenshots reviewed in artifacts/ui-shots/build-*.png (build-select, build-level, build-auto, build-topple, build-codex)"
+                                       "Build screenshots reviewed locally, not kept in git (build-select, build-level, build-auto, build-topple, build-codex)"
                                    ],
                       "blockedBy":  null,
                       "updatedAt":  "2026-12-29T00:35:00+02:00"

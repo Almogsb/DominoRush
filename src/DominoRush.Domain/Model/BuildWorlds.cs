@@ -27,8 +27,6 @@ public static class BuildWorlds
 
     public const int LevelsPerWorld = 10;
 
-    public const int ChaptersPerWorld = 2;
-
     public static BuildWorldDefinition? Find(string worldId) =>
         All.FirstOrDefault(w => string.Equals(w.Id, worldId, StringComparison.Ordinal));
 

@@ -20,7 +20,6 @@ const SHELL = [
   '/css/combos.css',
   '/css/progression.css',
   '/css/features.css',
-  '/css/features/economy.css',
   '/css/features/battle.css',
   '/css/features/daily.css',
   '/css/features/machine.css',

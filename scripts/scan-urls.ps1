@@ -85,7 +85,7 @@ foreach ($file in $files) {
             elseif ($relative -ieq 'NuGet.config' -and $urlHost -match $packageFeedPattern) {
                 # allowed package source
             }
-            elseif (($relative -ieq 'Dockerfile' -or $relative -ieq 'docker-compose.yml') -and $urlHost -match $containerPattern) {
+            elseif ($relative -ieq 'Dockerfile' -and $urlHost -match $containerPattern) {
                 # public container base image
             }
             elseif ($urlHost -match $examplePattern) {

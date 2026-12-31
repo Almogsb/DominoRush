@@ -31,7 +31,7 @@ Scope: implement the v3 design system plan across the Unity Tumble Kingdoms clie
 ### Docs
 - `docs/g0/ui-ux-design-system.md` rewritten as v3 "Royal Storybook" (tokens, typography, skin atlas, HUD/sheets/Build mode, world/post/VFX/audio, accessibility, QA checklist, known gaps).
 - `docs/g0/screenshots-v3/` — 16 curated gallery captures + `manifest.tsv`.
-- `artifacts/ui-shots/` — full 37-shot gallery + `manifest.tsv` (local artifact, not ignored by git).
+- `artifacts/ui-shots/` — full 37-shot gallery + `manifest.tsv` (made locally by `scripts\g0-ui-shots.ps1`; ignored by git).
 
 ## Verification
 

@@ -14,10 +14,6 @@ public static class LevelUps
 
     public const string SourceId = "level-up";
 
-    /// <summary>The amount of one reward for reaching exactly <paramref name="level"/>.</summary>
-    public static long AmountAt(LevelUpReward reward, int level) =>
-        checked(reward.BaseAmount + (reward.AmountPerLevel * Math.Max(0, (long)level - 1)));
-
     /// <summary>
     /// Everything a move from <paramref name="levelBefore"/> to <paramref name="levelAfter"/> pays, one amount per reward type,
     /// in config order; empty when no level was gained. Sum over L in (before, after] of base + perLevel x (L - 1), closed form.
