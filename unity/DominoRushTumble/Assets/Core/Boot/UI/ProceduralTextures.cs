@@ -216,6 +216,36 @@ namespace DominoRush.Core.UI
             return sprite;
         }
 
+        // Soft light rays for the burst behind a reward icon.
+        public static Sprite Sunburst()
+        {
+            Sprite cached;
+            if (Cache.TryGetValue("sunburst", out cached) && cached != null) return cached;
+            const int size = 160;
+            var texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            var pixels = new Color[size * size];
+            var center = (size - 1) * 0.5f;
+            for (var y = 0; y < size; y++)
+            {
+                for (var x = 0; x < size; x++)
+                {
+                    var dx = (x - center) / center;
+                    var dy = (y - center) / center;
+                    var d = Mathf.Sqrt(dx * dx + dy * dy);
+                    var ray = Mathf.SmoothStep(0.25f, 0.75f, Mathf.Abs(Mathf.Sin(Mathf.Atan2(dy, dx) * 6f)));
+                    var a = Mathf.Clamp01(1f - d) * Mathf.SmoothStep(0f, 0.25f, d) * ray;
+                    pixels[y * size + x] = new Color(1f, 1f, 1f, a);
+                }
+            }
+
+            texture.SetPixels(pixels);
+            texture.Apply();
+            texture.wrapMode = TextureWrapMode.Clamp;
+            var sprite = Sprite.Create(texture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f);
+            Cache["sunburst"] = sprite;
+            return sprite;
+        }
+
         public static Sprite RadialGlow()
         {
             Sprite cached;

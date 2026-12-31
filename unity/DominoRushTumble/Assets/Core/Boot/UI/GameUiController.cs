@@ -1741,6 +1741,7 @@ namespace DominoRush.Core.UI
         private void BuildSheetBody(string name, RectTransform content)
         {
             UiTheme.OnDark = true;
+            cardHue = 0;
             try { BuildSheetRows(name, content); }
             finally { UiTheme.OnDark = false; }
         }
@@ -1768,6 +1769,19 @@ namespace DominoRush.Core.UI
 
         private RectTransform gridRow;
         private int gridColumn;
+        private int cardHue;
+        private static readonly UiRamp[] CardRamps = { UiTheme.AzureRamp, UiTheme.RoseRamp, UiTheme.AmethystRamp, UiTheme.OrangeRamp, UiTheme.JadeRamp };
+
+        // A menu card in the next colour of the cycle: bright at the top, deeper at the bottom, gold rim.
+        private Image VividCard(Transform parent)
+        {
+            if (AccessibilitySettings.HighContrast) return UiFactory.Card(parent, "Row", 26);
+            var ramp = CardRamps[cardHue++ % CardRamps.Length];
+            var fill = UiFactory.Card(parent, "Row", 26, ramp.Base);
+            var deep = UiFactory.AddOverlay(fill.transform, "Deep", ProceduralTextures.RoundedShade(24), new Color(ramp.Lo.r, ramp.Lo.g, ramp.Lo.b, 0.9f)); // rounded, so it stays inside the corners
+            deep.transform.SetAsFirstSibling();
+            return fill;
+        }
 
         // Card art that tells rewards apart at a glance: coins fan out into one, two or three by amount,
         // and a second reward kind (card, shield) rides as a small badge on the corner.
@@ -1788,6 +1802,15 @@ namespace DominoRush.Core.UI
             UiFactory.Anchor(root, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f));
             root.sizeDelta = new Vector2(size, size);
             root.anchoredPosition = new Vector2(0f, -top);
+            if (!AccessibilitySettings.HighContrast)
+            {
+                var burst = UiFactory.AddOverlay(root, "Burst", ProceduralTextures.Sunburst(), new Color(1f, 0.97f, 0.7f, 0.85f));
+                burst.rectTransform.offsetMin = new Vector2(-size * 0.75f, -size * 0.75f);
+                burst.rectTransform.offsetMax = new Vector2(size * 0.75f, size * 0.75f);
+                var glow = UiFactory.AddOverlay(root, "Glow", ProceduralTextures.RadialGlow(), new Color(1f, 1f, 0.85f, 0.6f));
+                glow.rectTransform.offsetMin = new Vector2(-size * 0.3f, -size * 0.3f);
+                glow.rectTransform.offsetMax = new Vector2(size * 0.3f, size * 0.3f);
+            }
 
             var copies = kinds[0] == "coin" ? (coins >= 1500 ? 3 : (coins >= 300 ? 2 : 1)) : 1;
             for (var i = 0; i < copies; i++)
@@ -1815,7 +1838,7 @@ namespace DominoRush.Core.UI
                 gridColumn = 0;
             }
 
-            var fill = UiFactory.Card(gridRow, "Row", 26);
+            var fill = VividCard(gridRow);
             var card = (RectTransform)fill.transform.parent;
             card.anchorMin = new Vector2(gridColumn == 0 ? 0f : 0.5f, 0f);
             card.anchorMax = new Vector2(gridColumn == 0 ? 0.5f : 1f, 1f);
@@ -1845,9 +1868,9 @@ namespace DominoRush.Core.UI
                 var track = UiFactory.Solid(card, "ProgressTrack", new Color(0f, 0f, 0f, 0.35f));
                 track.raycastTarget = false;
                 UiFactory.Anchor(track.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0f));
-                track.rectTransform.sizeDelta = new Vector2(-36f, 12f);
+                track.rectTransform.sizeDelta = new Vector2(-36f, 16f);
                 track.rectTransform.anchoredPosition = new Vector2(0f, 100f);
-                var bar = UiFactory.Solid(track.transform, "ProgressFill", hc ? UiTheme.Accent : (ready ? UiTheme.Green : UiTheme.Gold));
+                var bar = UiFactory.Solid(track.transform, "ProgressFill", hc ? UiTheme.Accent : (ready ? UiTheme.Lime : UiTheme.GoldHiV3));
                 bar.raycastTarget = false;
                 bar.rectTransform.anchorMin = Vector2.zero;
                 bar.rectTransform.anchorMax = new Vector2(Mathf.Clamp01(progress), 1f);
@@ -2439,7 +2462,7 @@ namespace DominoRush.Core.UI
                     UiFactory.PreferredHeight(shopRow.gameObject, 338f);
                 }
 
-                var fill = UiFactory.Card(shopRow, "Row", 26);
+                var fill = VividCard(shopRow);
                 var row = (RectTransform)fill.transform.parent;
                 row.anchorMin = new Vector2(column == 0 ? 0f : 0.5f, 0f);
                 row.anchorMax = new Vector2(column == 0 ? 0.5f : 1f, 1f);
@@ -2807,9 +2830,11 @@ namespace DominoRush.Core.UI
 
         private void AddInfoRow(RectTransform content, string text)
         {
-            var fill = UiFactory.FramedPanel(content, "Info", UiTheme.InfoFill, UiTheme.InfoBorder, 20, 2);
+            // On the vivid sheet body the note is dark glass with white text, not a cream paper strip.
+            var glass = UiTheme.OnDark && !AccessibilitySettings.HighContrast;
+            var fill = glass ? UiFactory.Card(content, "Info", 20, new Color(0.09f, 0.05f, 0.34f, 0.92f), UiTheme.AzureHi) : UiFactory.FramedPanel(content, "Info", UiTheme.InfoFill, UiTheme.InfoBorder, 20, 2);
             var row = (RectTransform)fill.transform.parent;
-            var label = UiFactory.Label(row, "Text", text, 24, AccessibilitySettings.HighContrast ? UiTheme.Text : UiTheme.InkSoft, TextAnchor.UpperLeft, true);
+            var label = UiFactory.Label(row, "Text", text, 24, AccessibilitySettings.HighContrast || glass ? UiTheme.Text : UiTheme.InkSoft, TextAnchor.UpperLeft, true);
             UiFactory.Stretch(label.rectTransform);
             label.rectTransform.offsetMin = new Vector2(22f, 12f);
             label.rectTransform.offsetMax = new Vector2(-22f, -12f);

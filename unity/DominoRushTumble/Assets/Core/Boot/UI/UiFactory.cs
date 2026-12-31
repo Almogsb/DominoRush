@@ -977,7 +977,7 @@ namespace DominoRush.Core.UI
 
         public static ScrollRect Scroll(Transform parent, string name, out RectTransform content, float spacing = 16f, bool darkWell = false)
         {
-            var viewportColor = AccessibilitySettings.HighContrast ? new Color(1f, 1f, 1f, 0.06f) : (darkWell ? new Color(0.165f, 0.082f, 0.33f, 0.95f) : new Color(0.30f, 0.18f, 0.34f, 0.06f)); // dark well makes cream cards stand out
+            var viewportColor = AccessibilitySettings.HighContrast ? new Color(1f, 1f, 1f, 0.06f) : (darkWell ? new Color(0.15f, 0.09f, 0.52f, 1f) : new Color(0.30f, 0.18f, 0.34f, 0.06f)); // dark well makes cream cards stand out
             var viewportImage = Panel(parent, name, viewportColor, 24);
             viewportImage.rectTransform.anchorMin = new Vector2(0f, 0f);
             viewportImage.rectTransform.anchorMax = new Vector2(1f, 1f);
@@ -1026,10 +1026,12 @@ namespace DominoRush.Core.UI
         private Color baseFill = Color.white;
         private Color baseLabel = Color.white;
         private bool captured;
+        private bool onColour; // built on a vivid menu card: disabled is a dark glass pill, not grey
 
         public void Capture(Image image, Text text)
         {
             if (captured) return;
+            onColour = UiTheme.OnDark;
             fill = image;
             label = text;
             if (fill != null) baseFill = fill.color;
@@ -1057,8 +1059,8 @@ namespace DominoRush.Core.UI
         {
             if (fill != null)
             {
-                var c = interactable ? baseFill : (AccessibilitySettings.HighContrast ? UiTheme.Disabled : new Color(0.60f, 0.56f, 0.66f, 0.96f));
-                c.a = interactable ? alpha * baseFill.a : alpha * 0.92f;
+                var c = interactable ? baseFill : (AccessibilitySettings.HighContrast ? UiTheme.Disabled : (onColour ? new Color(0.08f, 0.04f, 0.22f, 0.50f) : new Color(0.60f, 0.56f, 0.66f, 0.96f)));
+                c.a = interactable ? alpha * baseFill.a : alpha * (onColour && !AccessibilitySettings.HighContrast ? 0.50f : 0.92f);
                 if (interactable && AccessibilitySettings.HighContrast) c = baseFill;
                 fill.color = c;
             }

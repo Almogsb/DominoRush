@@ -194,7 +194,7 @@ namespace DominoRush.Core.UI
         public static Color InfoFill => HighContrast ? new Color(0.09f, 0.09f, 0.09f, 0.98f) : new Color(0.996f, 0.965f, 0.898f, 0.99f);
         public static Color InfoBorder => HighContrast ? new Color(0.34f, 0.34f, 0.34f, 1f) : PaperLine;
         public static Color Text => HighContrast || Dark ? Color.white : InkV3;
-        public static Color Muted => HighContrast ? new Color(0.85f, 0.85f, 0.85f) : (Dark ? new Color(0.84f, 0.88f, 1f) : Hex(0x6B4F5C));
+        public static Color Muted => HighContrast ? new Color(0.85f, 0.85f, 0.85f) : (Dark ? new Color(1f, 1f, 1f, 0.90f) : Hex(0x6B4F5C));
         public static Color Accent => HighContrast ? new Color(1f, 0.95f, 0.2f) : GoldV3;
         public static Color AccentText => HighContrast ? Color.black : InkV3;
         public static Color Button => HighContrast ? new Color(0.12f, 0.12f, 0.12f) : BlueV3;
