@@ -27,7 +27,10 @@ function Invoke-UnityBuild([string]$Method, [string]$LogName) {
     $log = Join-Path $logDir $LogName
     Remove-Item -LiteralPath $log -ErrorAction SilentlyContinue
     $args = @('-batchmode', '-quit', '-projectPath', "`"$Project`"", '-executeMethod', $Method, '-logFile', "`"$log`"")
-    $proc = Start-Process -FilePath $unityExe -ArgumentList $args -Wait -PassThru -WindowStyle Hidden
+    # Not -Wait: that also waits for Unity's licensing helper, which stays open after the editor has exited.
+    $proc = Start-Process -FilePath $unityExe -ArgumentList $args -PassThru -WindowStyle Hidden
+    $null = $proc.Handle # keeps ExitCode readable
+    $proc.WaitForExit()
     $code = $proc.ExitCode
     if ($code -ne 0) { Write-Host "FAIL  $Method exited $code (log $log)"; return $false }
     if (-not (Select-String -LiteralPath $log -Pattern 'GameLauncher: (Windows|Android).*build OK' -Quiet)) { Write-Host "FAIL  $Method did not log success (log $log)"; return $false }
