@@ -12,6 +12,8 @@ public enum AtomicWritePhase
 /// <summary>
 /// Write to a temporary file, flush it to disk, keep one backup, then atomically rename over the target.
 /// Until the rename the previous file is untouched, so a crash leaves either the old or the new content.
+/// The one flush before the rename is what makes the content durable. Do not add FileOptions.WriteThrough: it forces
+/// every single write as well, adds no safety, and stalls the disk for seconds when many players save at once (LOAD-01).
 /// The optional fault hook lets the spec runner simulate a crash at every phase.
 /// </summary>
 public sealed class AtomicFileWriter(Action<string, AtomicWritePhase>? faultHook = null)
@@ -28,7 +30,7 @@ public sealed class AtomicFileWriter(Action<string, AtomicWritePhase>? faultHook
         byte[] bytes = content.ToArray();
         WithRetry(() =>
         {
-            using var stream = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None, bufferSize: 1, FileOptions.WriteThrough);
+            using var stream = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None, bufferSize: 1);
             int half = bytes.Length / 2;
             stream.Write(bytes, 0, half);
             faultHook?.Invoke(path, AtomicWritePhase.TempPartiallyWritten);
@@ -60,7 +62,7 @@ public sealed class AtomicFileWriter(Action<string, AtomicWritePhase>? faultHook
         byte[] bytes = content.ToArray();
         try
         {
-            using (var stream = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None, bufferSize: 1, FileOptions.WriteThrough))
+            using (var stream = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None, bufferSize: 1))
             {
                 int half = bytes.Length / 2;
                 stream.Write(bytes, 0, half);

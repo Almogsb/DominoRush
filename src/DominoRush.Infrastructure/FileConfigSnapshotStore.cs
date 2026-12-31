@@ -19,6 +19,7 @@ public sealed class FileConfigSnapshotStore : IConfigSnapshotStore
     private readonly string _directory;
     private readonly FileGameConfigProvider _validator;
     private readonly AtomicFileWriter _writer;
+    private readonly SemaphoreSlim _saveGate = new(1, 1);
     private readonly ConcurrentDictionary<string, GameConfig> _cache = new(StringComparer.Ordinal);
 
     public FileConfigSnapshotStore(string dataDirectory, FileGameConfigProvider validator, AtomicFileWriter writer)
@@ -28,7 +29,7 @@ public sealed class FileConfigSnapshotStore : IConfigSnapshotStore
         _writer = writer;
     }
 
-    public Task SaveAsync(ConfigSnapshot snapshot, CancellationToken cancellationToken)
+    public async Task SaveAsync(ConfigSnapshot snapshot, CancellationToken cancellationToken)
     {
         if (!IsFingerprint(snapshot.Fingerprint) || !RequestValidation.IsValidEntityId(snapshot.ConfigVersion))
         {
@@ -36,16 +37,28 @@ public sealed class FileConfigSnapshotStore : IConfigSnapshotStore
         }
 
         string path = Path.Combine(_directory, $"{snapshot.ConfigVersion}.{snapshot.Fingerprint}{Extension}");
-        if (!File.Exists(path))
+        if (File.Exists(path))
+        {
+            return;
+        }
+
+        // One write per process: the others wait here instead of each flushing the same bytes to disk.
+        await _saveGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
         {
             // Every player shares the snapshots: the first PLACEs of many players (or of two servers sharing the
             // data) write the same content-addressed file at once. Create-only, so the first writer wins and the
             // others, holding identical content, keep it.
             Directory.CreateDirectory(_directory);
-            _writer.WriteOnce(path, Encoding.UTF8.GetBytes(snapshot.Document));
+            if (!File.Exists(path))
+            {
+                _writer.WriteOnce(path, Encoding.UTF8.GetBytes(snapshot.Document));
+            }
         }
-
-        return Task.CompletedTask;
+        finally
+        {
+            _saveGate.Release();
+        }
     }
 
     public Task<GameConfig?> LoadAsync(string fingerprint, CancellationToken cancellationToken)

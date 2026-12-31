@@ -191,7 +191,8 @@ internal sealed class SharedServer : IAsyncDisposable
             Clock = world.Clock,
             Ids = world.Ids,
             RandomKey = world.Key,
-            FaultHook = (path, phase) => world.FaultHook?.Invoke(path, phase),
+            // Only when a spec arms it before the start: a hook adds a flush to every audit append, which a real server never does.
+            FaultHook = world.FaultHook is null ? null : (path, phase) => world.FaultHook?.Invoke(path, phase),
             HostMode = hostMode,
             Auth = auth,
             Jwt = jwt,

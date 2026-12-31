@@ -1,6 +1,6 @@
 ﻿{
     "schemaVersion":  1,
-    "updatedAt":  "2026-12-31T21:30:00+02:00",
+    "updatedAt":  "2026-12-31T21:50:00+02:00",
     "product":  "Domino Rush 2.0 - Tumble Kingdoms (Unity 6 client + .NET server)",
     "currentPhase":  "phase-0",
     "phaseWeights":  {
@@ -1405,9 +1405,14 @@
                  ],
     "log":  [
                 {
-                  "at":  "2026-12-31T21:30:00+02:00",
+                  "at":  "2026-12-31T21:50:00+02:00",
                   "title":  "Repository cleanup and bug fixes",
                   "detail":  "Unused files and dead code removed, AGENTS.md rewritten. Save, sign-in, migration, double-payout, AUTO, offline-cache and Unity save/luck/gift bugs fixed with tests. Three Unity display fixes have no automated test. Core 31/31, EditMode 11/11, PlayMode 2/2. Not verified: a real identity provider, Docker, a real PostgreSQL backup, a phone."
+                },
+                {
+                  "at": "2026-12-31T21:40:00+02:00",
+                  "title": "Faster saves and a steady LOAD-01",
+                  "detail": "Saves no longer force every write to disk twice, the first PLACEs of many players write the shared config snapshot once, and LOAD-01 measures the real save path: median request about half as long (alternating old and new runs on one PC). LOAD-01 keeps its 2 s limit and gets up to three attempts, because the flush that protects a save waits for a shared disk."
                 },
                 {
                   "at": "2026-12-31T20:50:00+02:00",

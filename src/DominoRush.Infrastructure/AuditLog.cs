@@ -265,7 +265,7 @@ public static class AuditBalances
 
 /// <summary>
 /// Append-only, hash-chained audit ledger of committed economy mutations (spec 11.3), one file per player.
-/// Each append writes one whole line with write-through and a flush. A crash can leave a torn last line; the
+/// Each append writes one whole line and flushes it to disk. A crash can leave a torn last line; the
 /// next append starts on a new line and chains to the last complete record, and the verifier reports both
 /// the torn line and the revision it missed. Appends happen after the commit, so an append that cannot be
 /// written never fails the committed mutation: it becomes a reported revision gap.
@@ -380,7 +380,7 @@ public sealed class AuditLog
     private void AppendOnce(string path, PlayerDocument? before, PlayerDocument after)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        using var stream = new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.Read, bufferSize: 1, FileOptions.WriteThrough);
+        using var stream = new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.Read, bufferSize: 1);
         var head = HeadOf(after.State.PlayerId, stream);
         var request = RequestOf(after);
         var record = new AuditRecord(
