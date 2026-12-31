@@ -16,7 +16,6 @@ internal static class LoadSpecs
     private const int Players = PilotPlayers * 2;
     private const int Rounds = 3;
     private const int PlacesPerRound = 4;
-    private const int LatencyAttempts = 3;
 
     [Spec("LOAD-01", "50 concurrent dev-user players (2x the 25-player pilot) bootstrap, PLACE and TOPPLE over HTTP: no 5xx or lost update, every audit ledger verifies, latency percentiles recorded")]
     public static async Task ConcurrentPilotPlayers()
@@ -25,15 +24,7 @@ internal static class LoadSpecs
         // larger ceiling on a shared CI runner. Correctness checks never relax, on any attempt.
         int limitMs = int.TryParse(Environment.GetEnvironmentVariable("DOMINORUSH_LOAD_P95_MS"), out int configured) && configured > 0 ? configured : 2000;
 
-        // Every commit waits for the disk, and a disk shared with other programs pauses for a second now and then.
-        // A pause spoils one attempt; a slow server fails all of them.
-        var attempts = new List<double>();
-        while (attempts.Count < LatencyAttempts && !attempts.Any(p95 => p95 < limitMs))
-        {
-            attempts.Add(await PilotLoadAsync());
-        }
-
-        Check.True(attempts.Any(p95 => p95 < limitMs), $"p95 latency with twice the pilot stays under {limitMs} ms in one of {LatencyAttempts} attempts: {string.Join(", ", attempts.Select(Measurements.Ms))}");
+        await Measurements.CheckLatencyAsync("twice the pilot over HTTP", limitMs, PilotLoadAsync);
     }
 
     /// <summary>Plays the whole load once, checks every commit and returns the p95 latency in milliseconds.</summary>
