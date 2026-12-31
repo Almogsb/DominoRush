@@ -1,11 +1,14 @@
 // PX-28: run the Postgres-backed specs against a throwaway embedded PostgreSQL 16 cluster.
 // Dev-only. Invoked by scripts\check-postgres.ps1.
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { createServer } from 'node:net';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import EmbeddedPostgres from 'embedded-postgres';
+import { pg_ctl } from '@embedded-postgres/windows-x64';
+
+process.exitCode = 1; // the library's exit hook ends the process early on a hang; that must never read as a pass
 
 const repo = process.cwd();
 const dotnet = process.env.DOMINORUSH_DOTNET || 'dotnet';
@@ -34,12 +37,21 @@ const pg = new EmbeddedPostgres({
   onError: (message) => console.error(String(message)),
 });
 
+// pg_ctl drops administrator rights first; postgres.exe alone refuses to run on an elevated CI runner.
+const logFile = `${databaseDir}.log`;
+const control = (...args) => spawnSync(pg_ctl, [...args, '-D', databaseDir, '-w'], { stdio: 'ignore' }).status === 0;
+
 let exitCode = 1;
 try {
   console.log(`=== embedded PostgreSQL 16 on 127.0.0.1:${port} (data ${databaseDir})`);
   await pg.initialise();
-  await pg.start();
-  await pg.createDatabase('dominorush_test');
+  if (!control('start', '-l', logFile, '-o', `-p ${port}`)) {
+    throw new Error(`PostgreSQL did not start: ${await readFile(logFile, 'utf8').catch(() => 'no server log')}`);
+  }
+  const client = pg.getPgClient('postgres', '127.0.0.1');
+  await client.connect();
+  await client.query('CREATE DATABASE dominorush_test');
+  await client.end();
 
   const connection = `Host=127.0.0.1;Port=${port};Username=postgres;Password=postgres;Database=dominorush_test`;
   console.log(`=== Postgres-backed specs: ${filters.join(', ')}`);
@@ -61,8 +73,10 @@ try {
   console.error('FAIL  Embedded PostgreSQL or the specs failed:', error);
   exitCode = 1;
 } finally {
-  try { await pg.stop(); } catch { /* stop is best-effort */ }
-  try { await rm(databaseDir, { recursive: true, force: true }); } catch { /* temp dir */ }
+  control('stop', '-m', 'immediate');
+  for (const path of [databaseDir, logFile]) {
+    try { await rm(path, { recursive: true, force: true }); } catch { /* temp dir */ }
+  }
 }
 
 process.exitCode = exitCode;
