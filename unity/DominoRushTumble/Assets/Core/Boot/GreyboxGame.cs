@@ -460,6 +460,16 @@ namespace DominoRush.Core.Boot
                 MainCamera.clearFlags = CameraClearFlags.Skybox;
             }
 
+            // Realistic look: a photographed sky, which also feeds the reflections on marble and wood.
+            var photoSky = RealisticLook ? Resources.Load<Material>("RealMaterials/Sky") : null;
+            if (photoSky != null)
+            {
+                RenderSettings.skybox = photoSky;
+                MainCamera.clearFlags = CameraClearFlags.Skybox;
+                RenderSettings.defaultReflectionMode = UnityEngine.Rendering.DefaultReflectionMode.Custom;
+                RenderSettings.customReflectionTexture = photoSky.GetTexture("_Tex");
+            }
+
             World = GreyboxWorldBuilder.Build(Config);
             CaptureAmbientHomes();
 

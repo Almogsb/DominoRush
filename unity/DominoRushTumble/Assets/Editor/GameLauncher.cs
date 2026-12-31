@@ -96,11 +96,76 @@ public static class GameLauncher
         Debug.Log("GameLauncher: TMP essentials imported");
     }
 
+    // Builds the photo-scanned material assets (CC0, Poly Haven) once. They live in Resources so the URP Lit
+    // variants they use are part of every player build; runtime code only copies and tiles them.
+    public static void EnsureRealMaterials()
+    {
+        const string art = "Assets/Art/PolyHaven/";
+        const string outDir = "Assets/Resources/RealMaterials";
+        if (!AssetDatabase.IsValidFolder(outDir))
+        {
+            Directory.CreateDirectory(outDir);
+            AssetDatabase.Refresh();
+        }
+
+        var lit = Shader.Find("Universal Render Pipeline/Lit");
+        var sets = new[]
+        {
+            new[] { "Grass", "aerial_grass_rock", "0.12" },
+            new[] { "Marble", "marble_01", "0.86" },
+            new[] { "Wood", "wood_table_001", "0.42" },
+            new[] { "Sand", "coast_sand_rocks_02", "0.18" },
+        };
+        foreach (var set in sets)
+        {
+            var path = outDir + "/" + set[0] + ".mat";
+            if (AssetDatabase.LoadAssetAtPath<Material>(path) != null || lit == null) continue;
+            var normalPath = art + set[1] + "_nor_gl_1k.jpg";
+            var importer = AssetImporter.GetAtPath(normalPath) as TextureImporter;
+            if (importer != null && importer.textureType != TextureImporterType.NormalMap)
+            {
+                importer.textureType = TextureImporterType.NormalMap;
+                importer.SaveAndReimport();
+            }
+
+            var material = new Material(lit);
+            material.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(art + set[1] + "_diff_1k.jpg"));
+            material.SetTexture("_BumpMap", AssetDatabase.LoadAssetAtPath<Texture2D>(normalPath));
+            material.EnableKeyword("_NORMALMAP");
+            material.SetFloat("_Smoothness", float.Parse(set[2], System.Globalization.CultureInfo.InvariantCulture));
+            AssetDatabase.CreateAsset(material, path);
+        }
+
+        var skyPath = outDir + "/Sky.mat";
+        if (AssetDatabase.LoadAssetAtPath<Material>(skyPath) == null)
+        {
+            var hdr = art + "sky_kloofendal_1k.hdr";
+            var skyImporter = AssetImporter.GetAtPath(hdr) as TextureImporter;
+            if (skyImporter != null && skyImporter.textureShape != TextureImporterShape.TextureCube)
+            {
+                skyImporter.textureShape = TextureImporterShape.TextureCube;
+                skyImporter.SaveAndReimport();
+            }
+
+            var skyShader = Shader.Find("Skybox/Cubemap");
+            var cube = AssetDatabase.LoadAssetAtPath<Cubemap>(hdr);
+            if (skyShader != null && cube != null)
+            {
+                var sky = new Material(skyShader);
+                sky.SetTexture("_Tex", cube);
+                AssetDatabase.CreateAsset(sky, skyPath);
+            }
+        }
+
+        AssetDatabase.SaveAssets();
+    }
+
     [MenuItem("Domino Rush/Build Windows Player")]
     public static void BuildWindowsPlayer()
     {
         EnsureMainScene();
         ApplyAppIcon(NamedBuildTarget.Standalone);
+        EnsureRealMaterials();
         var output = Path.Combine(RepoRoot(), "Builds", "Windows", "DominoRushTumble.exe");
         Directory.CreateDirectory(Path.GetDirectoryName(output));
         var options = new BuildPlayerOptions
@@ -139,6 +204,7 @@ public static class GameLauncher
         PlayerSettings.Android.useCustomKeystore = false;
         PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
         ApplyAppIcon(NamedBuildTarget.Android);
+        EnsureRealMaterials();
 
         var options = new BuildPlayerOptions
         {

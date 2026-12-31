@@ -134,8 +134,8 @@ namespace DominoRush.Core.Boot
 
             var groundColor = new Color(0.46f, 0.74f, 0.36f);
             var beachColor = new Color(1f, 0.88f, 0.58f);
-            world.groundMaterial = MakeMaterial(groundColor, 0f, 0.32f);
-            world.beachMaterial = MakeMaterial(beachColor, 0f, 0.3f);
+            world.groundMaterial = RealMaterial("Grass", 7f, 10f, GrassTint) ?? MakeMaterial(groundColor, 0f, 0.32f);
+            world.beachMaterial = RealMaterial("Sand", 8f, 11f, new Color(2.1f, 1.9f, 1.5f)) ?? MakeMaterial(beachColor, 0f, 0.3f);
             world.waterMaterial = MakeWaterMaterial();
             var water = world.waterMaterial;
 
@@ -144,8 +144,10 @@ namespace DominoRush.Core.Boot
             var foam = AddPrimitive(root, PrimitiveType.Cylinder, "FoamRing", new Vector3(0f, -0.52f, 5f), new Vector3(21.9f, 0.05f, 30.2f), foamMat);
             foam.transform.localRotation = Quaternion.Euler(0f, 0f, 0f);
             world.beachRenderer = AddPrimitive(root, PrimitiveType.Cylinder, "Beach", new Vector3(0f, -0.42f, 5f), new Vector3(21.2f, 0.16f, 29.4f), world.beachMaterial).GetComponent<Renderer>();
+            AddTexturedTop(world.beachRenderer.gameObject, world.beachMaterial);
             world.groundRenderer = AddPrimitive(root, PrimitiveType.Cylinder, "Island", new Vector3(0f, -0.26f, 5f), new Vector3(19f, 0.25f, 27f), world.groundMaterial).GetComponent<Renderer>();
-            AddPrimitive(root, PrimitiveType.Cube, "Path", new Vector3(0f, 0.005f, 4.5f), new Vector3(2.7f, 0.05f, 27f), MakeMaterial(new Color(1f, 0.92f, 0.66f), 0f, 0.36f));
+            AddTexturedTop(world.groundRenderer.gameObject, world.groundMaterial);
+            AddPrimitive(root, PrimitiveType.Cube, "Path", new Vector3(0f, 0.005f, 4.5f), new Vector3(2.7f, 0.05f, 27f), RealMaterial("Wood", 1.4f, 13f, new Color(1f, 0.93f, 0.8f)) ?? MakeMaterial(new Color(1f, 0.92f, 0.66f), 0f, 0.36f));
             for (var side = -1; side <= 1; side += 2)
             {
                 Part(root, PrimitiveType.Cube, "PathEdge_" + side, new Vector3(side * 1.45f, 0.03f, 4.5f), new Vector3(0.18f, 0.08f, 27f), palette.orange);
@@ -160,8 +162,8 @@ namespace DominoRush.Core.Boot
                 Part(root, PrimitiveType.Cylinder, "StepTile_" + i, new Vector3(x, 0.035f, z), new Vector3(0.92f, 0.02f, 0.72f), tileColors[i % tileColors.Length], new Vector3(0f, (i * 37f) % 60f - 30f, 0f));
             }
 
-            var ivory = MakeMaterial(new Color(1f, 0.97f, 0.9f), 0.12f, 0.85f);
-            var ebony = MakeMaterial(new Color(0.09f, 0.08f, 0.1f), 0.2f, 0.9f);
+            var ivory = RealMaterial("Marble", 0.6f, 1f, new Color(1f, 0.98f, 0.94f)) ?? MakeMaterial(new Color(1f, 0.97f, 0.9f), 0.12f, 0.85f);
+            var ebony = RealMaterial("Marble", 0.6f, 1f, new Color(0.11f, 0.1f, 0.12f)) ?? MakeMaterial(new Color(0.09f, 0.08f, 0.1f), 0.2f, 0.9f);
             var bands = new[] { palette.orange, palette.sky, palette.pink, palette.mint };
             var count = 48;
             for (var i = 0; i < count; i++)
@@ -293,8 +295,10 @@ namespace DominoRush.Core.Boot
                 new Color(0.82f, 0.94f, 1f),
                 new Color(0.62f, 0.72f, 1f),
             };
-            SetColor(world.groundMaterial, ground[worldIndex]);
-            SetColor(world.beachMaterial, beach[worldIndex]);
+            // Photo textures carry their own colour: the world palette only tints them lightly.
+            var textured = world.groundMaterial != null && world.groundMaterial.mainTexture != null;
+            SetColor(world.groundMaterial, textured ? ground[worldIndex] * 2.6f : ground[worldIndex]);
+            SetColor(world.beachMaterial, textured ? beach[worldIndex] * 2.1f : beach[worldIndex]);
             SetWaterColors(world.waterMaterial, deep[worldIndex], foam[worldIndex]);
             if (world.candyProps != null) world.candyProps.SetActive(worldIndex == 1);
             SetRoccoOutfit(world, OutfitForWorld(worldIndex));
@@ -881,7 +885,8 @@ namespace DominoRush.Core.Boot
             view.root = root.gameObject;
 
             Part(root, PrimitiveType.Cylinder, "Base", new Vector3(0f, 0.08f, 0f), new Vector3(3.4f, 0.07f, 3.3f), p.yellow);
-            Part(root, PrimitiveType.Cylinder, "BaseGrass", new Vector3(0f, 0.13f, 0f), new Vector3(3.15f, 0.05f, 3.05f), worldIndex == 1 ? p.mint : p.leafLight);
+            var plotGrass = worldIndex == 1 ? null : RealMaterial("Grass", 1.4f, 1.4f, GrassTint);
+            AddTexturedTop(Part(root, PrimitiveType.Cylinder, "BaseGrass", new Vector3(0f, 0.13f, 0f), new Vector3(3.15f, 0.05f, 3.05f), plotGrass ?? (worldIndex == 1 ? p.mint : p.leafLight)), plotGrass);
             Part(root, PrimitiveType.Quad, "ContactShadow", new Vector3(0f, 0.014f, 0f), new Vector3(4.15f, 4.0f, 1f), BlobShadowMaterial(), new Vector3(90f, 0f, 0f));
             root.localScale = Vector3.one * 1.16f;
 
@@ -1593,6 +1598,48 @@ namespace DominoRush.Core.Boot
             return view;
         }
 
+        private static readonly Color GrassTint = new Color(1.25f, 2.1f, 0.9f);
+        private static Mesh discMesh;
+
+        // Flat top for a built-in cylinder. The cylinder's own cap UVs are radial and smear a photo texture,
+        // so textured ground gets this disc with planar UVs laid just above the cap.
+        private static void AddTexturedTop(GameObject cylinder, Material material)
+        {
+            if (material == null || material.mainTexture == null) return;
+            if (discMesh == null)
+            {
+                const int segments = 40;
+                var vertices = new Vector3[segments + 1];
+                var uv = new Vector2[segments + 1];
+                var normals = new Vector3[segments + 1];
+                var triangles = new int[segments * 3];
+                normals[0] = Vector3.up;
+                uv[0] = new Vector2(0.5f, 0.5f);
+                for (var i = 0; i < segments; i++)
+                {
+                    var a = Mathf.PI * 2f * i / segments;
+                    vertices[i + 1] = new Vector3(Mathf.Cos(a) * 0.5f, 0f, Mathf.Sin(a) * 0.5f);
+                    uv[i + 1] = new Vector2(vertices[i + 1].x + 0.5f, vertices[i + 1].z + 0.5f);
+                    normals[i + 1] = Vector3.up;
+                    triangles[i * 3] = 0;
+                    triangles[i * 3 + 1] = 1 + (i + 1) % segments;
+                    triangles[i * 3 + 2] = 1 + i;
+                }
+
+                discMesh = new Mesh { name = "GroundDisc", vertices = vertices, uv = uv, normals = normals, triangles = triangles };
+                discMesh.RecalculateTangents();
+                discMesh.RecalculateBounds();
+            }
+
+            var top = new GameObject(cylinder.name + "Top", typeof(MeshFilter), typeof(MeshRenderer));
+            top.transform.SetParent(cylinder.transform, false);
+            top.transform.localPosition = new Vector3(0f, 1f + 0.012f / Mathf.Max(0.01f, cylinder.transform.localScale.y), 0f); // 12 mm above the cap, clear of z-fighting
+            top.GetComponent<MeshFilter>().sharedMesh = discMesh;
+            var renderer = top.GetComponent<MeshRenderer>();
+            renderer.sharedMaterial = material;
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        }
+
         private static GameObject Part(Transform parent, PrimitiveType type, string name, Vector3 localPosition, Vector3 localScale, Material material, Vector3? euler = null)
         {
             var go = AddPrimitive(parent, type, name, localPosition, localScale, material);
@@ -1666,6 +1713,22 @@ namespace DominoRush.Core.Boot
                 // Hundreds of tiny pips in the shadow pass cost a lot on phones and add nothing visible.
                 pip.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             }
+        }
+
+        // Photo-scanned PBR material (Resources/RealMaterials, CC0 Poly Haven), tiled and tinted per use.
+        // Returns null when the realistic look is off or the asset is missing, so callers keep their toon material.
+        public static Material RealMaterial(string name, float tileX, float tileY, Color tint)
+        {
+            if (!GreyboxGame.RealisticLook) return null;
+            var source = Resources.Load<Material>("RealMaterials/" + name);
+            if (source == null) return null;
+            var material = new Material(source);
+            // Ground is seen at a grazing angle from eye height: without anisotropic filtering it blurs to a flat colour.
+            if (material.mainTexture != null) material.mainTexture.anisoLevel = 12;
+            material.mainTextureScale = new Vector2(tileX, tileY);
+            if (material.HasProperty("_BumpMap")) material.SetTextureScale("_BumpMap", new Vector2(tileX, tileY));
+            SetColor(material, tint);
+            return material;
         }
 
         public static Material MakeMaterial(Color color, float metallic = 0f, float smoothness = 0.3f, bool emissive = false)

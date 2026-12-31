@@ -79,6 +79,7 @@ Unity TextMeshPro essential resources (unpacked from the `com.unity.ugui` packag
 |---|---|---|---|
 | TextMeshPro shaders, settings and default font asset | com.unity.ugui bundled with Unity 6000.3.31f1 | SDF text rendering for the HUD and menus | Unity Companion License |
 | Liberation Sans (Regular) | as bundled in TMP Essential Resources | Fallback glyphs for the TMP default font asset | SIL OFL 1.1 (`Fonts/LiberationSans - OFL.txt`) |
+| Poly Haven textures `aerial_grass_rock`, `marble_01`, `wood_table_001`, `coast_sand_rocks_02` (1k diffuse and normal) and HDRI `kloofendal_48d_partly_cloudy_puresky` (1k) | downloaded 2026-12-31 | Ground, domino, path and sky of the realistic look (`Assets/Art/PolyHaven`) | CC0 1.0 |
 
 Platform prerequisites:
 
