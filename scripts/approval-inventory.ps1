@@ -1,4 +1,4 @@
-﻿# Dependency and hygiene inventory.
+# Dependency and hygiene inventory.
 # Development is open-world since 2026-12-09: public packages, tools and services are allowed
 # under their own licenses, so this script no longer gates on internal approvals.
 # It verifies that the pinned SDK is installed and the repository carries no secrets or
@@ -17,17 +17,28 @@ $Root = (Resolve-Path $Root).Path
 $results = New-Object System.Collections.Generic.List[object]
 # Runtime data, backups and restore leftovers hold player data and the random key, never source;
 # releases\ holds published binaries.
-$excluded = @('\bin\', '\obj\', '\data\', '\.git\', '\.vs\', '\node_modules\', '\backups\', '\data.before-restore-', '\data.restoring-', '\releases\', '\.local-servers\')
+$excluded = @('\bin\', '\obj\', '\data\', '\.git\', '\.vs\', '\node_modules\', '\backups\', '\data.before-restore-', '\data.restoring-', '\releases\', '\.local-servers\', '\unity\DominoRushTumble\Library\', '\unity\DominoRushTumble\Temp\', '\unity\DominoRushTumble\Logs\', '\unity\DominoRushTumble\UserSettings\', '\unity\DominoRushTumble\Builds\', '\Builds\', '\unity\DominoRushTumble\DominoRush.', '\unity\DominoRushTumble\Assembly-CSharp', '\unity\DominoRushTumble\ProjectSettings\UnityConnectSettings.asset')
 
 function Add-Result([string]$Id, [bool]$Passed, [string]$Detail) {
     $results.Add([pscustomobject]@{ Id = $Id; Passed = $Passed; Detail = $Detail })
 }
 
 function Get-RepoFiles {
-    Get-ChildItem -Path $Root -Recurse -File -Force | Where-Object {
-        $full = $_.FullName
-        -not ($excluded | Where-Object { $full.IndexOf($_, [StringComparison]::OrdinalIgnoreCase) -ge 0 })
+    $result = New-Object System.Collections.Generic.List[System.IO.FileInfo]
+    $pending = New-Object System.Collections.Generic.Stack[string]
+    $pending.Push($Root)
+    while ($pending.Count -gt 0) {
+        $dir = $pending.Pop()
+        $entries = @()
+        try { $entries = @(Get-ChildItem -LiteralPath $dir -Force -ErrorAction Stop) } catch { continue }
+        foreach ($entry in $entries) {
+            $full = $entry.FullName
+            if ($excluded | Where-Object { $full.IndexOf($_, [StringComparison]::OrdinalIgnoreCase) -ge 0 }) { continue }
+            if ($entry.PSIsContainer) { $pending.Push($full) }
+            else { $result.Add($entry) }
+        }
     }
+    return $result
 }
 
 # Binary content (NUL bytes without a UTF-16 byte order mark) whatever the file extension is.

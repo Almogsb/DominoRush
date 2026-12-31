@@ -42,13 +42,16 @@ $healthPath = [regex]::Match($healthText, 'public const string Path = "(?<path>[
 if (-not $healthPath) { $problems.Add('HealthEndpoint.Path was not found.') } else { Add-Route 'Get' $healthPath }
 
 # --- feature intents and reads -------------------------------------------
-$metaFiles = @('BattleEndpoints.cs', 'DailyEndpoints.cs', 'MachineEmpireEndpoints.cs', 'SeasonEndpoints.cs', 'MetaEndpoints.cs')
+$metaFiles = @('BattleEndpoints.cs', 'DailyEndpoints.cs', 'MachineEmpireEndpoints.cs', 'SeasonEndpoints.cs', 'MetaEndpoints.cs', 'LineEndpoints.cs', 'BuildEndpoints.cs', 'PrivacyEndpoints.cs')
 foreach ($name in $metaFiles) {
     $path = Join-Path $Root ('src\DominoRush.Server\Http\' + $name)
     $text = [System.IO.File]::ReadAllText($path)
     foreach ($match in [regex]::Matches($text, 'MetaEndpoints\.Map(?<kind>Intent|Read)\(api, "(?<path>[^"]+)"')) {
         $verb = if ($match.Groups['kind'].Value -eq 'Intent') { 'Post' } else { 'Get' }
         Add-Route $verb ('/api/v1' + $match.Groups['path'].Value)
+    }
+    foreach ($match in [regex]::Matches($text, 'api\.Map(?<verb>Get|Post|Put|Delete)\("(?<path>[^"]+)"')) {
+        Add-Route $match.Groups['verb'].Value ('/api/v1' + $match.Groups['path'].Value)
     }
 }
 

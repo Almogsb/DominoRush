@@ -1,4 +1,4 @@
-﻿# Decisions, configurable values and deferred items
+# Decisions, configurable values and deferred items
 
 ## Decided
 
@@ -83,6 +83,7 @@ Reasons and details: ADR-0015. Prototype values, not final balance.
 - Owner decision (2026-12-14): a TOPPLE has no practical turn limit either. Config v10 raises the per-run safety bound from 2,000 to 10,000 stones, the engine maximum, with the matching ability and reward caps; it is effectively unlimited in play and still a technical bound rather than an economy limit (ADR-0032).
 - Owner decision (2026-12-14): capacity is the regeneration target, not a wallet cap. Bonus turns (daily gifts, Gem packs, quests, dev grants) add in full and may leave the wallet above capacity; free regeneration adds only while below capacity and never removes bonus turns (ADR-0033).
 - Owner decision (2026-12-15): temporary side games exchange turns with Domino Rush. A qualifying TOPPLE feeds the active event's side-turn wallet; side-game progress (the first is a 5x5 merge board) pays Domino turns. Events support 48 h, 72 h, weekly, monthly and two-month windows. The envelope is config-driven so more games reuse it (ADR-0038, `docs/SIDE_GAMES_AND_EVENTS.md`).
+- Owner decision (2026-12-15): one merge spark produces exactly one item (config v14), and the merge screen follows Coin Master's feel: drag matching items, a visible collection strip, producer and sparks, short spawn/merge/reward motion, and non-blocking toasts used only for errors, milestones and PWA actions.
 - Owner decision: Legacy items become endless Legacy cards. A Legacy stone reveals a new card or a copy; level L needs L copies for the next level; effects grow without end with diminishing returns after the item's full-strength level (old maxRank) and never reach twice that value. v5 Chain Legacy raises the Chain draw weight instead of a replay that was already at the spec 3.4 cap.
 - Owner decision: holding PLACE latches HOLD FOR AUTO (one PLACE every 250 ms, STOP to end). It only sends ordinary PLACE intents. Revised 2026-12-08: a claimable Perfect target no longer stops it (a golden burst shows it instead); any press elsewhere on the screen stops it; a lost PLACE answer is resent quietly with the same key before AUTO gives up.
 - Owner decision: the game page is one portrait phone screen without page scrolling; features sit on side rails and open as sheets.

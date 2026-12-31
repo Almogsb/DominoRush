@@ -22,6 +22,7 @@ evidence.
 | Dashboard or drill (production-like proof) | <dashboard URL, drill log, load run> | <observed> | |
 | Named owner | <person / role> | <recorded> | |
 | Health score | `powershell -File scripts\sync-dashboard.ps1 -ValidateOnly` | <dimensions + overall + band> | |
+| Truth step | `project-state.json` evidence vs `docs\parallel\generated\FACTS.md` and this gate file | <match / drift recorded> | |
 | Preview artifact | <live URL or dated screenshot set + manifest> | <captured-at, sha256, server URL> | |
 | Preview review | `<three acceptance conditions>` | <score hierarchy readable in 5 s; no 360 px clipping; RTL order + LTR numbers correct> | <reviewer> |
 

@@ -11,6 +11,10 @@ $statePath = Join-Path $logs 'servers.json'
 $ports = @(5080, 5081, 5082)
 $stopped = 0
 
+# An intentional stop must not be undone by scripts\dev-servers.ps1 -Action watch.
+New-Item -ItemType Directory -Path $logs -Force | Out-Null
+Set-Content -LiteralPath (Join-Path $logs 'paused') -Value (Get-Date).ToString('o') -Encoding ASCII
+
 function Stop-DominoServer([int]$ProcessId, [int]$Port) {
     $process = Get-CimInstance Win32_Process -Filter "ProcessId=$ProcessId" -ErrorAction SilentlyContinue
     if (-not $process) { return $false }
@@ -36,6 +40,13 @@ foreach ($port in $ports) {
     $connection = Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1
     if (-not $connection) { continue }
     if (Stop-DominoServer -ProcessId $connection.OwningProcess -Port $port) { $stopped++ }
+}
+
+# Stop the roadmap watcher started by scripts\ensure-roadmap-site.ps1; the read-only progress site stays up.
+foreach ($process in @(Get-CimInstance Win32_Process -Filter "Name='powershell.exe' OR Name='pwsh.exe'" -ErrorAction SilentlyContinue)) {
+    if ($process.ProcessId -ne $PID -and $process.CommandLine -like '*roadmap-watch.ps1*') {
+        Stop-Process -Id $process.ProcessId -Force -ErrorAction SilentlyContinue
+    }
 }
 
 Write-Host "Stopped $stopped DominoRush server(s)."

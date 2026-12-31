@@ -1,0 +1,1521 @@
+{
+  "schemaVersion": 1,
+  "seed": "seed-build-prototype",
+  "vectors": [
+    {
+      "levelId": "sv-01",
+      "worldId": "sunny-valley",
+      "levelVersion": 1,
+      "seed": "seed-build-prototype",
+      "placements": [
+        {
+          "slot": 0,
+          "stone": "Fire",
+          "orientation": "forward"
+        },
+        {
+          "slot": 1,
+          "stone": "Gem",
+          "orientation": "forward"
+        },
+        {
+          "slot": 2,
+          "stone": "Gold",
+          "orientation": "forward"
+        },
+        {
+          "slot": 3,
+          "stone": "Gold",
+          "orientation": "forward"
+        },
+        {
+          "slot": 4,
+          "stone": "Wild",
+          "orientation": "forward"
+        }
+      ],
+      "expected": {
+        "status": "toppled",
+        "score": 101,
+        "stars": 3,
+        "gems": 2,
+        "allToppled": true,
+        "bridgesUsed": 0,
+        "replays": 0,
+        "hash": "36336b6b2f8ffc18",
+        "events": [
+          {
+            "sequence": 0,
+            "nodeId": "n0",
+            "slot": 0,
+            "timeMs": 220,
+            "direction": "forward",
+            "impulse": 1,
+            "effect": "ability:Fire",
+            "scoreDelta": 10
+          },
+          {
+            "sequence": 1,
+            "nodeId": "n1",
+            "slot": 1,
+            "timeMs": 230,
+            "direction": "forward",
+            "impulse": 1,
+            "effect": "fire-ignite",
+            "scoreDelta": 8
+          },
+          {
+            "sequence": 2,
+            "nodeId": "n2",
+            "slot": 2,
+            "timeMs": 230,
+            "direction": "forward",
+            "impulse": 1,
+            "effect": "fire-ignite",
+            "scoreDelta": 8
+          },
+          {
+            "sequence": 3,
+            "nodeId": "n0",
+            "slot": 0,
+            "timeMs": 220,
+            "direction": "forward",
+            "impulse": 1,
+            "effect": "fire-burst",
+            "scoreDelta": 0
+          },
+          {
+            "sequence": 4,
+            "nodeId": "n1",
+            "slot": 1,
+            "timeMs": 230,
+            "direction": "forward",
+            "impulse": 1,
+            "effect": "ability:Gem",
+            "scoreDelta": 10
+          },
+          {
+            "sequence": 5,
+            "nodeId": "n2",
+            "slot": 2,
+            "timeMs": 230,
+            "direction": "forward",
+            "impulse": 1,
+            "effect": "ability:Gold",
+            "scoreDelta": 10
+          },
+          {
+            "sequence": 6,
+            "nodeId": "n3",
+            "slot": 3,
+            "timeMs": 450,
+            "direction": "forward",
+            "impulse": 1,
+            "effect": "ability:Gold",
+            "scoreDelta": 10
+          },
+          {
+            "sequence": 7,
+            "nodeId": "n4",
+            "slot": 4,
+            "timeMs": 670,
+            "direction": "forward",
+            "impulse": 1,
+            "effect": "ability:Wild",
+            "scoreDelta": 10
+          }
+        ]
+      }
+    },
+    {
+      "levelId": "sv-02",
+      "worldId": "sunny-valley",
+      "levelVersion": 1,
+      "seed": "seed-build-prototype",
+      "placements": [
+        {
+          "slot": 0,
+          "stone": "Gem",
+          "orientation": "forward"
+        },
+        {
+          "slot": 1,
+          "stone": "Bouncer",
+          "orientation": "forward"
+        },
+        {
+          "slot": 4,
+          "stone": "Gold",
+          "orientation": "forward"
+        },
+        {
+          "slot": 5,
+          "stone": "Gold",
+          "orientation": "forward"
+        }
+      ],
+      "expected": {
+        "status": "toppled",
+        "score": 75,
+        "stars": 3,
+        "gems": 2,
+        "allToppled": true,
+        "bridgesUsed": 0,
+        "replays": 0,
+        "hash": "72d5e57b1b052a3f",
+        "events": [
+          {
+            "sequence": 0,
+            "nodeId": "n0",
+            "slot": 0,
+            "timeMs": 220,
+            "direction": "forward",
+            "impulse": 1,
+            "effect": "ability:Gem",
+            "scoreDelta": 10
+          },
+          {
+            "sequence": 1,
+            "nodeId": "n1",
+            "slot": 1,
+            "timeMs": 440,
+            "direction": "forward",
+            "impulse": 1,
+            "effect": "ability:Bouncer",
+            "scoreDelta": 10
+          },
+          {
+            "sequence": 2,
+            "nodeId": "n2",
+            "slot": 4,
+            "timeMs": 660,
+            "direction": "branch",
+            "impulse": 1,
+            "effect": "ability:Gold",
+            "scoreDelta": 10
+          },
+          {
+            "sequence": 3,
+            "nodeId": "b1",
+            "slot": 5,
+            "timeMs": 880,
+            "direction": "branch",
+            "impulse": 1,
+            "effect": "ability:Gold",
+            "scoreDelta": 10
+          }
+        ]
+      }
+    },
+    {
+      "levelId": "sv-03",
+      "worldId": "sunny-valley",
+      "levelVersion": 1,
+      "seed": "seed-build-prototype",
+      "placements": [
+        {
+          "slot": 0,
+          "stone": "Gem",
+          "orientation": "forward"
+        },
+        {
+          "slot": 1,
+          "stone": "Key",
+          "orientation": "forward"
+        },
+        {
+          "slot": 2,
+          "stone": "Gold",
+          "orientation": "forward"
+        },
+        {
+          "slot": 3,
+          "stone": "Shield",
+          "orientation": "forward"
+        },
+        {
+          "slot": 4,
+          "stone": "Gold",
+          "orientation": "forward"
+        },
+        {
+          "slot": 5,
+          "stone": "Gold",
+          "orientation": "forward"
+        }
+      ],
+      "expected": {
+        "status": "toppled",
+        "score": 97,
+        "stars": 3,
+        "gems": 2,
+        "allToppled": true,
+        "bridgesUsed": 0,
+        "replays": 0,
+        "hash": "20af81a4fecf4281",
+        "events": [
+          {
+            "sequence": 0,
+            "nodeId": "n0",
+            "slot": 0,
+            "timeMs": 220,
+            "direction": "forward",
+            "impulse": 1,
+            "effect": "ability:Gem",
+            "scoreDelta": 10
+          },
+          {
+            "sequence": 1,
+            "nodeId": "n1",
+            "slot": 1,
+            "timeMs": 440,
+            "direction": "forward",
+            "impulse": 1,
+            "effect": "ability:Key",
+            "scoreDelta": 10
+          },
+          {
+            "sequence": 2,
+            "nodeId": "n2",
+            "slot": 2,
+            "timeMs": 440,
+            "direction": "forward",
+            "impulse": 1,
+            "effect": "key-unlock",
+            "scoreDelta": 2
+          },
+          {
+            "sequence": 3,
+            "nodeId": "n2",
+            "slot": 2,
+            "timeMs": 660,
+            "direction": "forward",
+            "impulse": 1,
+            "effect": "ability:Gold",
+            "scoreDelta": 10
+          },
+          {
+            "sequence": 4,
+            "nodeId": "n3",
+            "slot": 3,
+            "timeMs": 880,
+            "direction": "forward",
+            "impulse": 1,
+            "effect": "ability:Shield",
+            "scoreDelta": 10
+          },
+          {
+            "sequence": 5,
+            "nodeId": "n4",
+            "slot": 4,
+            "timeMs": 880,
+            "direction": "forward",
+            "impulse": 1,
+            "effect": "shield-absorb",
+            "scoreDelta": 0
+          },
+          {
+            "sequence": 6,
+            "nodeId": "n4",
+            "slot": 4,
+            "timeMs": 1100,
+            "direction": "forward",
+            "impulse": 1,
+            "effect": "ability:Gold",
+            "scoreDelta": 10
+          },
+          {
+            "sequence": 7,
+            "nodeId": "n5",
+            "slot": 5,
+            "timeMs": 1320,
+            "direction": "forward",
+            "impulse": 1,
+            "effect": "ability:Gold",
+            "scoreDelta": 10
+          }
+        ]
+      }
+    },
+    {
+      "levelId": "sv-04",
+      "worldId": "sunny-valley",
+      "levelVersion": 1,
+      "seed": "seed-build-prototype",
+      "placements": [
+        {
+          "slot": 0,
+          "stone": "Fire",
+          "orientation": "forward"
+        },
+        {
+          "slot": 1,
+          "stone": "Gem",
+          "orientation": "forward"
+        },
+        {
+          "slot": 2,
+          "stone": "Gold",
+          "orientation": "forward"
+        },
+        {
+          "slot": 3,
+          "stone": "Chain",
+          "orientation": "forward"
+        },
+        {
+          "slot": 4,
+          "stone": "Mystery",
+          "orientation": "forward"
+        },
+        {
+          "slot": 5,
+          "stone": "Gold",
+          "orientation": "forward"
+        }
+      ],
+      "expected": {
+        "status": "toppled",
+        "score": 144,
+        "stars": 3,
+        "gems": 2,
+        "allToppled": true,
+        "bridgesUsed": 0,
+        "replays": 3,
+        "hash": "dcb224a3e471c5a5",
+        "events": [
+          {
+            "sequence": 0,
+            "nodeId": "n0",
+            "slot": 0,
+            "timeMs": 220,
+            "direction": "forward",
+            "impulse": 1,
+            "effect": "ability:Fire",
+            "scoreDelta": 10
+          },
+          {
+            "sequence": 1,
+            "nodeId": "n1",
+            "slot": 1,
+            "timeMs": 230,
+            "direction": "forward",
+            "impulse": 1,
+            "effect": "fire-ignite",
+            "scoreDelta": 8
+          },
+          {
+            "sequence": 2,
+            "nodeId": "n2",
+            "slot": 2,
+            "timeMs": 230,
+            "direction": "forward",
+            "impulse": 1,
+            "effect": "fire-ignite",
+            "scoreDelta": 8
+          },
+          {
+            "sequence": 3,
+            "nodeId": "n0",
+            "slot": 0,
+            "timeMs": 220,
+            "direction": "forward",
+            "impulse": 1,
+            "effect": "fire-burst",
+            "scoreDelta": 0
+          },
+          {
+            "sequence": 4,
+            "nodeId": "n1",
+            "slot": 1,
+            "timeMs": 230,
+            "direction": "forward",
+            "impulse": 1,
+            "effect": "ability:Gem",
+            "scoreDelta": 10
+          },
+          {
+            "sequence": 5,
+            "nodeId": "n2",
+            "slot": 2,
+            "timeMs": 230,
+            "direction": "forward",
+            "impulse": 1,
+            "effect": "ability:Gold",
+            "scoreDelta": 10
+          },
+          {
+            "sequence": 6,
+            "nodeId": "n3",
+            "slot": 3,
+            "timeMs": 450,
+            "direction": "forward",
+            "impulse": 1,
+            "effect": "ability:Chain",
+            "scoreDelta": 10
+          },
+          {
+            "sequence": 7,
+            "nodeId": "n3",
+            "slot": 2,
+            "timeMs": 470,
+            "direction": "forward",
+            "impulse": 1,
+            "effect": "chain-replay",
+            "scoreDelta": 6
+          },
+          {
+            "sequence": 8,
+            "nodeId": "n3",
+            "slot": 1,
+            "timeMs": 490,
+            "direction": "forward",
+            "impulse": 1,
+            "effect": "chain-replay",
+            "scoreDelta": 6
+          },
+          {
+            "sequence": 9,
+            "nodeId": "n3",
+            "slot": 0,
+            "timeMs": 510,
+            "direction": "forward",
+            "impulse": 1,
+            "effect": "chain-replay",
+            "scoreDelta": 6
+          },
+          {
+            "sequence": 10,
+            "nodeId": "n4",
+            "slot": 4,
+            "timeMs": 670,
+            "direction": "forward",
+            "impulse": 1,
+            "effect": "ability:Mystery",
+            "scoreDelta": 10
+          },
+          {
+            "sequence": 11,
+            "nodeId": "n4",
+            "slot": 4,
+            "timeMs": 670,
+            "direction": "forward",
+            "impulse": 1,
+            "effect": "mystery-score",
+            "scoreDelta": 15
+          },
+          {
+            "sequence": 12,
+            "nodeId": "n5",
+            "slot": 5,
+            "timeMs": 890,
+            "direction": "forward",
+            "impulse": 1,
+            "effect": "ability:Gold",
+            "scoreDelta": 10
+          }
+        ]
+      }
+    },
+    {
+      "levelId": "sv-05",
+      "worldId": "sunny-valley",
+      "levelVersion": 1,
+      "seed": "seed-build-prototype",
+      "placements": [
+        {
+          "slot": 0,
+          "stone": "Gem",
+          "orientation": "forward"
+        },
+        {
+          "slot": 1,
+          "stone": "Gold",
+          "orientation": "forward"
+        },
+        {
+          "slot": 2,
+          "stone": "Heavy",
+          "orientation": "forward"
+        },
+        {
+          "slot": 3,
+          "stone": "Wild",
+          "orientation": "forward"
+        }
+      ],
+      "expected": {
+        "status": "toppled",
+        "score": 90,
+        "stars": 3,
+        "gems": 2,
+        "allToppled": true,
+        "bridgesUsed": 1,
+        "replays": 0,
+        "hash": "3de1a5b0f05f2ae6",
+        "events": [
+          {
+            "sequence": 0,
+            "nodeId": "n0",
+            "slot": 0,
+            "timeMs": 220,
+            "direction": "forward",
+            "impulse": 1,
+            "effect": "ability:Gem",
+            "scoreDelta": 10
+          },
+          {
+            "sequence": 1,
+            "nodeId": "n1",
+            "slot": 1,
+            "timeMs": 440,
+            "direction": "forward",
+            "impulse": 1,
+            "effect": "ability:Gold",
+            "scoreDelta": 10
+          },
+          {
+            "sequence": 2,
+            "nodeId": "n2",
+            "slot": 2,
+            "timeMs": 660,
+            "direction": "forward",
+            "impulse": 3,
+            "effect": "ability:Heavy",
+            "scoreDelta": 10
+          },
+          {
+            "sequence": 3,
+            "nodeId": "n3",
+            "slot": 3,
+            "timeMs": 960,
+            "direction": "forward",
+            "impulse": 1,
+            "effect": "ability:Wild",
+            "scoreDelta": 10
+          },
+          {
+            "sequence": 4,
+            "nodeId": "n4",
+            "slot": 4,
+            "timeMs": 960,
+            "direction": "forward",
+            "impulse": 1,
+            "effect": "wild-bridge",
+            "scoreDelta": 5
+          }
+        ]
+      }
+    },
+    {
+      "levelId": "sv-08",
+      "worldId": "sunny-valley",
+      "levelVersion": 1,
+      "seed": "seed-build-prototype",
+      "placements": [
+        {
+          "slot": 0,
+          "stone": "Gem",
+          "orientation": "forward"
+        },
+        {
+          "slot": 1,
+          "stone": "Bouncer",
+          "orientation": "forward"
+        },
+        {
+          "slot": 6,
+          "stone": "Gem",
+          "orientation": "forward"
+        },
+        {
+          "slot": 7,
+          "stone": "Gold",
+          "orientation": "forward"
+        }
+      ],
+      "expected": {
+        "status": "toppled",
+        "score": 110,
+        "stars": 3,
+        "gems": 4,
+        "allToppled": true,
+        "bridgesUsed": 0,
+        "replays": 0,
+        "hash": "7105f8d73a329fbc",
+        "events": [
+          {
+            "sequence": 0,
+            "nodeId": "n0",
+            "slot": 0,
+            "timeMs": 220,
+            "direction": "forward",
+            "impulse": 1,
+            "effect": "ability:Gem",
+            "scoreDelta": 10
+          },
+          {
+            "sequence": 1,
+            "nodeId": "n1",
+            "slot": 1,
+            "timeMs": 440,
+            "direction": "forward",
+            "impulse": 1,
+            "effect": "ability:Bouncer",
+            "scoreDelta": 10
+          },
+          {
+            "sequence": 2,
+            "nodeId": "n2",
+            "slot": 6,
+            "timeMs": 660,
+            "direction": "branch",
+            "impulse": 1,
+            "effect": "ability:Gem",
+            "scoreDelta": 10
+          },
+          {
+            "sequence": 3,
+            "nodeId": "b0",
+            "slot": 7,
+            "timeMs": 880,
+            "direction": "branch",
+            "impulse": 1,
+            "effect": "ability:Gold",
+            "scoreDelta": 10
+          }
+        ]
+      }
+    },
+    {
+      "levelId": "sv-09",
+      "worldId": "sunny-valley",
+      "levelVersion": 1,
+      "seed": "seed-build-prototype",
+      "placements": [
+        {
+          "slot": 0,
+          "stone": "Fire",
+          "orientation": "forward"
+        },
+        {
+          "slot": 1,
+          "stone": "Gem",
+          "orientation": "forward"
+        },
+        {
+          "slot": 2,
+          "stone": "Gold",
+          "orientation": "forward"
+        },
+        {
+          "slot": 3,
+          "stone": "Chain",
+          "orientation": "forward"
+        },
+        {
+          "slot": 4,
+          "stone": "Gold",
+          "orientation": "forward"
+        },
+        {
+          "slot": 5,
+          "stone": "Heavy",
+          "orientation": "forward"
+        }
+      ],
+      "expected": {
+        "status": "toppled",
+        "score": 139,
+        "stars": 3,
+        "gems": 2,
+        "allToppled": true,
+        "bridgesUsed": 0,
+        "replays": 3,
+        "hash": "aee3cc0abab2e1a8",
+        "events": [
+          {
+            "sequence": 0,
+            "nodeId": "n0",
+            "slot": 0,
+            "timeMs": 220,
+            "direction": "forward",
+            "impulse": 1,
+            "effect": "ability:Fire",
+            "scoreDelta": 10
+          },
+          {
+            "sequence": 1,
+            "nodeId": "n1",
+            "slot": 1,
+            "timeMs": 230,
+            "direction": "forward",
+            "impulse": 1,
+            "effect": "fire-ignite",
+            "scoreDelta": 8
+          },
+          {
+            "sequence": 2,
+            "nodeId": "n2",
+            "slot": 2,
+            "timeMs": 230,
+            "direction": "forward",
+            "impulse": 1,
+            "effect": "fire-ignite",
+            "scoreDelta": 8
+          },
+          {
+            "sequence": 3,
+            "nodeId": "n0",
+            "slot": 0,
+            "timeMs": 220,
+            "direction": "forward",
+            "impulse": 1,
+            "effect": "fire-burst",
+            "scoreDelta": 0
+          },
+          {
+            "sequence": 4,
+            "nodeId": "n1",
+            "slot": 1,
+            "timeMs": 230,
+            "direction": "forward",
+            "impulse": 1,
+            "effect": "ability:Gem",
+            "scoreDelta": 10
+          },
+          {
+            "sequence": 5,
+            "nodeId": "n2",
+            "slot": 2,
+            "timeMs": 230,
+            "direction": "forward",
+            "impulse": 1,
+            "effect": "ability:Gold",
+            "scoreDelta": 10
+          },
+          {
+            "sequence": 6,
+            "nodeId": "n3",
+            "slot": 3,
+            "timeMs": 450,
+            "direction": "forward",
+            "impulse": 1,
+            "effect": "ability:Chain",
+            "scoreDelta": 10
+          },
+          {
+            "sequence": 7,
+            "nodeId": "n3",
+            "slot": 2,
+            "timeMs": 470,
+            "direction": "forward",
+            "impulse": 1,
+            "effect": "chain-replay",
+            "scoreDelta": 6
+          },
+          {
+            "sequence": 8,
+            "nodeId": "n3",
+            "slot": 1,
+            "timeMs": 490,
+            "direction": "forward",
+            "impulse": 1,
+            "effect": "chain-replay",
+            "scoreDelta": 6
+          },
+          {
+            "sequence": 9,
+            "nodeId": "n3",
+            "slot": 0,
+            "timeMs": 510,
+            "direction": "forward",
+            "impulse": 1,
+            "effect": "chain-replay",
+            "scoreDelta": 6
+          },
+          {
+            "sequence": 10,
+            "nodeId": "n4",
+            "slot": 4,
+            "timeMs": 670,
+            "direction": "forward",
+            "impulse": 1,
+            "effect": "ability:Gold",
+            "scoreDelta": 10
+          },
+          {
+            "sequence": 11,
+            "nodeId": "n5",
+            "slot": 5,
+            "timeMs": 890,
+            "direction": "forward",
+            "impulse": 3,
+            "effect": "ability:Heavy",
+            "scoreDelta": 10
+          }
+        ]
+      }
+    },
+    {
+      "levelId": "ch-03",
+      "worldId": "candy-harbor",
+      "levelVersion": 1,
+      "seed": "seed-build-prototype",
+      "placements": [
+        {
+          "slot": 0,
+          "stone": "Fire",
+          "orientation": "forward"
+        },
+        {
+          "slot": 1,
+          "stone": "Key",
+          "orientation": "forward"
+        },
+        {
+          "slot": 2,
+          "stone": "Gold",
+          "orientation": "forward"
+        },
+        {
+          "slot": 3,
+          "stone": "Shield",
+          "orientation": "forward"
+        },
+        {
+          "slot": 4,
+          "stone": "Gold",
+          "orientation": "forward"
+        },
+        {
+          "slot": 5,
+          "stone": "Wild",
+          "orientation": "forward"
+        }
+      ],
+      "expected": {
+        "status": "toppled",
+        "score": 98,
+        "stars": 3,
+        "gems": 1,
+        "allToppled": true,
+        "bridgesUsed": 0,
+        "replays": 0,
+        "hash": "43ea24a9f2bfb667",
+        "events": [
+          {
+            "sequence": 0,
+            "nodeId": "n0",
+            "slot": 0,
+            "timeMs": 220,
+            "direction": "forward",
+            "impulse": 1,
+            "effect": "ability:Fire",
+            "scoreDelta": 10
+          },
+          {
+            "sequence": 1,
+            "nodeId": "n1",
+            "slot": 1,
+            "timeMs": 230,
+            "direction": "forward",
+            "impulse": 1,
+            "effect": "fire-ignite",
+            "scoreDelta": 8
+          },
+          {
+            "sequence": 2,
+            "nodeId": "n2",
+            "slot": 2,
+            "timeMs": 230,
+            "direction": "forward",
+            "impulse": 1,
+            "effect": "fire-ignite",
+            "scoreDelta": 8
+          },
+          {
+            "sequence": 3,
+            "nodeId": "n0",
+            "slot": 0,
+            "timeMs": 220,
+            "direction": "forward",
+            "impulse": 1,
+            "effect": "fire-burst",
+            "scoreDelta": 0
+          },
+          {
+            "sequence": 4,
+            "nodeId": "n1",
+            "slot": 1,
+            "timeMs": 230,
+            "direction": "forward",
+            "impulse": 1,
+            "effect": "ability:Key",
+            "scoreDelta": 10
+          },
+          {
+            "sequence": 5,
+            "nodeId": "n2",
+            "slot": 2,
+            "timeMs": 230,
+            "direction": "forward",
+            "impulse": 1,
+            "effect": "key-unlock",
+            "scoreDelta": 2
+          },
+          {
+            "sequence": 6,
+            "nodeId": "n2",
+            "slot": 2,
+            "timeMs": 230,
+            "direction": "forward",
+            "impulse": 1,
+            "effect": "ability:Gold",
+            "scoreDelta": 10
+          },
+          {
+            "sequence": 7,
+            "nodeId": "n3",
+            "slot": 3,
+            "timeMs": 450,
+            "direction": "forward",
+            "impulse": 1,
+            "effect": "ability:Shield",
+            "scoreDelta": 10
+          },
+          {
+            "sequence": 8,
+            "nodeId": "n4",
+            "slot": 4,
+            "timeMs": 450,
+            "direction": "forward",
+            "impulse": 1,
+            "effect": "shield-absorb",
+            "scoreDelta": 0
+          },
+          {
+            "sequence": 9,
+            "nodeId": "n4",
+            "slot": 4,
+            "timeMs": 670,
+            "direction": "forward",
+            "impulse": 1,
+            "effect": "ability:Gold",
+            "scoreDelta": 10
+          },
+          {
+            "sequence": 10,
+            "nodeId": "n5",
+            "slot": 5,
+            "timeMs": 890,
+            "direction": "forward",
+            "impulse": 1,
+            "effect": "ability:Wild",
+            "scoreDelta": 10
+          }
+        ]
+      }
+    },
+    {
+      "levelId": "ch-04",
+      "worldId": "candy-harbor",
+      "levelVersion": 1,
+      "seed": "seed-build-prototype",
+      "placements": [
+        {
+          "slot": 0,
+          "stone": "Fire",
+          "orientation": "forward"
+        },
+        {
+          "slot": 1,
+          "stone": "Gem",
+          "orientation": "forward"
+        },
+        {
+          "slot": 2,
+          "stone": "Gold",
+          "orientation": "forward"
+        },
+        {
+          "slot": 3,
+          "stone": "Gold",
+          "orientation": "forward"
+        },
+        {
+          "slot": 4,
+          "stone": "Heavy",
+          "orientation": "forward"
+        }
+      ],
+      "expected": {
+        "status": "toppled",
+        "score": 111,
+        "stars": 3,
+        "gems": 2,
+        "allToppled": true,
+        "bridgesUsed": 0,
+        "replays": 0,
+        "hash": "ac7f5bced4462ad1",
+        "events": [
+          {
+            "sequence": 0,
+            "nodeId": "n0",
+            "slot": 0,
+            "timeMs": 220,
+            "direction": "forward",
+            "impulse": 1,
+            "effect": "ability:Fire",
+            "scoreDelta": 10
+          },
+          {
+            "sequence": 1,
+            "nodeId": "n1",
+            "slot": 1,
+            "timeMs": 230,
+            "direction": "forward",
+            "impulse": 1,
+            "effect": "fire-ignite",
+            "scoreDelta": 8
+          },
+          {
+            "sequence": 2,
+            "nodeId": "n2",
+            "slot": 2,
+            "timeMs": 230,
+            "direction": "forward",
+            "impulse": 1,
+            "effect": "fire-ignite",
+            "scoreDelta": 8
+          },
+          {
+            "sequence": 3,
+            "nodeId": "n0",
+            "slot": 0,
+            "timeMs": 220,
+            "direction": "forward",
+            "impulse": 1,
+            "effect": "fire-burst",
+            "scoreDelta": 0
+          },
+          {
+            "sequence": 4,
+            "nodeId": "n1",
+            "slot": 1,
+            "timeMs": 230,
+            "direction": "forward",
+            "impulse": 1,
+            "effect": "ability:Gem",
+            "scoreDelta": 10
+          },
+          {
+            "sequence": 5,
+            "nodeId": "n2",
+            "slot": 2,
+            "timeMs": 230,
+            "direction": "forward",
+            "impulse": 1,
+            "effect": "ability:Gold",
+            "scoreDelta": 10
+          },
+          {
+            "sequence": 6,
+            "nodeId": "n3",
+            "slot": 3,
+            "timeMs": 450,
+            "direction": "forward",
+            "impulse": 1,
+            "effect": "ability:Gold",
+            "scoreDelta": 10
+          },
+          {
+            "sequence": 7,
+            "nodeId": "n4",
+            "slot": 4,
+            "timeMs": 670,
+            "direction": "forward",
+            "impulse": 3,
+            "effect": "ability:Heavy",
+            "scoreDelta": 10
+          }
+        ]
+      }
+    },
+    {
+      "levelId": "cc-01",
+      "worldId": "crystal-cavern",
+      "levelVersion": 1,
+      "seed": "seed-build-prototype",
+      "placements": [
+        {
+          "slot": 0,
+          "stone": "Gem",
+          "orientation": "forward"
+        },
+        {
+          "slot": 1,
+          "stone": "Gold",
+          "orientation": "forward"
+        },
+        {
+          "slot": 2,
+          "stone": "Gold",
+          "orientation": "forward"
+        },
+        {
+          "slot": 3,
+          "stone": "Gold",
+          "orientation": "forward"
+        },
+        {
+          "slot": 4,
+          "stone": "Wild",
+          "orientation": "forward"
+        }
+      ],
+      "expected": {
+        "status": "toppled",
+        "score": 85,
+        "stars": 3,
+        "gems": 2,
+        "allToppled": true,
+        "bridgesUsed": 0,
+        "replays": 0,
+        "hash": "cffbe3fbf590af06",
+        "events": [
+          {
+            "sequence": 0,
+            "nodeId": "n0",
+            "slot": 0,
+            "timeMs": 220,
+            "direction": "forward",
+            "impulse": 1,
+            "effect": "ability:Gem",
+            "scoreDelta": 10
+          },
+          {
+            "sequence": 1,
+            "nodeId": "n1",
+            "slot": 1,
+            "timeMs": 440,
+            "direction": "forward",
+            "impulse": 1,
+            "effect": "ability:Gold",
+            "scoreDelta": 10
+          },
+          {
+            "sequence": 2,
+            "nodeId": "n2",
+            "slot": 2,
+            "timeMs": 660,
+            "direction": "forward",
+            "impulse": 1,
+            "effect": "ability:Gold",
+            "scoreDelta": 10
+          },
+          {
+            "sequence": 3,
+            "nodeId": "n3",
+            "slot": 3,
+            "timeMs": 880,
+            "direction": "forward",
+            "impulse": 1,
+            "effect": "ability:Gold",
+            "scoreDelta": 10
+          },
+          {
+            "sequence": 4,
+            "nodeId": "n4",
+            "slot": 4,
+            "timeMs": 1100,
+            "direction": "forward",
+            "impulse": 1,
+            "effect": "ability:Wild",
+            "scoreDelta": 10
+          }
+        ]
+      }
+    },
+    {
+      "levelId": "sg-01",
+      "worldId": "sky-garden",
+      "levelVersion": 1,
+      "seed": "seed-build-prototype",
+      "placements": [
+        {
+          "slot": 0,
+          "stone": "Gem",
+          "orientation": "forward"
+        },
+        {
+          "slot": 1,
+          "stone": "Bouncer",
+          "orientation": "forward"
+        },
+        {
+          "slot": 5,
+          "stone": "Gold",
+          "orientation": "forward"
+        },
+        {
+          "slot": 6,
+          "stone": "Gold",
+          "orientation": "forward"
+        }
+      ],
+      "expected": {
+        "status": "toppled",
+        "score": 75,
+        "stars": 3,
+        "gems": 2,
+        "allToppled": true,
+        "bridgesUsed": 0,
+        "replays": 0,
+        "hash": "ca849bf760b007af",
+        "events": [
+          {
+            "sequence": 0,
+            "nodeId": "n0",
+            "slot": 0,
+            "timeMs": 220,
+            "direction": "forward",
+            "impulse": 1,
+            "effect": "ability:Gem",
+            "scoreDelta": 10
+          },
+          {
+            "sequence": 1,
+            "nodeId": "n1",
+            "slot": 1,
+            "timeMs": 440,
+            "direction": "forward",
+            "impulse": 1,
+            "effect": "ability:Bouncer",
+            "scoreDelta": 10
+          },
+          {
+            "sequence": 2,
+            "nodeId": "n2",
+            "slot": 5,
+            "timeMs": 660,
+            "direction": "branch",
+            "impulse": 1,
+            "effect": "ability:Gold",
+            "scoreDelta": 10
+          },
+          {
+            "sequence": 3,
+            "nodeId": "b0",
+            "slot": 6,
+            "timeMs": 880,
+            "direction": "branch",
+            "impulse": 1,
+            "effect": "ability:Gold",
+            "scoreDelta": 10
+          }
+        ]
+      }
+    },
+    {
+      "levelId": "tf-01",
+      "worldId": "toy-factory",
+      "levelVersion": 1,
+      "seed": "seed-build-prototype",
+      "placements": [
+        {
+          "slot": 0,
+          "stone": "Gold",
+          "orientation": "forward"
+        },
+        {
+          "slot": 1,
+          "stone": "Gold",
+          "orientation": "forward"
+        },
+        {
+          "slot": 2,
+          "stone": "Gold",
+          "orientation": "forward"
+        },
+        {
+          "slot": 3,
+          "stone": "Heavy",
+          "orientation": "forward"
+        },
+        {
+          "slot": 4,
+          "stone": "Shield",
+          "orientation": "forward"
+        }
+      ],
+      "expected": {
+        "status": "toppled",
+        "score": 80,
+        "stars": 3,
+        "gems": 1,
+        "allToppled": true,
+        "bridgesUsed": 0,
+        "replays": 0,
+        "hash": "7f166fc8cdb0976a",
+        "events": [
+          {
+            "sequence": 0,
+            "nodeId": "n0",
+            "slot": 0,
+            "timeMs": 220,
+            "direction": "forward",
+            "impulse": 1,
+            "effect": "ability:Gold",
+            "scoreDelta": 10
+          },
+          {
+            "sequence": 1,
+            "nodeId": "n1",
+            "slot": 1,
+            "timeMs": 440,
+            "direction": "forward",
+            "impulse": 1,
+            "effect": "ability:Gold",
+            "scoreDelta": 10
+          },
+          {
+            "sequence": 2,
+            "nodeId": "n2",
+            "slot": 2,
+            "timeMs": 660,
+            "direction": "forward",
+            "impulse": 1,
+            "effect": "ability:Gold",
+            "scoreDelta": 10
+          },
+          {
+            "sequence": 3,
+            "nodeId": "n3",
+            "slot": 3,
+            "timeMs": 880,
+            "direction": "forward",
+            "impulse": 3,
+            "effect": "ability:Heavy",
+            "scoreDelta": 10
+          },
+          {
+            "sequence": 4,
+            "nodeId": "n4",
+            "slot": 4,
+            "timeMs": 1180,
+            "direction": "forward",
+            "impulse": 1,
+            "effect": "ability:Shield",
+            "scoreDelta": 10
+          }
+        ]
+      }
+    },
+    {
+      "levelId": "mf-01",
+      "worldId": "moon-festival",
+      "levelVersion": 1,
+      "seed": "seed-build-prototype",
+      "placements": [
+        {
+          "slot": 0,
+          "stone": "Gem",
+          "orientation": "forward"
+        },
+        {
+          "slot": 1,
+          "stone": "Gold",
+          "orientation": "forward"
+        },
+        {
+          "slot": 2,
+          "stone": "Gold",
+          "orientation": "forward"
+        },
+        {
+          "slot": 3,
+          "stone": "Gold",
+          "orientation": "forward"
+        },
+        {
+          "slot": 4,
+          "stone": "Mystery",
+          "orientation": "forward"
+        }
+      ],
+      "expected": {
+        "status": "toppled",
+        "score": 100,
+        "stars": 3,
+        "gems": 2,
+        "allToppled": true,
+        "bridgesUsed": 0,
+        "replays": 0,
+        "hash": "8ad01fb81fccf72c",
+        "events": [
+          {
+            "sequence": 0,
+            "nodeId": "n0",
+            "slot": 0,
+            "timeMs": 220,
+            "direction": "forward",
+            "impulse": 1,
+            "effect": "ability:Gem",
+            "scoreDelta": 10
+          },
+          {
+            "sequence": 1,
+            "nodeId": "n1",
+            "slot": 1,
+            "timeMs": 440,
+            "direction": "forward",
+            "impulse": 1,
+            "effect": "ability:Gold",
+            "scoreDelta": 10
+          },
+          {
+            "sequence": 2,
+            "nodeId": "n2",
+            "slot": 2,
+            "timeMs": 660,
+            "direction": "forward",
+            "impulse": 1,
+            "effect": "ability:Gold",
+            "scoreDelta": 10
+          },
+          {
+            "sequence": 3,
+            "nodeId": "n3",
+            "slot": 3,
+            "timeMs": 880,
+            "direction": "forward",
+            "impulse": 1,
+            "effect": "ability:Gold",
+            "scoreDelta": 10
+          },
+          {
+            "sequence": 4,
+            "nodeId": "n4",
+            "slot": 4,
+            "timeMs": 1100,
+            "direction": "forward",
+            "impulse": 1,
+            "effect": "ability:Mystery",
+            "scoreDelta": 10
+          },
+          {
+            "sequence": 5,
+            "nodeId": "n4",
+            "slot": 4,
+            "timeMs": 1100,
+            "direction": "forward",
+            "impulse": 1,
+            "effect": "mystery-score",
+            "scoreDelta": 15
+          }
+        ]
+      }
+    }
+  ]
+}

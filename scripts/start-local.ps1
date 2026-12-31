@@ -17,13 +17,16 @@ $dotnet = & (Join-Path $PSScriptRoot 'find-dotnet.ps1') -Root $root
 $env:PATH = (Split-Path -Parent $dotnet) + ';' + $env:PATH
 $logs = Join-Path $root '.local-servers'
 New-Item -ItemType Directory -Path $logs -Force | Out-Null
+$pauseFile = Join-Path $logs 'paused'
+# Hold the optional watchdog during the build and restart window; released when all three are healthy.
+Set-Content -LiteralPath $pauseFile -Value (Get-Date).ToString('o') -Encoding ASCII
 $configDir = Join-Path $root 'config'
 $webroot = Join-Path $root 'src\DominoRush.Server\wwwroot'
 
 $modes = @(
     [pscustomobject]@{ Name = 'production'; Port = 5080; Configuration = 'Release'; Data = (Join-Path $root 'data'); Extra = @(); Url = 'http://localhost:5080/' },
-    [pscustomobject]@{ Name = 'dev'; Port = 5081; Configuration = 'Debug'; Data = (Join-Path $root 'data\dev'); Extra = @('--dev', '--dev-config', (Join-Path $root 'config\dev\game-config.dev.json')); Url = 'http://localhost:5081/' },
-    [pscustomobject]@{ Name = 'pilot'; Port = 5082; Configuration = 'Pilot'; Data = (Join-Path $root 'data\pilot'); Extra = @('--auth', 'dev-users'); Url = 'http://localhost:5082/' }
+    [pscustomobject]@{ Name = 'dev'; Port = 5081; Configuration = 'Debug'; Data = (Join-Path $root 'data\dev'); Extra = @('--dev', '--dev-config', (Join-Path $root 'config\dev\game-config.dev.json')); Core = 'line'; Url = 'http://localhost:5081/' },
+    [pscustomobject]@{ Name = 'pilot'; Port = 5082; Configuration = 'Pilot'; Data = (Join-Path $root 'data\pilot'); Extra = @('--auth', 'dev-users'); Core = 'line'; Url = 'http://localhost:5082/' }
 )
 
 function Get-ListenerProcess([int]$Port) {
@@ -98,8 +101,18 @@ foreach ($mode in $modes) {
     }
 
     Write-Host "Starting $($mode.Name) on port $($mode.Port)..."
-    $process = Start-Process -FilePath $dotnet -ArgumentList $arguments -WorkingDirectory $root `
-        -RedirectStandardOutput $outLog -RedirectStandardError $errorLog -WindowStyle Hidden -PassThru
+    # A per-mode core override (ADR-0041): the pilot forces the line core so every name plays the current game even
+    # when an old test sequence still holds stones. Start-Process inherits this process's environment, so it is set
+    # only around the launch and restored at once; production keeps its normal sequence pin.
+    $previousCore = $env:DOMINORUSH_CORE
+    if ($mode.Core) { $env:DOMINORUSH_CORE = $mode.Core }
+    try {
+        $process = Start-Process -FilePath $dotnet -ArgumentList $arguments -WorkingDirectory $root `
+            -RedirectStandardOutput $outLog -RedirectStandardError $errorLog -WindowStyle Hidden -PassThru
+    }
+    finally {
+        $env:DOMINORUSH_CORE = $previousCore
+    }
     $health = Wait-ForHealth $mode.Port $outLog $errorLog
     $records.Add([pscustomobject]@{
         name = $mode.Name
@@ -135,4 +148,15 @@ if ($Open) {
         Start-Process $record.url
         if ($record.devPanel) { Start-Process $record.devPanel }
     }
+}
+
+Remove-Item -LiteralPath $pauseFile -Force -ErrorAction SilentlyContinue
+
+# Keep the roadmap site (http://localhost:5086/) and its watcher alive with the servers, so every roadmap
+# change reaches the page. Failure here never blocks the game servers.
+try {
+    & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'ensure-roadmap-site.ps1') -Root $root -NoSync
+}
+catch {
+    Write-Host "WARN  Roadmap site watcher: $($_.Exception.Message)"
 }

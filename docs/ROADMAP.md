@@ -7,6 +7,18 @@ The repository is the source of truth: `github.com/Almogsb/DominoRush` (private)
 GA execution and release gates live in `docs/GA_ROADMAP.md` (phases R0-R5, gates G0-G5, health score);
 the live management surface is the dashboard in `docs/dashboard/README.md` (`http://localhost:5086/`).
 
+**Live source of truth (2026-12-18):** `docs/roadmap/roadmap.json`; the site at `http://localhost:5086/` and
+`docs/ROADMAP.generated.md` are generated from it by `scripts/roadmap-sync.ps1`. This document is the historical
+narrative and reference; do not treat its counts or phase status as current.
+
+## 2.0 re-baseline (2026-12-17)
+
+The 10/10 master roadmap supersedes the line-first plan: the product core is **build a guided 3D domino run, then
+topple it**, resolved by the server (D6, D7). The web line becomes a hidden, feature-frozen legacy mode (D13, D22) and
+Unity 6 is the product client. The core design is `docs/2.0-core-design.md`, the art scope is
+`docs/2.0-art-bible.md`, and the authority decision is ADR-0043. Everything below remains the historical line/GA
+record and the legacy contract; it is not the forward product plan.
+
 ## Where the project stands (2026-12-09)
 
 - The playable prototype and every non-infrastructure task in `TASKS.md` are implemented: Phases 1-5,
@@ -15,7 +27,7 @@ the live management surface is the dashboard in `docs/dashboard/README.md` (`htt
   game.
 - The internal approval gate was withdrawn by the product owner on 2026-12-09. Development is
   open-world: public packages, services and tools are allowed under their own licenses.
-- The pinned .NET SDK 10.0.403 is installed and the full suite passes on it: **258/258 specs**
+- The pinned .NET SDK 10.0.403 is installed and the full suite passes on it: **352/352 specs**
   (Release build, 0 warnings, 0 errors).
 - `scripts\approval-inventory.ps1` is now a dependency/hygiene inventory: 4/4 static checks and 5/5
   after a build (no packages, no secrets, runtime data ignored).
@@ -27,8 +39,17 @@ the live management surface is the dashboard in `docs/dashboard/README.md` (`htt
   (ADR-0020). The economy now has no turn ceiling: capacity upgrades continue without end.
 - Config **v10** raises that per-run safety bound to 10,000 stones, the engine maximum, with matching
   ability and reward caps (ADR-0032). A TOPPLE therefore has no practical turn limit.
-- Config **v11** adds the first temporary side game, Merge Lab (ADR-0038): a qualifying TOPPLE feeds
+- Config **v11** adds the first temporary side game, Merge Island (ADR-0038): a qualifying TOPPLE feeds
   the side-turn wallet, the 5x5 merge board pays Domino turns, and the event window is two months.
+- Config **v14** makes each merge spark produce one item, so the board and the economy stay readable;
+  the Merge Island screen adds Coin Master-style art, collection strip, producer, drag-to-merge, motion
+  and a non-blocking toast policy.
+- Config **v15** reworks the core into the one-button endless line (ADR-0041): nine stones in four
+  families, three pips, a seeded stream with FIRE/CHAIN reactions, Value Runs and Reaction Duo,
+  delayed Mysteries, tokens and shields, the sub-linear streak multiplier, the five-zone tower and the
+  rated attack side game. The v14 sequence core is frozen and keeps resolving existing runs.
+- The 2.0 art layer is **Coin-Master-bright and portrait-first**: `css/theme-2.0.css` tokens, Rocco the Raccoon with quest outfits, ability-emblem stones instead of domino faces, and a four-card FTUE; see `docs/2.0-art-direction.md`.
+- The **web line is the first pilot**; Unity 6 parity is deferred by ADR-0042 until line retention and a funded toolchain, with PAR-01 fixing the seed/position vectors. docs/2.0-pilot-readiness.md separates code-ready from external blockers.
 - The player-facing Replay control was removed. Saved runs still replay through the API for
   determinism and audit. The placed-stones strip stays compact and never opens on hover; the
   explicit **All stones** button opens the full grid and the strip scrolls sideways.
@@ -78,7 +99,7 @@ Objective: make GitHub the source of truth and keep every push verified on the p
 |---|---|
 | #2 | Automated verification on every push (done: `verify` is green) |
 | #3 | Optional network-disconnected run (closed; the black-holed offline run is proven) |
-| - | SDK 10.0.403 installed locally and 258/258 specs green |
+| - | SDK 10.0.403 installed locally and 352/352 specs green |
 
 Exit criteria:
 - Every push to `main` runs build, specs, dependency inventory and URL scan. (done)

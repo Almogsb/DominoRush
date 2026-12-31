@@ -29,7 +29,7 @@ Each track lists its own values and questions in its document:
 | Daily gift and notifications | Coin, Gem and turn amounts; lost turns over capacity; grace limits; UTC only; caps; streak-at-risk hour; break reminder | [daily-and-notifications.md](daily-and-notifications.md) |
 | Machine, Empire, generator | M-01..M-09: costs, growth and caps; Machine Capacity vs the Charge upgrade (shared maximum); building costs; tier caps; generated world growth; automatic prestige; Chain bonuses vs the 2-replay clamp | [machine-and-empire.md](machine-and-empire.md) |
 | Seasons | Quest point pacing (about 1,700 a month) vs track (50-1,300) and completion (1,000); quest targets; unclaimed rewards at period end; missed collection days; shield quest with a full bank; rival points | [seasons.md](seasons.md) |
-| Side games | Merge Lab: side turns per TOPPLE (5) and per-event cap (500); starting turns (10); spawn batch (8) and per-action turn cost; dominoTurnsByTier (1..144 + 500 top bonus); 1:1 exchange; event length; whether a TOPPLE feeds every active side game | [SIDE_GAMES_AND_EVENTS.md](SIDE_GAMES_AND_EVENTS.md) |
+| Side games | Merge Island: side turns per TOPPLE (5) and per-event cap (500); starting turns (10); spawn batch (8) and per-action turn cost; dominoTurnsByTier (1..144 + 500 top bonus); 1:1 exchange; event length; whether a TOPPLE feeds every active side game | [SIDE_GAMES_AND_EVENTS.md](SIDE_GAMES_AND_EVENTS.md) |
 
 ## Wired since the first version of this list
 

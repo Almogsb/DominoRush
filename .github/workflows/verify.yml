@@ -44,6 +44,10 @@ jobs:
         shell: powershell
         run: .\scripts\check-web.ps1
 
+      - name: Dashboard truth
+        shell: powershell
+        run: .\scripts\sync-dashboard.ps1 -ValidateOnly
+
       - name: Verify
         shell: powershell
         run: .\scripts\offline-check.ps1
@@ -54,6 +58,10 @@ jobs:
           # Shared runners are slow; correctness stays strict, the PLACE latency ceiling is relaxed.
           DOMINORUSH_PERF_P95_MS: '15000'
 
+      - name: Software bill of materials
+        shell: powershell
+        run: .\scripts\generate-sbom.ps1 -Check -FailOnDrift
+
       - name: Accessibility gate
         shell: powershell
         run: .\scripts\check-a11y.ps1
@@ -61,3 +69,11 @@ jobs:
       - name: Offline shell gate
         shell: powershell
         run: .\scripts\check-offline.ps1
+
+      - name: Postgres-backed specs
+        shell: powershell
+        run: .\scripts\check-postgres.ps1
+
+
+
+

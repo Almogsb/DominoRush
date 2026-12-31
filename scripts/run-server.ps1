@@ -12,7 +12,9 @@
 #   server (Release build) is running.
 # -Pilot starts a LOCAL MULTI-PLAYER PILOT (ADR-0013): the real config, its own data in data\pilot, and
 #   --auth dev-users, so every browser tab picks a player name (loopback only; a name proves nothing). It is built
-#   in its own Pilot configuration so it can run next to the normal and the dev servers, on port 5082.
+#   in its own Pilot configuration so it can run next to the normal and the dev servers, on port 5082. The pilot
+#   forces DOMINORUSH_CORE=line (ADR-0041), so a name whose old test sequence still holds stones also plays the
+#   current line core; production keeps that player on the sequence core until it is consumed.
 [CmdletBinding()]
 param(
     [int]$Port = 0,
@@ -51,6 +53,9 @@ $arguments = @(
 
 if ($Dev) {
     $arguments += @('--dev', '--dev-config', (Join-Path $root 'config\dev\game-config.dev.json'))
+    # The dev config mirrors the active core. Force it for the sandbox too, so a leftover sequence placed by the
+    # dev shortcuts cannot pin the sandbox player back to the legacy core while production plays the line.
+    $env:DOMINORUSH_CORE = 'line'
     Write-Host "Domino Rush DEV SANDBOX (development only, separate config and data)"
     Write-Host "  Game:      http://localhost:$Port/"
     Write-Host "  Dev panel: http://localhost:$Port/dev/   (odds, parameters, simulation, shortcuts)"
@@ -58,8 +63,12 @@ if ($Dev) {
 }
 elseif ($Pilot) {
     $arguments += @('--auth', 'dev-users')
+    # ADR-0041: the pilot always plays the current line core, even for a name whose old test sequence still holds
+    # stones. Production keeps such a player on the sequence core until that sequence is consumed.
+    $env:DOMINORUSH_CORE = 'line'
     Write-Host "Domino Rush LOCAL PILOT (several players on this machine; real config, data in data\pilot)"
     Write-Host "  Game: http://localhost:$Port/   Each tab picks a player name in the strip at the top.   (Ctrl+C to stop)"
+    Write-Host "  Core: line (forced for the pilot; every name plays the current line)"
 }
 else {
     if ($DevAdmin) { $arguments += '--dev-admin' }

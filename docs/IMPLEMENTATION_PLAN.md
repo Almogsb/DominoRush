@@ -236,7 +236,7 @@ Phase 4 files:
 | `src/DominoRush.Application/IncentiveSimulation.cs` | Seeded parallel incentive simulation (spec 13.6) | INC-01, DEV-07 |
 | `src/DominoRush.Application/` (`Contracts`, `ViewMapper`, `UseCases`, `Ports`, `Idempotency`, `DevTools`) | Progression views, `UpgradeCapacity`, `SetLegacyLoadout`, schema 3, dev odds per level and shortcuts | API-09, LEG-02, UPG, DEV-07 |
 | `src/DominoRush.Infrastructure/` (`FileGameRepository`, `AuditLog`, `AuditVerifier`, `FileGameConfigProvider`) | Migration 2 to 3, audited progression balances and kinds, verifier rules, host wiring | AUD-08 |
-| `src/DominoRush.Server/Http/` (`GameEndpoints`, `DevEndpoints`, `ApiInfrastructure`) | The two routes, 422 codes, dev incentive endpoint and shortcuts | API-09, SEC-05, DEV-07 |
+| `src/DominoRush.Server/Http/` (`GameEndpoints`, `DevEndpoints`, `ApiJson`, `ApiResults`, `ApiMethods`, `HiddenDirectoryFileProvider`, `SecurityHeaders`, `StrictJson`) | The two routes, 422 codes, dev incentive endpoint and shortcuts | API-09, SEC-05, DEV-07 |
 | `src/DominoRush.Server/wwwroot/` (`index.html`, `css/progression.css`, `js/app.js`, `js/api.js`, `js/presentation/cues.js`, `director.js`, `theme.js`, `visual/theme.default.json`, `dev/*`) | HUD Charge, progression panel, preview and summary lines, stage cues, `stone-legacy` preset, dev editor groups, odds per level, incentive simulation | JS-PRG-01/02, A11Y-01..04, VIS-01 |
 | `tests/DominoRush.SpecRunner/Specs/ProgressionSpecs.cs`, `ProgressionApiSpecs.cs`, `IncentiveSpecs.cs`, `IncentiveCli.cs` | Phase 4 specs and the `--incentive` command | above |
 | `scripts/incentive-simulation.ps1`, `docs/economy-report.md` | Reproducible 100,000-cycle simulation and its report | INC-01 |
@@ -388,7 +388,8 @@ Phase 6 identity files:
 | `FileGameRepository.cs` | Per-player lock, schema check and 1 → 2 migration, backup fallback, immutable run files, path containment | REPO-*, TOP-03/07, SNAP-02 |
 | `FileConfigSnapshotStore.cs` | Write-once `data/config-snapshots/{version}.{fingerprint}.json`, verified load, start-up guard against editing a released version | SNAP-01 |
 | `JsonSchemaSubsetValidator.cs` | Built-in evaluator for the schema keywords used; unknown keywords fail | CFG-02 |
-| `FileGameConfigProvider.cs` | Load `config/game-config.<version>.json`, schema + semantic validation, registry by version; `LocalGameHost` composition root | CFG-01, TOP-06 |
+| `FileGameConfigProvider.cs` | Load `config/game-config.<version>.json`, schema + semantic validation, registry by version | CFG-01, TOP-06 |
+| `LocalGameHost.cs` | Composition root shared by the server and the spec runner | TOP-06 |
 | `DevSandbox.cs` | `DevSandbox` (dev config file, validation, fingerprint restart, locked apply), `DevConfigProvider`, seeded `DevRandom` | DEV-01, DEV-04..06 |
 
 ### `src/DominoRush.Server/`
@@ -397,7 +398,10 @@ Phase 6 identity files:
 |---|---|---|
 | `DominoRush.Server.csproj` | `Microsoft.NET.Sdk.Web`, no packages | G-03 |
 | `Program.cs`, `ServerApp.cs` | `ServerOptions`; loopback-only Kestrel, host filtering, local player, static files, endpoints | API-01, API-08 |
-| `Http/ApiInfrastructure.cs` | `SecurityHeaders` (CSP, `no-store` on API), `ApiResults` (error mapping, correlation id, 500 without stack trace), `StrictJson` (allowlisted bodies, size and content-type checks) | API-03..05 |
+| `Http/SecurityHeaders.cs`, `Http/StrictJson.cs` | `SecurityHeaders` (CSP, `no-store` on API), `StrictJson` (allowlisted bodies, size and content-type checks) | API-03..05, SEC-04 |
+| `Http/ApiJson.cs` | Shared `JsonSerializerOptions` with enum string conversion | API-03..05 |
+| `Http/ApiResults.cs` | `ApiResults` (error mapping, correlation id, 405 with `Allow`, 500 without stack trace), `MethodNotAllowed`, `WriteUnhandledAsync`, `ErrorBody`/`ErrorEnvelope` records | API-03..05, SEC-02 |
+| `Http/ApiMethods.cs` | `ApiMethods.AllowedFor`: methods accepted by mapped API endpoints for a path | SEC-02 |
 | `Http/GameEndpoints.cs` | `/api/v1/bootstrap`, `/place`, `/topple`, `/topples/{runId}`, `/admin/config/validate` | API-*, TOP-04 |
 | `wwwroot/index.html` | Single screen; no inline script/style; overlay canvas for reward flights | G-04, UI-* |
 | `wwwroot/css/app.css` | Design tokens, system font stack, CSS-only icons, cartoon UI | G-04 |

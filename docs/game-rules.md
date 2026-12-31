@@ -1,6 +1,66 @@
 ﻿# Game rules implemented in Phases 1 to 4
 
-All numbers are prototype values, not final balance. `config/game-config.v11.json` is the active version. The sections up to "Config versions" describe Phases 1 to 4 with the v4 values. v5 adds endless levels, Legacy cards and the portrait screen; v6 adds level-up rewards, stone tiers and higher Machine caps; v7 removes the turn-capacity ceiling; v8 adds live event windows; v9 adds a disabled Splitter MVP; v10 raises the per-run sequence safety bound from 2,000 to 10,000 stones; v11 adds the Merge Lab side-game event. Their defaults are in `docs/DECISIONS_AND_ASSUMPTIONS.md` and `docs/BALANCING_TODO.md`.
+All numbers are prototype values, not final balance. `config/game-config.v18.json` is the active version (`v17` and older stay installed for replays and rollback).
+
+## Domino Rush 2.0: the endless line (v15, bets and three new stones in v16, growing bet ladder in v17, tuned stone effects in v18)
+
+`core.mode: line` replaces the build-then-topple console for new and empty-sequence players. One `STRIKE` draws hidden
+tiles from a server-seeded stream, matches either end of a tile against the open pip and dollies the camera forward. A
+matching tile grows the streak; a mismatch ends the run but keeps everything already granted. v16 adds the bet chip:
+x1/x2/x3/x5. An xN STRIKE costs N turns and still reveals ONE stone (plus that stone's own reactions); every currency
+payout of that stone is multiplied by N, while tokens, shields and line state are not. Example: a Gold stone worth 20
+Coins pays 200 at x10. The levels shown in `line.bets` follow the current turn count: they grow as turns grow and shrink
+to the affordable levels when turns are low (x1/x2/x3 at 3 turns, x1/x2/x3/x5 at 5 turns). v15 stays installed and is
+x1 only. The dev sandbox extends the base ladder to x1/x2/x3/x5/x8/x10.
+
+**v17 grows the ladder with turns.** `line.betGrowth: true` makes `line.bets` the base levels: each one repeats in
+every decade (x10, x20, x30, x50, x100, ...) while a STRIKE with it is affordable (`level x knockCostTurns <= turns`).
+v17 at 12 turns offers x1..x10, at 100 turns x1..x100, at 10,000 turns x1..x10,000 (17 levels), and the top level keeps
+growing with the wallet; the dev ladder also keeps its x8 family (x8, x80, x800 ...). A knock accepts a base level times
+a power of ten (x4 and x15 are never legal) and charges `bet x knockCostTurns` turns. v16 has no `betGrowth` and stays
+frozen at its fixed x1/x2/x3/x5 list. See ADR-0045.
+
+**v18 tunes the ability stones and line payouts.** `line.effects` sets Echo +2 at 75% (two extra stream tiles), Bomb +2 at
+65% (two forced-match tiles), Chain +2 at 70% (replays up to two earlier matched tiles), the Key bridge at 75%, Fire
+arming a forced match on the next primary stone instead of queueing two reaction tiles, and 3 Rocco saves per run (the
+first 3 mismatches are caught as `GraceSave` with no payout and the run continues; the fourth breaks). Every ability
+weight is raised over v16 while the line still totals 100 (Gold 20, Gem 7, Mystery 10, Wild 12, Fire 10, Chain 5,
+Attack 5, Shield 5, Key 9, Echo +2 7, Bomb 5, Skip 5); the streak multiplier step rises to 0.17, Value Run 3/5 pays
+12/30 coins (+1 gem at 5), Reaction Duo 15 coins, Mystery streak 1,500 bp with cap 3,000. A 10,000-knock simulation
+reaches 5+ stones in 83.4% of runs at about 21 coin-equivalent per knock. v17 stays frozen with the growing bet ladder
+and v16 with its fixed x1/x2/x3/x5 list. See ADR-0046.
+
+| Rule | v18 value |
+|---|---|
+| Bets | `line.bets: [1, 2, 3, 5]` + `line.betGrowth: true`: base levels repeat every decade while affordable (10,000 turns unlock x1..x10,000); xN costs N turns, reveals ONE stone and pays Nֳ— that stone's x1 value; v16 is frozen at the fixed x1/x2/x3/x5 list; v15 is x1 only; dev ladder seeds `[1,2,3,5,8,10]` |
+| Edge values | 3 pips (`0..2`) + Wild; auto-oriented so a matching end faces the chain |
+| Match rate | about 58% (target band 55-65%) |
+| Streak multiplier | `min(5.0, 1 + 0.17 x floor(sqrt(streak)))`; resets on a break (v16/v17: 0.15) |
+| Stones | Gold 20, Gem 7, Mystery 10, Wild 12, Fire 10, Chain 5, Attack 5, Shield 5, Key 9, Echo +2 7, Bomb 5, Skip 5 (v16/v17: 36/14/9/5/7/4/4/4/4/5/4/4; v15: 42/16/10/6/8/5/4/4/5) |
+| Families | Value 27, Reaction 22, Bridge/Save 26, Trigger/Defense 20, Mystery 10 (v16/v17: 59/20/13/8) |
+| Rocco saves | 3 per run (`line.effects.graceSaves`): the first 3 mismatches are revealed as `GraceSave` with no payout/streak/pip change and the run continues; the 4th mismatch breaks (v16/v17: 0) |
+| Echo +2 (v18, Reaction) | matched non-replay Echo queues 2 extra stream tiles at 75% share; they can break like Fire (v16/v17: +3 at 50%) |
+| Bomb (v16, Reaction) | matched non-replay Bomb queues 2 extra stream tiles at 65% share (v18; 50% in v16/v17) that always count as matched, keep the open pip, never break and count streak |
+| Skip (v16, Save) | matched non-replay Skip arms one save: the next mismatch is revealed as `SkipSave` with no payout, no streak or pip change, and the run continues; the save is consumed |
+| Key bridge | a matched non-replay Key arms `KeyArmed`; the next non-replay mismatch counts as matched at its 75% share (v18; 50% in v16/v17), the far edge becomes the open pip and the Key is consumed (Key takes precedence over Skip) |
+| Patterns | Value Run 3/5 = 12/30 Coins (+1 Gem at 5), Perfect Line 5/10, Reaction Duo 15 Coins, Armed Run, Mystery at run end (streak +1,500 bp, cap 3,000 Coins in v18; v16/v17: cap 2,500 and x5 v15) |
+| Tokens / shields | at most 1 each per knock; no time regeneration in line mode; never multiplied by the bet |
+| Armed attack | fires at run end; a second Attack tile pays its overflow Coins ֳ— the bet |
+
+v16 is calibrated as v15 with every non-line Coin and Gem price or flow multiplied by 5 (tower upgrade, tribute and daily
+floor, Machine and Empire base costs, level-up and season rewards, attack rewards, shield overflow, defender caps, rival
+purses, daily gifts, Gem packs, side-game top-tier bonus, Blueprint gem grants and legacy combo rewards); line payout
+primitives (stone base rewards, Mystery ranges, Value Run steps, Reaction Duo, `chargeOverflowCoins`, tokens, shields,
+safety caps) are unchanged, so an x5 press has v15's purchasing power and an x1 press has one fifth. See ADR-0044.
+
+The attack side game prefers real rivals and falls back to labelled practice rivals when nobody real is online, so solo
+and offline play can still raid. The attacker picks one of the three visible tower zones; timing reuses the
+Stoke bar (`StokeMath.ZoneFor`), and an Elo rating (start 1000, K 24) moves on every attack. Tower tribute is looted,
+never the defender's main wallet; the owner upgrades, repairs and collects it. See `LIN-01..18` and `TWR-01`.
+
+The v14 sequence core remains installed and frozen: v14 sequences and replays keep their values.
+
+`config/game-config.v15.json` is the previous active version. The sections up to "Config versions" describe Phases 1 to 4 with the v4 values. v5 adds endless levels, Legacy cards and the portrait screen; v6 adds level-up rewards, stone tiers and higher Machine caps; v7 removes the turn-capacity ceiling; v8 adds live event windows; v9 adds a disabled Splitter MVP; v10 raises the per-run sequence safety bound from 2,000 to 10,000 stones; v11 adds the Merge Island side-game event; v12 and v13 add the Stoke bar and Blueprints; v14 makes each spark produce one item; v15 introduces the endless line core (ADR-0041); v16 adds bets and the Echo, Bomb and Skip stones (ADR-0044). Their defaults are in `docs/DECISIONS_AND_ASSUMPTIONS.md` and `docs/BALANCING_TODO.md`.
 
 These versions stay installed so that sequences and replays started with them keep their values (ADR-0006):
 - `game-config.v1.json`: no Wild, no combos; Gold 70, Gem 20, Mystery 10.
@@ -118,16 +178,16 @@ The server returns one canonical timeline in integer milliseconds:
 
 The browser presents that timeline. It adds a camera reveal, the stones' visual powers, beams from each reaction to its targets, one banner at a time for combos and for chains two or more levels deep, and a finale, all timed from the visual theme. It offers **Normal**, **Fast** (40% of the Normal duration) and **Skip** (summary at once; the default when `prefers-reduced-motion` is set). The mode never changes the outcome or the rewards shown. See [VISUAL_ARCHITECTURE.md](VISUAL_ARCHITECTURE.md).
 
-## Side games (v11)
+## Side games (v11+)
 
-A side game is a temporary event with its own turn wallet and progress. The first is **Merge Lab**
+A side game is a temporary event with its own turn wallet and progress. The first is **Merge Island**
 (48 h to 60 d windows are supported by config; v11 runs a two-month event):
 
 - A qualifying TOPPLE grants `sideTurnsPerQualifyingTopple` side turns (5 in v11), capped per event
   (`maxSideTurnsPerEvent`, 500). Starting side turns are 10.
 - The player may also exchange Domino turns for side turns; v11 exchanges 1:1.
-- `spawn` costs one side turn and places a batch of tier-1 pieces (`spawnPerAction`, 8).
-- `merge` is free and combines two equal pieces into the next tier. Tier 2..13 pay the configured
+- `spawn` costs one side turn and places one tier-1 piece (`spawnPerAction`, 1 in v14).
+- `merge` is free and combines two equal pieces into the next tier; the merged piece lands in the cell you drop it on. Tier 2..13 pay the configured
   Domino turns (1, 1, 2, 3, 5, 8, 13, 21, 34, 55, 89, 144); reaching tier 13 pays a 500-turn bonus
   and completes the run.
 - Side turns are event-scoped and do not regenerate. The board is deterministic: no randomness,
@@ -137,9 +197,9 @@ A side game is a temporary event with its own turn wallet and progress. The firs
 
 A balance change is a new file and version (for example `game-config.v5.json`). A version that sequences were already built with must not be edited in place: the server refuses to start and says so. Started sequences finish with the exact values they were built with (ADR-0006). Try values first in the dev sandbox (`run-dev-server.cmd`).
 
-## Phase 4: progression (config v4; v11 active)
+## Phase 4: progression (config v4; v14 active)
 
-Phase 4 implements Topple Charge, levels and unlocks, capacity upgrades, Perfect Topple, Legacy items, the Freeze, Magnet and Legacy stones and the Topple Multiplier. `config/game-config.v11.json` (v4 plus endless progression, level-up/tier values, unbounded turns, event windows, the Splitter MVP, the raised sequence safety bound and the Merge Lab side game) is the active version; v1 to v10 stay installed and unchanged. With v11 the flags `toppleCharge`, `perfectTopple`, `legacy`, `capacityUpgrades` and `toppleMultiplier` are `true`. Reasons and details: ADR-0008, ADR-0009, ADR-0010, ADR-0015, ADR-0019, ADR-0020, ADR-0027, ADR-0031, ADR-0032 and ADR-0038. Balance evidence: [economy-report.md](economy-report.md).
+Phase 4 implements Topple Charge, levels and unlocks, capacity upgrades, Perfect Topple, Legacy items, the Freeze, Magnet and Legacy stones and the Topple Multiplier. `config/game-config.v14.json` (v4 plus endless progression, level-up/tier values, unbounded turns, event windows, the Splitter MVP, the raised sequence safety bound, the Merge Island side game, Stoke/Blueprints and one item per spark) is the active version; v1 to v13 stay installed and unchanged. With v14 the flags `toppleCharge`, `perfectTopple`, `legacy`, `capacityUpgrades` and `toppleMultiplier` are `true`. Reasons and details: ADR-0008, ADR-0009, ADR-0010, ADR-0015, ADR-0019, ADR-0020, ADR-0027, ADR-0031, ADR-0032 and ADR-0038. Balance evidence: [economy-report.md](economy-report.md).
 
 ### Only a qualifying TOPPLE progresses
 

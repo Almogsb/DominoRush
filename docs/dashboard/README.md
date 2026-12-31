@@ -10,13 +10,15 @@ Score; this folder is its durable, versioned source of truth.
 | `HEALTH_SCORE.md` | The rubric: dimensions, criteria, weights, anchors, bands, caps, calibration. |
 | `project-state.json` | The single machine-readable state. Edited only at a review. |
 | `project-state.schema.json` | The shape contract (JSON Schema 2020-12). |
-| `GATE_TEMPLATE.md` | The evidence bundle every gate must fill, including the preview artifact. |
-| `../GA_ROADMAP.md` | The execution roadmap the score gates. |
+| `GATE_TEMPLATE.md` | The evidence bundle every gate must fill, including the preview artifact and the truth step. |
+| `../GA_ROADMAP.md` | The historical execution roadmap; the live plan is `../roadmap/roadmap.json`. |
+| `../parallel/FINDINGS.md` | The register behind every `topGaps` entry: id, owner, state, target gate, evidence. |
+| `../roadmap/roadmap.json` | **Canonical live roadmap** (phases, tasks, findings, plans, decisions, blockers). |
 
 Generated output lives outside git: `C:\DominoRush\progress\status.json` (and the served page on
-`http://localhost:5086/`). `scripts/sync-dashboard.ps1` is the only writer of the `health` and
-`roadmap` blocks there. Never hand-edit the generated blocks, and never hand-edit the dashboard copy
-as the source.
+`http://localhost:5086/`). `scripts/roadmap-sync.ps1` is the only writer of the roadmap/status projection;
+`scripts/sync-dashboard.ps1` remains the health-score writer. Never hand-edit the generated blocks, and
+never hand-edit the dashboard copy as the source. `docs/ROADMAP.generated.md` is generated too.
 
 ## Ownership
 
@@ -61,9 +63,10 @@ Rules:
 - Caps apply (open P0: dimension <= 6.0/overall <= 5.0; missing gate evidence: dimension <= 8.0).
 - The dashboard page is Hebrew, right-to-left; English technical terms stay verbatim. Numbers stay
   LTR inside RTL.
-- Scores are curated by people, not computed from CI in this slice. `-ValidateOnly` is safe for an
-  optional CI check later; the writing mode is not wired into `.github` or `offline-check.ps1`
-  because it writes outside the repository.
+- Scores are curated by people, not computed from CI. `-ValidateOnly` runs in
+  `.github/workflows/verify.yml` and fails on arithmetic drift, on a `baselineSpecs` that disagrees
+  with `../parallel/generated/FACTS.md`, and on a `topGaps` entry that is not an open finding. The
+  writing mode stays out of CI because it writes outside the repository.
 
 ## What counts as done
 
@@ -75,6 +78,25 @@ A gate passes only on an evidence bundle (`GATE_TEMPLATE.md`) plus a preview art
 Text alone never passes a gate. The dashboard itself is the standing "dashboard or drill" evidence for
 velocity and documentation integrity. Gameplay claims need the running game: `start-all.cmd` for
 modes, `scripts/preview-shots.ps1` for a repeatable capture set.
+
+## Live environments
+
+The dashboard's **סביבות פיתוח** strip is live, not hand-written. `scripts\dev-servers.ps1` checks
+`/api/v1/health` on 5080 (Main), 5081 (DEVELOP) and 5082 (User Testing), restarts a missing server
+from the existing build, and writes `C:\DominoRush\progress\env-status.json` atomically every five
+seconds. The page polls that file every 15 seconds.
+
+```powershell
+.\dev-servers.cmd          # one status check
+.\dev-servers.cmd watch    # keep all three up; auto-restart a stopped one
+.\dev-servers.cmd pause    # before a manual rebuild or full verification; resume after
+```
+
+The watchdog never rebuilds: a missing build is shown as unavailable, so run `start-all.cmd` after
+code changes. `start-local.ps1` and `stop-local.ps1` create and release the pause marker, so a build
+or an intentional stop cannot be undone by a restart race. A pause is a 5-minute lease; after that
+the watchdog resumes, or run `dev-servers.cmd start` to resume immediately. A server launched from an older build is
+still useful for UI feedback; its version and config are visible on the badge.
 
 ## Known limitations
 

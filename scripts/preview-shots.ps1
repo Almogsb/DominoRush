@@ -64,6 +64,7 @@ $screens = @(
     @{ Name = 'empire'; Url = '/?source=screenshot'; Feature = 'empire'; Note = '' },
     @{ Name = 'battle'; Url = '/?source=screenshot'; Feature = 'battle'; Note = '' },
     @{ Name = 'machine'; Url = '/?source=screenshot'; Feature = 'machine'; Note = '' },
+    @{ Name = 'merge-island'; Url = '/?source=screenshot'; Feature = 'side-games'; Note = '' },
     @{ Name = 'lab-showcase'; Url = '/lab.html?view=showcase&env=frozen-kingdom&quality=high&demo=attack&at=900'; Feature = ''; Note = '' },
     @{ Name = 'lab-topple'; Url = '/lab.html?view=showcase&env=frozen-kingdom&quality=high&demo=topple&at=900'; Feature = ''; Note = '' },
     @{ Name = 'lab-powers'; Url = '/lab.html?view=showcase&quality=high&demo=powers&at=900'; Feature = ''; Note = '' }

@@ -1,6 +1,6 @@
 # Side games and temporary events
 
-Status: implemented foundation + Merge Lab MVP, 2026-12-15. Companion ADR: `docs/adr/0038-side-games-and-turn-exchange.md`.
+Status: implemented foundation + Merge Island MVP, 2026-12-15. Companion ADR: `docs/adr/0038-side-games-and-turn-exchange.md`.
 
 ## 1. Goal
 
@@ -59,7 +59,7 @@ a result locally. Every action is revision checked, idempotent and audited.
 - `spawn` costs one merge turn and places a tier-1 piece in the first empty cell (row-major).
   `spawnPerAction` may place a batch when an event wants a faster prototype.
 - `merge` is free, picks two different cells with the same tier `< maxTier`, and leaves
-  one piece at tier + 1 in the lower cell. The other cell becomes empty.
+  one piece at tier + 1 in the drop cell. The source cell becomes empty.
 - A full board with no equal pair is a loss state; the player can reset the board for a configured
   cost or wait for the event to end. No hidden randomness is needed for this game.
 - The server returns the committed board, side turns and the Domino-turn reward of the action.
@@ -108,15 +108,15 @@ Config (`game-config.v11.json`):
 ```json
 "sideGames": {
   "events": [
-    { "id": "merge-lab-2026-12", "gameId": "merge-lab", "title": "Merge Lab",
+    { "id": "merge-lab-2026-12", "gameId": "merge-lab", "title": "Merge Island",
       "startsAt": "2026-12-15T00:00:00Z", "endsAt": "2027-02-15T00:00:00Z" }
   ],
   "games": [
-    { "id": "merge-lab", "title": "Merge Lab", "kind": "Merge",
+    { "id": "merge-lab", "title": "Merge Island", "kind": "Merge",
       "startingSideTurns": 10,
       "sideTurnsPerDominoTurn": 1,
       "earn": { "sideTurnsPerQualifyingTopple": 5, "maxSideTurnsPerEvent": 500 },
-      "merge": { "columns": 5, "rows": 5, "maxTier": 13, "spawnPerAction": 8,
+      "merge": { "columns": 5, "rows": 5, "maxTier": 13, "spawnPerAction": 1,
                  "turnsPerAction": 1, "mergeTurnsPerAction": 0,
                  "dominoTurnsByTier": [0,0,1,1,2,3,5,8,13,21,34,55,89,144],
                  "topTierBonus": 500 } }
@@ -145,6 +145,10 @@ mutation. Released configs and old runs remain replayable.
 - `POST /api/v1/side-games/spawn` `{ expectedRevision, eventId }`.
 - `POST /api/v1/side-games/merge` `{ expectedRevision, eventId, fromCell, toCell }`.
 - A feature screen shows the board, side turns, the current Domino reward table and the event end.
+- The Merge Island screen follows the Coin Master reference: island board, top "Find all items to win"
+  reward cards, item-collection strip, producer and spark counter, drag-to-merge (with tap fallback),
+  item inspector, a crab guide, floating rewards and short spawn/merge/collection motion. Toasts are
+  non-blocking and reserved for errors, completion and PWA actions; routine successes stay in the board.
   Every action uses the existing meta-intent protocol (idempotency key, revision, audit).
 
 ## 8. Phases

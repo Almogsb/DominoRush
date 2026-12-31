@@ -63,9 +63,9 @@ A11Y-04 recomputes these from the CSS on every run; its lowest values were 5.24:
 | Game page | The canvas scene itself is described by its label and the caption, not stone by stone | The placed-stones grid gives a stone-by-stone keyboard and live-region description |
 | All pages | Fixed: Windows high-contrast styles exist (`A11Y-05`) and the badge contrast is checked by the axe gate | Closed |
 
-## Automated gate\n\n`scripts\check-a11y.ps1` starts a throwaway server, runs axe-core (WCAG 2.0/2.1 A+AA) against the real page in Edge and fails on any serious or critical finding. It runs after the offline check in both `verify` and `release` CI, and locally in about ten seconds. The current result is **0 violations, 25 pass rules**.\n\n## Manual checklist (run before a release candidate)
+## Automated gate\n\n`scripts\check-a11y.ps1` starts a throwaway server, runs axe-core (WCAG 2.0/2.1 A+AA) against the real page in Edge and fails on any serious or critical finding. It runs after the offline check in both `verify` and `release` CI, and locally in about ten seconds. The current result is **0 violations, 22 pass rules**.\n\n## Manual checklist (run before a release candidate)
 
-1. Keyboard only: Tab reaches the All stones toggle, PLACE, TOPPLE, the animation modes (arrow keys switch), Sound, Graphics; PLACE and TOPPLE work with Enter and Space; every focused control shows a clearly visible ring.
+1. Keyboard only: Tab reaches the All stones toggle, PLACE, TOPPLE, then in Settings Sound, Graphics and the animation modes (arrow keys switch); PLACE and TOPPLE work with Enter and Space; every focused control shows a clearly visible ring.
 2. TOPPLE with the keyboard: the summary opens with Continue focused, Tab cycles inside it, Escape or Continue closes it and focus lands on PLACE.
 3. Placed stones: open the toggle with Enter, inspect stones with the arrow keys, Escape closes and returns to the toggle.
 4. Narrator (Windows screen reader): the HUD, the status line after PLACE and TOPPLE, the retry alert and the summary title are announced.

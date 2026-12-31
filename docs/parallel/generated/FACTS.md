@@ -5,19 +5,19 @@
 
 | Fact | Value |
 |---|---|
-| C# specs | 258 |
-| spec source files | 42 |
-| spec groups | 57 |
-| browser presentation specs | 32 |
-| active config | v11 |
-| installed configs | 11 |
-| ADRs | 40 |
-| highest ADR | 40 |
-| next free ADR | 0041 |
+| C# specs | 352 |
+| spec source files | 53 |
+| spec groups | 68 |
+| browser presentation specs | 33 |
+| active config | v18 |
+| installed configs | 18 |
+| ADRs | 48 |
+| highest ADR | 48 |
+| next free ADR | 0049 |
 
 <!-- facts:json -->
 ```json
-{"specCount":258,"specFiles":42,"specGroups":57,"browserSpecCount":32,"activeConfig":"v11","configVersions":11,"adrCount":40,"adrHighest":40,"adrNext":"0041"}
+{"specCount":352,"specFiles":53,"specGroups":68,"browserSpecCount":33,"activeConfig":"v18","configVersions":18,"adrCount":48,"adrHighest":48,"adrNext":"0049"}
 ```
 <!-- /facts:json -->
 

@@ -1,7 +1,8 @@
 ﻿-- Domino Rush: relational layout for a shared PostgreSQL database (ADR-0011).
 --
--- IMPLEMENTED for players (player_id, revision, schema_version, document, updated_at), topple_runs and meta by
--- PostgresGameRepository (ADR-0023, 2026-12-09; aligned to this schema 2026-12-14). A store created by the first
+-- IMPLEMENTED for players (player_id, revision, schema_version, document, updated_at), topple_runs, build state
+-- (build_sessions, build_progress, build_runs) and meta by PostgresGameRepository/PostgresBuildStore
+-- (ADR-0023, ADR-0043; 2026-12-09, aligned to this schema 2026-12-14). A store created by the first
 -- adapter is upgraded in place: schema_version/updated_at are added and runs is renamed to topple_runs.
 -- config_snapshots, player_identities and audit_records remain file-based for now; the adapter keeps the
 -- audit ledger beside the virtual state path. The full schema below is the target for the shared pilot.
@@ -48,6 +49,28 @@ create table topple_runs (
     primary key (player_id, run_id)
 );
 
+create table build_sessions (
+    player_id text  primary key references players (player_id),
+    -- BuildSessionDocument: the server-owned placements, seed and revision; replaced on every place.
+    document  jsonb not null
+);
+
+create table build_progress (
+    player_id text  primary key references players (player_id),
+    -- BuildProgressDocument: best stars, last run per level and the bounded commit idempotency records.
+    document  jsonb not null
+);
+
+create table build_runs (
+    player_id  text        not null references players (player_id),
+    run_id     text        not null check (run_id ~ '^[A-Za-z0-9_-]{1,80}$'),
+    -- BuildRunDocument: the committed BuildToppleResult timeline and hash. Insert-only.
+    document   jsonb       not null,
+    created_at timestamptz not null default now(),
+    primary key (player_id, run_id)
+);
+-- Commit: insert the run, upsert build_progress and delete build_sessions in one transaction (ADR-0043).
+
 create table config_snapshots (
     fingerprint    text        primary key check (fingerprint ~ '^[0-9a-f]{64}$'),
     config_version text        not null,
@@ -87,11 +110,17 @@ create table audit_records (
 -- server's (for example a provider's public "anon" or "authenticated" roles) can read and write nothing.
 alter table players           enable row level security;
 alter table topple_runs       enable row level security;
+alter table build_sessions    enable row level security;
+alter table build_progress    enable row level security;
+alter table build_runs        enable row level security;
 alter table config_snapshots  enable row level security;
 alter table player_identities enable row level security;
 alter table audit_records     enable row level security;
 
 -- Least privilege for the server role (create it with a secret password kept outside the repository):
+--   grant select, insert, update, delete on build_sessions to domino_server;
+--   grant select, insert, update on build_progress to domino_server;
+--   grant select, insert on build_runs to domino_server;
 --   grant select, insert, update on players to domino_server;
 --   grant select, insert on topple_runs, config_snapshots, player_identities, audit_records to domino_server;
 --   no delete and no update on the insert-only tables.

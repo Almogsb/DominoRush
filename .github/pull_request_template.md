@@ -20,6 +20,7 @@ Feature flag (name, default, owner, kill switch) if the change crosses a gate:
 - [ ] `scripts\generate-doc-facts.ps1 -Check -FailOnDrift`
 - [ ] `scripts\check-api-contract.ps1`
 - [ ] `npm ci --prefix tools\web` (once) and `scripts\check-web.ps1` (add `scripts\check-a11y.ps1` for UI changes)
+- [ ] `scripts\check-postgres.ps1` for repository or store changes
 - [ ] `scripts\scan-urls.ps1`
 - [ ] `dotnet build DominoRush.slnx -c Release --disable-build-servers`
 - [ ] `DominoRush.SpecRunner` (full suite)

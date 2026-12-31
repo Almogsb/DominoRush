@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "levelId": "sv-01",
+  "levelVersion": 1,
+  "seed": "seed-build-prototype",
+  "placements": [
+    { "slot": 0, "stone": "Gold", "orientation": "forward" },
+    { "slot": 1, "stone": "Gem", "orientation": "forward" },
+    { "slot": 2, "stone": "Gold", "orientation": "forward" },
+    { "slot": 3, "stone": "Fire", "orientation": "forward" },
+    { "slot": 4, "stone": "Wild", "orientation": "forward" }
+  ],
+  "expected": {
+    "status": "toppled",
+    "score": 93,
+    "stars": 3,
+    "gems": 2,
+    "allToppled": true,
+    "bridgesUsed": 0,
+    "replays": 0,
+    "hash": "5a68651303660b5c",
+    "events": [
+      { "sequence": 0, "nodeId": "n0", "slot": 0, "timeMs": 220, "direction": "forward", "impulse": 1, "effect": "ability:Gold", "scoreDelta": 10 },
+      { "sequence": 1, "nodeId": "n1", "slot": 1, "timeMs": 440, "direction": "forward", "impulse": 1, "effect": "ability:Gem", "scoreDelta": 10 },
+      { "sequence": 2, "nodeId": "n2", "slot": 2, "timeMs": 660, "direction": "forward", "impulse": 1, "effect": "ability:Gold", "scoreDelta": 10 },
+      { "sequence": 3, "nodeId": "n3", "slot": 3, "timeMs": 880, "direction": "forward", "impulse": 1, "effect": "ability:Fire", "scoreDelta": 10 },
+      { "sequence": 4, "nodeId": "n4", "slot": 4, "timeMs": 890, "direction": "forward", "impulse": 1, "effect": "fire-ignite", "scoreDelta": 8 },
+      { "sequence": 5, "nodeId": "n3", "slot": 3, "timeMs": 880, "direction": "forward", "impulse": 1, "effect": "fire-burst", "scoreDelta": 0 },
+      { "sequence": 6, "nodeId": "n4", "slot": 4, "timeMs": 890, "direction": "forward", "impulse": 1, "effect": "ability:Wild", "scoreDelta": 10 }
+    ]
+  }
+}

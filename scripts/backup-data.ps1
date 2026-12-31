@@ -34,10 +34,13 @@ $groups = @(
     @{ Phase = 1; Name = 'local player pointer'; Pattern = '(^|\\)local-player\.json$' },
     @{ Phase = 2; Name = 'audit logs'; Pattern = '(^|\\)players\\[^\\]+\\audit\.jsonl$' },
     @{ Phase = 3; Name = 'player states'; Pattern = '(^|\\)players\\[^\\]+\\state\.json(\.bak|\.corrupt)?$' },
+    @{ Phase = 3; Name = 'build state'; Pattern = '(^|\\)players\\[^\\]+\\build\\(session|progress)\.json(\.bak)?$' },
+    @{ Phase = 3; Name = 'build audit'; Pattern = '(^|\\)players\\[^\\]+\\build\\audit\.jsonl$' },
     @{ Phase = 4; Name = 'topple runs'; Pattern = '(^|\\)players\\[^\\]+\\runs\\' },
-    @{ Phase = 5; Name = 'config snapshots'; Pattern = '(^|\\)config-snapshots\\' },
-    @{ Phase = 6; Name = 'secrets'; Pattern = '(^|\\)secrets\\' },
-    @{ Phase = 7; Name = 'other files'; Pattern = '' }
+    @{ Phase = 5; Name = 'build runs'; Pattern = '(^|\\)players\\[^\\]+\\build\\runs\\' },
+    @{ Phase = 6; Name = 'config snapshots'; Pattern = '(^|\\)config-snapshots\\' },
+    @{ Phase = 7; Name = 'secrets'; Pattern = '(^|\\)secrets\\' },
+    @{ Phase = 8; Name = 'other files'; Pattern = '' }
 )
 
 function Get-Relative([string]$Path) {

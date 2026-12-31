@@ -1,7 +1,7 @@
 # GA roadmap: from v1.1 to a world-class launch
 
-Status: execution roadmap, baseline 2026-12-14. Managed on the progress dashboard
-(`http://localhost:5086/`) and scored by `docs/dashboard/HEALTH_SCORE.md`.
+Status: execution roadmap, baseline 2026-12-14, last re-score 2026-12-15 (G0, overall 5.36). Managed on
+the progress dashboard (`http://localhost:5086/`) and scored by `docs/dashboard/HEALTH_SCORE.md`.
 
 This is the path from the current v1.2.0 build to General Availability. The prototype milestones and
 GitHub issues #2-#23 remain in `docs/ROADMAP.md`; the product tracks deliberately deferred after v1
@@ -26,7 +26,7 @@ score thresholds. The dashboard reads the same phases from `docs/dashboard/proje
 
 | Phase | Focus | Gate | Exit criterion (one line) |
 |---|---|---|---|
-| **R0** | Truth and contracts | G0 | Counts generated; X-01..X-09 closed; OpenAPI v1 approved; CODEOWNERS; dashboard live |
+| **R0** | Truth and contracts | G0 | Counts generated; X-01..X-14 closed; OpenAPI v1 frozen; CODEOWNERS; dashboard truthful |
 | **R1** | Trust and shell | G1 | AUTH-09..14 green; installable PWA under real CSP; contract CI; budgeted asset pipeline; staging up |
 | **R2** | Playable commercial slice | G2 | Guest to account to FTUE to purchase to social E2E; receipt idempotency; a11y/visual baselines; p95 evidence |
 | **R3** | Commercial loop | G3 | Economy simulation; sandbox purchases; red-team pass; store dry run; budgets met |
@@ -53,24 +53,25 @@ health score (V5).
 
 ## 4. Phase detail
 
-### R0 - Truth and contracts (G0, active)
+### R0 - Truth and contracts (G0, done 2026-12-15)
 
 Goal: one source of truth, a frozen API contract, a verifiable ownership map and a management surface.
 
 Work packages:
 
 1. **Counts and contradictions.** Generate spec, browser-case, config and ADR counts from source;
-   fail on drift; close X-01..X-09 in `docs/parallel/AMENDMENTS.md`. Evidence:
+   fail on drift; resolve X-01..X-14 in `docs/parallel/AMENDMENTS.md`. Evidence:
    `scripts/generate-doc-facts.ps1 -Check -FailOnDrift`, `docs/parallel/generated/FACTS.md`.
 2. **Contract pack.** `contracts/http-api.md`, `contracts/api.openapi.yaml`,
    `contracts/error-codes.md`, `contracts/api-routes.txt`; `scripts/check-api-contract.ps1` fails on
-   drift. OpenAPI v1 needs the deep response models typed before the client is generated (PX-03).
+   drift. OpenAPI **1.0.0** is frozen; deep response models are still needed before the generated
+   client lands (PX-03, WP1.2).
 3. **Ownership and freeze.** `docs/parallel/OWNERSHIP.md`: lane paths, collision hotspots, freeze
-   register and ADR number claims (ADR-0033..0038 used; next free is 0039).
+   register and ADR number claims (ADR-0033..0040 used; next free is 0041).
 4. **Dashboard and roadmap.** This file, the rubric, the state, the schema, the gate template, the
    sync script and the preview harness. The dashboard must render the real state, not a mock.
-5. **Config and economy groundwork.** v10 is frozen; v11 is active (Merge Lab, ADR-0038); the next
-   commercial schema number is **v12** (do not reuse v11). The economy model and event taxonomy are
+5. **Config and economy groundwork.** v10 is frozen; v11 is the Merge Island release (ADR-0038); v12 froze the Stoke/Blueprint
+   base; v13 froze the spark wallet fields; v14 is active with the Merge Island tuning; the next commercial schema number is **v15** (do not reuse v12-v14). The economy model and event taxonomy are
    drafts with decisions recorded (DEC-03, DEC-06).
 6. **CI skeleton.** `offline-check.ps1` stays the single stage wrapper; add the contract and doc-facts
    checks without adding inline script/style to the product (CSP `default-src 'self'`).
@@ -81,7 +82,7 @@ a reviewed preview artifact.
 Preview checkpoint: dashboard on :5086 at both widths; baseline score and R0-R5 visible; current game
 modes captured by `preview-shots.ps1` (home, feature sheets, lab presets).
 
-### R1 - Trust and shell (G1, todo)
+### R1 - Trust and shell (G1, active)
 
 Goal: a trusted account, an installable shell that survives the real CSP, and a staging environment.
 
@@ -113,7 +114,7 @@ Work packages:
 1. **Guest to account link.** Guest progress survives sign-in; merge rules tested; no duplicate
    wallet.
 2. **FTUE.** First run to first TOPPLE in <= 20 s, skippable and replayable; retention events.
-3. **One sandbox purchase.** Config v12 schema, shop endpoint, receipt validation, idempotency and
+3. **One sandbox purchase.** Config v16 schema, shop endpoint, receipt validation, idempotency and
    refund path for one product.
 4. **One social action.** A minimal friend/gift action, moderation and privacy boundaries included
    (ADR-0029 scope).
@@ -183,8 +184,8 @@ SLO dashboard.
 
 | Gate | Status | What is missing |
 |---|---|---|
-| G0 | **not passed** | OpenAPI v1 typed responses; CODEOWNERS; final X-xx closure review; dashboard preview review |
-| G1 | not started | OIDC tenant, BFF cutover, CSP-safe install, staging, asset budgets |
+| G0 | **passed 2026-12-15** | Evidence: `docs/parallel/gates/G0.md`. Remaining R1 work: generated client (PX-03), Unity parity fixtures. Dashboard re-score is `docs/parallel/gates/DG0.md` |
+| G1 | **active** | OIDC tenant, BFF cutover, CSP-safe install, staging, asset budgets |
 | G2 | not started | Guest link, FTUE, one sandbox purchase, one social action, baselines |
 | G3 | not started | Shop/pass/ads, receipts/refunds, social/live ops, i18n, security |
 | G4 | not started | Store packages, 10k ladder, DR drill, cost dashboard |
@@ -215,8 +216,9 @@ The blueprint's launch bands remain the target; the health score is the manageme
 ## 8. Baseline note
 
 The planning draft for this roadmap used a 229/229 spec count. Parallel W0 moved the suite
-238 -> 240 -> **256** while this pack was built; the full offline wrapper passed **10 of 10 stages with
-256 of 256 specs on 2026-12-15**. The dashboard shows that verified snapshot and routes count
-generation to `scripts\generate-doc-facts.ps1` and G0 (X-01); the health scores remain at the reviewed
-baseline and re-score at G0.
+238 -> 240 -> **286**; the full offline wrapper passes **10 of 10 stages with 286 of 286 specs and 32
+browser specs on 2026-12-15**. The dashboard cites the generated count from
+`scripts\generate-doc-facts.ps1` (X-01) and `sync-dashboard.ps1` fails on drift. The health score was
+re-scored at G0 on 2026-12-15 from 4.78 to **5.36** (`early`); the next re-score is the 2.0 re-baseline
+at RG1.
 

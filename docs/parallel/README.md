@@ -1,10 +1,11 @@
 # Parallel execution pack
 
 Companion operating records for the parallel R&D strategy. The blueprint (`docs/ROADMAP.md` and the
-planning companion, `1797282473047-domino-rush-parallel-rnd-strategy.md`) stays the master scope and is
+planning companion, `1797286473047-domino-rush-parallel-rnd-strategy.md`) stays the master scope and is
 never edited here. Every delta is an ADR, an entry in `AMENDMENTS.md`, or a decision record.
 
-Status: **W0 (truth and contracts) in progress**. G0 is not passed; see `gates/G0.md`.
+Status: **W0 (truth and contracts) complete**. G0 is passed (`gates/G0.md`) and the dashboard-truth
+re-score is recorded in `gates/DG0.md`; R1 is active. Open gaps are tracked in `FINDINGS.md`.
 
 ## Map
 
@@ -16,6 +17,8 @@ Status: **W0 (truth and contracts) in progress**. G0 is not passed; see `gates/G
 | `DECISIONS.md` | DEC-01..DEC-08: status, recommendation, blocking lane and closure evidence. |
 | `gates/README.md` | Gate rule and evidence template. |
 | `gates/G0.md` | Current G0 evidence bundle and verdict. |
+| `gates/DG0.md` | Wave 0 dashboard-truth bundle and the 2026-12-15 re-score. |
+| `FINDINGS.md` | Register: every dashboard gap mapped to an id, owner, state, evidence and target gate. |
 | `generated/FACTS.md` | Machine-generated counts and versions (PX-01); never hand-edited. |
 
 Verification of the W0 enablers:
@@ -26,6 +29,7 @@ powershell -ExecutionPolicy Bypass -File scripts\check-api-contract.ps1
 powershell -ExecutionPolicy Bypass -File scripts\check-architecture.ps1
 npm ci --prefix tools\web
 powershell -ExecutionPolicy Bypass -File scripts\check-web.ps1
+powershell -ExecutionPolicy Bypass -File scripts\sync-dashboard.ps1 -ValidateOnly
 ```
 
 ## Lanes
@@ -49,7 +53,7 @@ change only its paths. See `OWNERSHIP.md` for the current collision hotspots.
 | Wave | Focus | Gate |
 |---|---|---|
 | **W0** Truth and contracts | Baseline truth, contract pack, ADR amendments, server module split, threat-model delta, PWA audit, design tokens, economy model, event taxonomy, schema v11 design, CI skeleton | **G0** |
-| **W1** Trust and shell | BFF session/CSRF, OIDC provider, guest/account, PWA/SW/manifest hardening, asset pipeline, tokens/components, config v11 schema + ledger, telemetry proxy, staging | **G1** |
+| **W1** Trust and shell | BFF session/CSRF, OIDC provider, guest/account, PWA/SW/manifest hardening, asset pipeline, tokens/components, config v12 schema + ledger, telemetry proxy, staging | **G1** |
 | **W2** Playable vertical slice | Guest to account link, FTUE, one sandbox purchase, pass skeleton, one social action, read-only CMS, load harness | **G2** |
 | **W3** Commercial loop | Full shop/pass/ads, receipts/refunds, social/teams/moderation, live-ops CMS, i18n, performance, security | **G3** |
 | **W4** Store and scale | Android/iOS packaging, compliance artifacts, load/soak/chaos, horizontal scale, DR, cost | **G4/G5** |
@@ -69,20 +73,30 @@ A gate is an evidence bundle in `gates/GN.md` plus green checks. No gate passes 
 Each guild owns a dashboard, a runbook and a bot that can open a PR or issue. A guild that only
 produces a report cannot fail a gate and therefore does not count.
 
-## Current state (verified 2026-12-15)
+## Current state (verified 2026-12-17)
 
 - **G0 is passed**; the evidence bundle is `gates/G0.md`. G1..G5 are scaffolds with their required
   evidence and blockers.
+- The dashboard was re-scored at G0 on 2026-12-15: overall 4.78 -> **5.36** (`early`); the 2026-12-17
+  truth reconciliation corrected the count, the FTUE and restore-drill evidence and moved it to
+  **5.46** (`early`); no gap was deleted (`gates/DG0.md`, `FINDINGS.md`). `sync-dashboard.ps1
+  -ValidateOnly` is a CI step and fails when the dashboard count drifts from `FACTS.md`.
 - Facts and contract checks are implemented: `scripts/generate-doc-facts.ps1` (PX-01),
   `scripts/check-api-contract.ps1` (PX-03/CTR-01) and `scripts/check-architecture.ps1` (PX-04).
-- The contract is frozen v1: **43 routes** (39 API + 4 auth) and **23 error codes**, all
+- Operations baseline: `GET /api/v1/health/ready` probes config, store and disk (OPS-01), `/metrics`
+  carries trace-span counters and a bounded slow-span ring (OPS-02), and `deploy/observability/`
+  holds the SLO alert rules and dashboard with `docs/observability-runbook.md` (OPS-03).
+  `scripts/generate-sbom.ps1` writes and CI-checks a CycloneDX 1.5 SBOM of the restored packages
+  (`docs/parallel/generated/SBOM.json`).
+- The contract is frozen v1: **57 routes** (53 API + 4 auth) and **25 error codes**, all
   cross-checked against the code. Deep response schemas stay additive.
 - ADR-0039 (operating model), ADR-0034 (generated facts) and ADR-0040 (contract pack) are recorded.
   Product decisions ADR-0033 (bonus turns) and ADR-0038 (side games) took the lower numbers first;
   the two collisions are recorded in `OWNERSHIP.md`.
-- The last full spec run on a quiescent tree is **green**: **258 passed, 0 failed**; 32 browser specs
-  in Edge headless. The full wrapper is **10 of 10** stages.
-- Config v11 is active (Merge Lab side game); v10 stays frozen. The server-side OIDC BFF is shipped
+- The suite is **295 specs** and **295/295 green** on the full runner (2026-12-17); 33 browser specs
+  run in Edge headless. The wrapper is **10 of 10** at 295 specs (2026-12-17).
+- Config v15 is active (the Merge Lab tuning over the frozen v13 spark wallet and v12 Stoke/Blueprint base); v13, v12, v11 and v10 stay installed and
+  `CFG-01` validates every version. `STK-01` and `BLU-01` cover the seeded bar and the offers. The server-side OIDC BFF is shipped
   (`BffEndpoints`, `Sessions`, `OidcFlow`; AUTH-09..16) and the browser token path is deleted.
 - PX-02 has extracted the seams: `ServerOptions.cs`, `Http/StaticHost.cs`, `Http/AuthEndpoints.cs`,
   `Http/BffEndpoints.cs`, `Http/SecurityHeaders.cs`, `Http/StrictJson.cs`. L0 owns the composition
@@ -93,6 +107,10 @@ produces a report cannot fail a gate and therefore does not count.
 - PX-18 is done for the main screen: `scripts\check-a11y.ps1` starts a throwaway server and runs
   axe-core in Edge (WCAG 2.0/2.1 A/AA); it found and we fixed a serious side-games badge contrast
   violation. It runs in both CI verify jobs.
+- PX-28 has a local/CI Postgres path: `scripts\check-postgres.ps1` starts an embedded PostgreSQL 16
+  on a free loopback port and runs REPO-11, REPO-14, DBR-03, REPO-13 and LOAD-01 against it, then
+  deletes the cluster. PX-27's first slice ships versioned embedded migrations and RLS (REPO-14); the
+  one-transaction run+state commit, the remaining tables and the DML-only role remain.
 
 ## Rules for this directory
 

@@ -71,6 +71,29 @@ else {
     if ($specs -and $specs -notmatch '^[0-9]+/[0-9]+$') {
         Add-Problem "meta.baselineSpecs must look like 238/238; found '$specs'."
     }
+
+    # DG0 truth rule: the dashboard cites the generated count, never a hand-typed one.
+    $factsPath = Join-Path $Root 'docs\parallel\generated\FACTS.md'
+    if (-not (Test-Path -LiteralPath $factsPath -PathType Leaf)) {
+        Add-Problem 'docs\parallel\generated\FACTS.md is missing; run scripts\generate-doc-facts.ps1.'
+    }
+    else {
+        $factsText = [System.IO.File]::ReadAllText($factsPath, [System.Text.Encoding]::UTF8)
+        $factsMatch = [regex]::Match($factsText, '<!-- facts:json -->\s*```json\s*(?<json>\{.*?\})\s*```', [System.Text.RegularExpressions.RegexOptions]::Singleline)
+        if (-not $factsMatch.Success) {
+            Add-Problem 'FACTS.md has no facts:json block; run scripts\generate-doc-facts.ps1.'
+        }
+        else {
+            try { $facts = $factsMatch.Groups['json'].Value | ConvertFrom-Json }
+            catch { $facts = $null; Add-Problem "FACTS.md facts:json is invalid: $($_.Exception.Message)" }
+            if ($null -ne $facts -and $null -ne $facts.specCount -and $specs) {
+                $generatedSpecs = "$([int]$facts.specCount)/$([int]$facts.specCount)"
+                if ($specs -ne $generatedSpecs) {
+                    Add-Problem "meta.baselineSpecs '$specs' must equal the generated '$generatedSpecs' (docs\parallel\generated\FACTS.md)."
+                }
+            }
+        }
+    }
 }
 $thresholds = Get-Property $state 'gaThresholds'
 $perDimension = Get-Property $thresholds 'perDimension'
@@ -80,6 +103,24 @@ if ($null -eq $perDimension -or [double]$perDimension -lt 0 -or [double]$perDime
 }
 if ($null -eq $overallThreshold -or [double]$overallThreshold -lt 0 -or [double]$overallThreshold -gt 10) {
     Add-Problem 'gaThresholds.overall must be a number in [0, 10].'
+}
+
+# DG0 truth rule: every topGaps entry maps to an open finding in docs\parallel\FINDINGS.md.
+$findingsPath = Join-Path $Root 'docs\parallel\FINDINGS.md'
+$findingStates = @{}
+if (-not (Test-Path -LiteralPath $findingsPath -PathType Leaf)) {
+    Add-Problem 'docs\parallel\FINDINGS.md is missing; every dashboard gap must map to a finding id.'
+}
+else {
+    foreach ($line in [System.IO.File]::ReadAllLines($findingsPath, [System.Text.Encoding]::UTF8)) {
+        $cells = $line.Split('|')
+        if ($cells.Count -lt 5) { continue }
+        $idMatch = [regex]::Match($cells[1], '\*\*(?<id>[A-Z][0-9]+)\*\*')
+        if (-not $idMatch.Success) { continue }
+        $stateCell = @($cells[2..($cells.Count - 2)] | Where-Object { $_.Trim() -in @('open', 'in-progress', 'closed', 'superseded') } | Select-Object -First 1)
+        if ($stateCell) { $findingStates[$idMatch.Groups['id'].Value] = $stateCell.Trim() }
+    }
+    if ($findingStates.Count -eq 0) { Add-Problem 'FINDINGS.md has no finding rows; keep the open/closed tables in the documented shape.' }
 }
 
 # --- dimensions and criteria ----------------------------------------------
@@ -111,6 +152,23 @@ foreach ($dimension in $dimensions) {
     if ([string]::IsNullOrWhiteSpace([string](Get-Property $dimension 'labelHe'))) { Add-Problem "Dimension $dimensionId labelHe is required." }
     if ([string]::IsNullOrWhiteSpace([string](Get-Property $dimension 'labelEn'))) { Add-Problem "Dimension $dimensionId labelEn is required." }
     if ([string]::IsNullOrWhiteSpace([string](Get-Property $dimension 'summary'))) { Add-Problem "Dimension $dimensionId summary is required." }
+
+    foreach ($gap in @(Get-Property $dimension 'topGaps')) {
+        $gapText = [string]$gap
+        $gapMatch = [regex]::Match($gapText, '^(?<id>[A-Z][0-9]+):')
+        if (-not $gapMatch.Success) {
+            Add-Problem "Dimension $dimensionId topGap '$gapText' must start with a finding id (for example 'M1: ...')."
+        }
+        else {
+            $gapId = $gapMatch.Groups['id'].Value
+            if (-not $findingStates.ContainsKey($gapId)) {
+                Add-Problem "Dimension $dimensionId topGap '$gapId' is not in docs\parallel\FINDINGS.md."
+            }
+            elseif (@('open', 'in-progress') -notcontains $findingStates[$gapId]) {
+                Add-Problem "Dimension $dimensionId topGap '$gapId' is $($findingStates[$gapId]); only open findings may appear in topGaps."
+            }
+        }
+    }
 
     $criteria = @(Get-Property $dimension 'criteria')
     if ($criteria.Count -ne 5) { Add-Problem "Dimension $dimensionId must have exactly 5 criteria; found $($criteria.Count)." }
@@ -362,7 +420,9 @@ if ($manifests.Count -gt 0) {
 # The lib is dot-sourced in this script's scope, so setting the script variable points it at -DashboardPath.
 . (Join-Path $dashboardDirectory 'status-lib.ps1')
 $script:StatusPath = $DashboardPath
-$logText = "Health sync: overall $overallText/10 ($bandValue); roadmap R0 active; baseline $((Get-Property $meta 'baselineSpecs')) ($((Get-Property $meta 'baselineDate')))."
+$r0Status = 'active'
+if ($phases.Count -gt 0) { $r0Status = [string](Get-Property $phases[0] 'status') }
+$logText = "Health sync: overall $overallText/10 ($bandValue); roadmap R0 $r0Status; generated $((Get-Property $meta 'baselineSpecs')) specs; baseline $((Get-Property $meta 'baselineDate'))."
 
 try {
     Update-Status {

@@ -131,6 +131,23 @@ try {
         }
     }
 
+    # Build/topple levels (ADR-0043): versioned content beside the economy config; an invalid level refuses the start.
+    $levelSource = Join-Path $root 'config\build\levels'
+    if (Test-Path -LiteralPath $levelSource) {
+        $levelTarget = Join-Path $config 'build\levels'
+        New-Item -ItemType Directory -Path $levelTarget -Force | Out-Null
+        foreach ($file in @(Get-ChildItem -LiteralPath $levelSource -File -Filter '*.json')) {
+            Copy-Item -LiteralPath $file.FullName -Destination (Join-Path $levelTarget $file.Name)
+        }
+    }
+
+    $rewardSource = Join-Path $root 'config\build\rewards.json'
+    if (Test-Path -LiteralPath $rewardSource) {
+        $buildConfig = Join-Path $config 'build'
+        New-Item -ItemType Directory -Path $buildConfig -Force | Out-Null
+        Copy-Item -LiteralPath $rewardSource -Destination (Join-Path $buildConfig 'rewards.json')
+    }
+
     $webSource = Join-Path $root 'src\DominoRush.Server\wwwroot'
     $webTarget = Join-Path $staging 'wwwroot'
     foreach ($file in @(Get-ChildItem -LiteralPath $webSource -Recurse -File -Force)) {

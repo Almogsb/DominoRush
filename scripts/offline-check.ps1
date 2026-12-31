@@ -1,4 +1,4 @@
-﻿# Verification check: dependency inventory -> clean -> restore -> offline build -> assets inventory
+# Verification check: dependency inventory -> clean -> restore -> offline build -> assets inventory
 # -> spec runner -> URL/CDN/font scan. Exits non-zero if any stage fails.
 #   powershell -ExecutionPolicy Bypass -File scripts\offline-check.ps1
 # The restore stage needs network once (Microsoft.Data.Sqlite); after it, HTTP(S) is black-holed and the
@@ -43,8 +43,13 @@ Invoke-Stage 'Architecture fitness' 'scripts\check-architecture.ps1' {
     & powershell -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'check-architecture.ps1') -Root $root
 }
 
-Invoke-Stage 'Documentation facts' 'scripts\generate-doc-facts.ps1 -Check -FailOnDrift' {
+Invoke-Stage 'Documentation facts' 'scripts\generate-doc-facts.ps1 -Check -FailOnDrift + roadmap-sync -Check' {
     & powershell -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'generate-doc-facts.ps1') -Root $root -Check -FailOnDrift
+    if ($LASTEXITCODE -eq 0) { & powershell -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'roadmap-sync.ps1') -Root $root -Check }
+}
+
+Invoke-Stage 'Contradiction check' 'scripts\check-contradictions.ps1' {
+    & powershell -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'check-contradictions.ps1') -Root $root
 }
 
 Invoke-Stage 'API contract' 'scripts\check-api-contract.ps1' {

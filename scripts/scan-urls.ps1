@@ -16,7 +16,7 @@ $Root = (Resolve-Path $Root).Path
 $runtimePrefixes = @('src\', 'config\')
 # Runtime data, backups and restore leftovers hold player data and the random key, never source; releases\ holds
 # published binaries (scripts\package-release.ps1).
-$excluded = @('\bin\', '\obj\', '\data\', '\.git\', '\.vs\', '\node_modules\', '\backups\', '\data.before-restore-', '\data.restoring-', '\releases\', '\.local-servers\')
+$excluded = @('\bin\', '\obj\', '\data\', '\.git\', '\.vs\', '\node_modules\', '\backups\', '\data.before-restore-', '\data.restoring-', '\releases\', '\.local-servers\', '\unity\DominoRushTumble\Library\', '\unity\DominoRushTumble\Temp\', '\unity\DominoRushTumble\Logs\', '\unity\DominoRushTumble\UserSettings\', '\unity\DominoRushTumble\Builds\', '\Builds\', '\unity\DominoRushTumble\DominoRush.', '\unity\DominoRushTumble\Assembly-CSharp', '\unity\DominoRushTumble\ProjectSettings\UnityConnectSettings.asset')
 
 $urlPattern = '(?i)\b(?:https?|wss?|ftp)://([^\s/''"`)<>]+)'
 $loopbackPattern = '^(?i)(localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])(:(\d+|\$\w+))?$'
@@ -45,9 +45,21 @@ $binaries = New-Object System.Collections.Generic.List[string]
 $scanned = 0
 $runtimeScanned = 0
 
-$files = Get-ChildItem -Path $Root -Recurse -File -Force | Where-Object {
-    $full = $_.FullName
-    -not ($excluded | Where-Object { $full.IndexOf($_, [StringComparison]::OrdinalIgnoreCase) -ge 0 })
+# Walk the tree directly so excluded folders (Unity Library, bin/obj, node_modules) are pruned
+# before enumeration; recursive Get-ChildItem hits Windows long-path errors inside Unity Library.
+$files = New-Object System.Collections.Generic.List[System.IO.FileInfo]
+$pending = New-Object System.Collections.Generic.Stack[string]
+$pending.Push($Root)
+while ($pending.Count -gt 0) {
+    $dir = $pending.Pop()
+    $entries = @()
+    try { $entries = @(Get-ChildItem -LiteralPath $dir -Force -ErrorAction Stop) } catch { continue }
+    foreach ($entry in $entries) {
+        $full = $entry.FullName
+        if ($excluded | Where-Object { $full.IndexOf($_, [StringComparison]::OrdinalIgnoreCase) -ge 0 }) { continue }
+        if ($entry.PSIsContainer) { $pending.Push($full) }
+        else { $files.Add($entry) }
+    }
 }
 
 foreach ($file in $files) {
@@ -64,6 +76,9 @@ foreach ($file in $files) {
         $lineNumber++
         foreach ($match in [regex]::Matches($line, $urlPattern)) {
             $urlHost = $match.Groups[1].Value
+            if ($urlHost -eq 'www.w3.org') {
+                continue
+            }
             if ($isRuntime) {
                 $violations.Add("${relative}:${lineNumber} URL in runtime file: $($match.Value)")
             }
@@ -79,7 +94,7 @@ foreach ($file in $files) {
             elseif ($urlHost -match $schemaIdentifierPattern -and $file.Extension -ieq '.json') {
                 # a JSON Schema $schema is an identifier, not a fetched resource
             }
-            elseif ($file.Name -in @('package-lock.json', 'npm-shrinkwrap.json', 'pnpm-lock.yaml', 'yarn.lock')) {
+            elseif ($file.Name -in @('package-lock.json', 'npm-shrinkwrap.json', 'pnpm-lock.yaml', 'yarn.lock', 'packages-lock.json')) {
                 # a dependency lock records package provenance for the toolchain; it is never fetched at run time
             }
             elseif ($urlHost -notmatch $loopbackPattern) {

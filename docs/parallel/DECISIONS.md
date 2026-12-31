@@ -8,7 +8,7 @@ below.
 | ID | Decision | Accepted choice | Blocks | Owner | State |
 |---|---|---|---|---|---|
 | **DEC-01** | OIDC provider | **Standard OIDC (Entra External ID or Auth0)** for v1; Supabase only behind a tested adapter. ADR-0035 implements a provider-agnostic server-side flow; the tenant is chosen at provisioning. | WP2/PX-07 | Product + security | **accepted** (ADR-0035); tenant external |
-| **DEC-02** | Client language and toolchain | **JavaScript + JSDoc/`checkJs` + ESLint**; no TypeScript build step for v1. **Shipped**: `tools/web` (ESLint 9, TypeScript 5) and `scripts/check-web.ps1`; `checkJs` is opt-in per module with `// @ts-check` (the shared modules opt in today). | PX-13 | Engineering lead | **accepted and implemented** |
+| **DEC-02** | Client language and toolchain | **JavaScript + JSDoc/`checkJs` + ESLint**; no TypeScript build step for v1. **Shipped**: `tools/web` (ESLint 10, TypeScript 5) and `scripts/check-web.ps1`; `checkJs` is opt-in per module with `// @ts-check` (the shared modules opt in today). CI runs `npm ci` and the gate in verify and release. | PX-13 | Engineering lead | **accepted and implemented** |
 | **DEC-03** | Monetization rules | **No turn bundles that indirectly buy Coins.** Sell the pass, cosmetics, deterministic boosts and explicit time-savers with no coin linkage; update `BattleSpecs` by ADR when a paid product lands. Side games are not a money-to-turn channel. | PX-20 | Product + economy | **accepted**; product catalog pending |
 | **DEC-04** | Deployment shape | **Single VPS + Caddy + managed Postgres first**; add Redis/queue and the horizontal app tier after the audit move. No autoscale claim before it exists. | PX-27/PX-28 | Engineering lead | **accepted**; infrastructure external |
 | **DEC-05** | Session store | **Managed Redis** for sessions, rate limits and one-time tickets; in-process store for dev and the single-instance fallback. ADR-0035 defines the `ISessionStore` contract. | PX-06 | Engineering lead | **accepted** (ADR-0035); Redis external |
@@ -19,9 +19,9 @@ below.
 ## What "accepted" means here
 
 The choice is no longer an open question blocking design or code. It does **not** mean the feature is
-done: each row still lists the lane and evidence that closes it. For example DEC-02 is accepted as
-JavaScript, but PX-13 still has to add ESLint and `checkJs`; DEC-04 is accepted as single-VPS-first,
-but PX-27/PX-28 still need the migration and the load evidence.
+done: each row still lists the lane and evidence that closes it. DEC-02 is implemented (ESLint 10,
+TypeScript 5, `checkJs` and the CI gate); DEC-04 is accepted as single-VPS-first, but PX-27/PX-28
+still need the migration and the load evidence.
 
 ## Closure format
 

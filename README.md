@@ -1,4 +1,12 @@
-# Domino Rush
+﻿# Domino Rush
+
+## Play the 2.0 build & topple preview
+
+The new core is server-authoritative build & topple. With any local server running, open
+**`http://localhost:5080/preview`** (dev 5081, pilot 5082). Pick a stone, place it on the guided path, then
+**Topple**: the server validates the run, resolves the chain and pays the stars, and the page replays the returned
+timeline. It is mobile-ready (390 px), keyboard/touch accessible and verified end to end by `BLD-26`.
+See `docs/2.0-preview.md` and `docs/2.0-core-design.md`; the line game below remains the hidden legacy prototype.
 
 Offline, dependency-free prototype of the Domino Rush PLACE / TOPPLE loop: Phase 0 guardrails, the Phase 1 vertical slice, Phase 2 combinations (Collection, Streak and Interaction combos, the Wild stone, the guaranteed/possible preview and versioned config snapshots), Phase 3 chain reactions (Fire, Lightning and Chain in a FIFO queue with hard caps), Phase 4 progression (Topple Charge, levels, capacity upgrades, Perfect Topple, Legacy items, the Freeze, Magnet and Legacy stones, the capped multiplier and the incentive simulation), Phase 5 hardening, and the visual and animation system of `docs/VISUAL_ANIMATION_REQUIREMENTS.md` (2.5D Canvas 2D presentation, Normal/Fast/Skip).
 
@@ -60,7 +68,7 @@ Double-click `start-all.cmd` (or run `scripts\start-local.ps1`) to build and sta
 |---|---|---|---|
 | production | `http://localhost:5080/` | Release, `data\` | The real game and the real local player |
 | dev | `http://localhost:5081/` | Debug, `data\dev\` | Dev sandbox; panel at `http://localhost:5081/dev/` |
-| pilot | `http://localhost:5082/` | Pilot, `data\pilot\` | Local multi-player: every tab sets a **Player** name; each name is its own player |
+| pilot | `http://localhost:5082/` | Pilot, `data\pilot\` | Local multi-player: every tab sets a **Player** name; each name is its own player. The pilot forces the line core, so every name plays the current game |
 
 Useful options: `start-local.ps1 -NoBuild` skips the builds and `-Open` opens the tabs. The individual launchers still work: `run-server.cmd`, `run-dev-server.cmd` and `run-pilot-server.cmd`. Logs and PID state are in `.local-servers\` (gitignored).
 
@@ -70,7 +78,7 @@ Only `pilot` is a local multi-player mode. `--auth oidc` signs in server-side th
 
 Runtime data lives in `data\`, which is gitignored and holds the player state, topple runs, the config snapshots that started sequences play with, and the local random key. Delete the folder to start over. `data\secrets\rng.key` is a `DRKEY2` DPAPI envelope; a legacy plain key is encrypted once on the next start.
 
-The active game config is `config/game-config.v11.json`; `v1` to `v10` stay installed for sequences and replays that started with them. A config version that sequences were built with is frozen: editing it in place makes the server refuse to start with an explanation. Ship new values as a new file and version (for example `game-config.v12.json`; see ADR-0006).
+The active game config is `config/game-config.v18.json` (the line core with the growing bet ladder and tuned stone effects); `v1` to `v17` stay installed for sequences and replays that started with them. A config version that sequences were built with is frozen: editing it in place makes the server refuse to start with an explanation. Ship new values as a new file and version (for example `game-config.v16.json`; see ADR-0006).
 
 ## Dev sandbox (development only)
 
@@ -88,11 +96,11 @@ Start it with `run-dev-server.cmd`, then open:
 
 How it stays separate from the real game:
 
-- It plays with `config/dev/game-config.dev.json` (`"configVersion": "dev"`; a copy of the production config until you change it; recreated from production if deleted) and keeps its player in `data/dev/`. The normal server never loads that file, and the sandbox never touches `config/game-config.v*.json` or the real player in `data/`.
+- It plays with `config/dev/game-config.dev.json` (`"configVersion": "dev"`; a copy of the production config until you change it; recreated from production if deleted) and keeps its player in `data/dev/`. After a structural change such as a new core, run `scripts\sync-dev-config.ps1` to rebuild the dev copy from the active production config; the panel still keeps your value edits. The normal server never loads that file, and the sandbox never touches `config/game-config.v*.json` or the real player in `data/`.
 - **Apply** validates the draft, saves the file (the previous one is kept as `.bak`) and restarts the dev player in the same locked step, so new turn rules take effect at once and no sequence mixes old and new values. A hand edit of the file while the server is stopped has the same effect at the next start; a restart without a change keeps the dev player.
 - `/dev/` and `/api/v1/dev/*` exist only with `--dev`; a normal server answers 404 and its game page hides the DEV strip. Dev shortcuts are revision checked, so a double click can never apply twice.
 - It listens on port 5081 and builds in Debug, so it can run next to a normal server.
-- To make tuned values real, copy the file to the next free version, for example `config/game-config.v12.json` with `"configVersion": "v12"`: a balance change is a new config version, and released versions are never edited in place.
+- To make tuned values real, copy the file to the next free version, for example `config/game-config.v16.json` with `"configVersion": "v16"`: a balance change is a new config version, and released versions are never edited in place.
 
 Browser-side animation timing (camera reveal, Mystery suspense, finale) lives in `src/DominoRush.Server/wwwroot/visual/theme.default.json`; the dev panel shows its values and `/lab.html` previews every effect.
 
@@ -130,7 +138,7 @@ It reads `data\players\*\runs\*.json` (newest by file time, orphan runs from int
 
 ## Progression and the incentive simulation (Phase 4)
 
-`config/game-config.v11.json` is the active config (v7 removed the turn-capacity ceiling; v8 adds live event windows; v9 adds a disabled Splitter MVP; v10 raises the per-run safety bound to 10,000 stones; v11 adds the Merge Lab side-game event): Topple Charge, levels with stone unlocks, capacity upgrades bought with Charge, the Perfect Topple target, Legacy items with a three-slot loadout, the Freeze, Magnet and Legacy stones and the capped Topple Multiplier (rules and values: `docs/game-rules.md`, ADR-0008 to ADR-0010, ADR-0031). Bonus turns may exceed capacity; free regeneration resumes only below it (ADR-0033). Only a TOPPLE of at least 5 stones progresses. A qualifying TOPPLE feeds the active side-game wallet; the merge board pays Domino turns (ADR-0038, `docs/SIDE_GAMES_AND_EVENTS.md`). The game page shows Charge and the level in the HUD and a progression panel with the upgrade button, the Perfect target, the Freeze bank and the Legacy loadout, which can change only while the sequence is empty. A Side games tab appears while an event is running.
+`config/game-config.v15.json` is the active config: Domino Rush 2.0 plays the one-button endless line, with the five-zone tower, Stoke, Blueprints and the attack side game (ADR-0041 to ADR-0043). The v14 sequence core and its progression stay installed for runs that started on them (v7 removed the turn-capacity ceiling; v8 adds live event windows; v9 adds a disabled Splitter MVP; v10 raises the per-run safety bound to 10,000 stones; v11 adds the Merge Island side-game event; v12 and v13 add the Stoke bar and Blueprints; v14 makes one spark produce one item): Topple Charge, levels with stone unlocks, capacity upgrades bought with Charge, the Perfect Topple target, Legacy items with a three-slot loadout, the Freeze, Magnet and Legacy stones and the capped Topple Multiplier (rules and values: `docs/game-rules.md`, ADR-0008 to ADR-0010, ADR-0031). Bonus turns may exceed capacity; free regeneration resumes only below it (ADR-0033). Only a TOPPLE of at least 5 stones progresses. A qualifying TOPPLE feeds the active side-game wallet; the merge board pays Domino turns (ADR-0038, `docs/SIDE_GAMES_AND_EVENTS.md`). The game page shows Charge and the level in the HUD and a progression panel with the upgrade button, the Perfect target, the Freeze bank and the Legacy loadout, which can change only while the sequence is empty. A Side games tab appears while an event is running.
 
 ```powershell
 # Incentive simulation of spec 13.6 (TOPPLE habits per 100 stones) with the real rules; writes docs\economy-report.md.
@@ -196,7 +204,7 @@ How to run every mode, all options, rate limits and what an operator provides: [
 ## Layout
 
 ```text
-config/                  game-config.v1.json to v11.json (v11 active) + game-config.schema.json
+config/                  game-config.v1.json to v14.json (v14 active) + game-config.schema.json
 config/dev/              game-config.dev.json: dev sandbox values (never loaded by the normal server)
 config/seasons/          monthly season definitions (November 2026 to February 2027)
 src/DominoRush.Domain/          pure rules (no I/O, clock or random globals)

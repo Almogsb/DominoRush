@@ -1,5 +1,9 @@
 # Ownership and freeze register
 
+> **2026-12-16 coordination update:** the 2.0 core is the v15 endless line (ADR-0041). Read
+> `docs/parallel/2.0_RECONCILIATION.md` and the reconciliation plan before editing shared 2.0 paths. ADR-0041 is
+> taken; the next free number is **0042**. The "v10 in flight" notes below are historical; v15 is active.
+
 Status: interim; `.github/CODEOWNERS` routes every path to `@Almogsb` for review until the program
 owner names one person per lane and signs the person column at G0. Until then the lane names are
 accountability roles, not assigned people.
@@ -16,6 +20,7 @@ accountability roles, not assigned people.
 | L5 | `Domain/Rules/SeasonLeaderboard.cs` and new social domain, social screens, CMS, live-ops config | Social/moderation, feature flags, event taxonomy consumers |
 | L6 | `src/DominoRush.Infrastructure/`, telemetry middleware, `docs/deployment.md`, staging, k6/chaos, SRE docs | Event taxonomy, persistence/migration |
 | L7 | `tests/`, `.github/workflows/`, `scripts/release-*.ps1`, store/compliance docs, support runbooks | Compliance matrix, release gates |
+| L8 | Domino Rush 2.0 line core: `src/DominoRush.Domain/Config/LineConfig.cs`, `GameConfigValidator.Line.cs`, `Model/LineState.cs`, `Model/TowerState.cs`, `Rules/LineMath.cs`, `Rules/LineResolver.cs`, `Application/LineFeature.cs`, `TowerFeature.cs`, `CoreModeResolver.cs`, `Server/Http/LineEndpoints.cs`, `wwwroot/js/line/**`, `wwwroot/js/line/rocco.js`, `wwwroot/css/line.css`, `wwwroot/css/theme-2.0.css`, `wwwroot/images/ui/icons.svg`, `docs/2.0-art-direction.md`, `LIN-*`/`TWR-*`/`AttackLine*` specs | Line, attack and tower contract; v15 line sections |
 
 A lane may change only its paths. A cross-lane change needs a contract change and the contract owner's
 review, recorded in `AMENDMENTS.md`.
@@ -25,11 +30,11 @@ review, recorded in `AMENDMENTS.md`.
 | File | Lanes that need it | State | Rule |
 |---|---|---|---|
 | `src/DominoRush.Server/ServerApp.cs` | L0 (composition root) | split in progress | `ServerOptions`, `StaticHost`, `AuthEndpoints`, `SecurityHeaders` and `StrictJson` are extracted. L0 owns the remaining wiring; L1/L2 edit their own files, not this one. |
-| `src/DominoRush.Server/Http/ApiInfrastructure.cs` | L0 | stable | `SecurityHeaders` and `StrictJson` moved to their own files; `ApiJson`, the error records, `ApiResults`, `ApiMethods` and `HiddenDirectoryFileProvider` remain. |
+| `src/DominoRush.Server/Http/ApiJson.cs`, `ApiResults.cs`, `ApiMethods.cs`, `HiddenDirectoryFileProvider.cs` | L0 | stable | Split from former `ApiInfrastructure.cs`; `SecurityHeaders` and `StrictJson` were already separate. |
 | `wwwroot/js/api.js` | L1, L2 | stable | L1 owns transport; L2 consumes it. |
 | `wwwroot/index.html` | L2, L3 | in flight (uncommitted) | L2 owns the shell and exposes frozen mount points; L3 never edits it. |
-| `src/DominoRush.Infrastructure/FileGameConfigProvider.cs` | L0, L4 | stable | The composition root at the bottom moves in PX-02; config loading is L4. |
-| `config/game-config.v*.json` | L4, L5 | v10 in flight | v9/v10 frozen; v11 is one additive release. |
+| `src/DominoRush.Infrastructure/FileGameConfigProvider.cs`, `LocalGameHost.cs` | L0, L4 | stable | The composition root (`LocalGameHost`) moved to its own file; config loading is L4. |
+| `config/game-config.v*.json` | L4, L5, L8 | v15 active | v9ג€“v14 frozen; v15 is the line core and freezes at DG0; any balance change is a new vN file |
 | `STATUS.md`, `docs/ROADMAP.md` | L0, concurrent in-flight owner | in flight | L0 updates current counts at gates only, with the generated number. |
 
 ## In-flight freeze register
@@ -39,7 +44,7 @@ These paths are uncommitted and were being edited while this pack was written (o
 author must be identified before a structural edit. The safe rule:
 
 - **Do not rebuild** the PWA/static-delivery slice, the icons, the deployment stack or config v10.
-- **Do not touch** `ServerApp.cs`, `ApiInfrastructure.cs`, `index.html`, `app.js`, `api.js`, `sw.js`,
+- **Do not touch** `ServerApp.cs`, `index.html`, `app.js`, `api.js`, `sw.js`,
   `manifest.webmanifest`, `config/game-config.*.json`, the deploy files or the current-count lines
   while they are being edited.
 - A lane that must touch one records an `AMENDMENTS.md` entry and waits for the write to settle
@@ -72,7 +77,8 @@ Numbers are claimed here before the file is written, so two lanes cannot produce
 | 0038 | Side-game events with a two-way turn exchange | accepted (product owner, 2026-12-15) |
 | 0039 | Parallel execution model and interface freeze | accepted (this pack) |
 | 0040 | Contract-first HTTP API pack | accepted (this pack) |
-| 0041+ | Next free | claim before writing |
+| 0041 | First-person endless line core (v15) | accepted (Session A, 2026-12-16) |
+| 0042+ | Next free | claim before writing |
 
 Two collisions happened before the claim rule was in force: the parallel ADR was first written as 0033
 (taken by bonus turns) and moved to 0039; the contract ADR was written as 0035 (taken by the BFF), then

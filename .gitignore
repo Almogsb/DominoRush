@@ -23,3 +23,17 @@ keys/
 !keys/.gitkeep
 # PX-13 dev-only web toolchain: package-lock.json is committed, installed packages are not.
 tools/web/node_modules/
+# Unity G0 project: editor-generated caches, user settings and build output are never source.
+unity/DominoRushTumble/Library/
+unity/DominoRushTumble/Temp/
+unity/DominoRushTumble/Logs/
+unity/DominoRushTumble/UserSettings/
+unity/DominoRushTumble/Builds/
+unity/DominoRushTumble/obj/
+unity/DominoRushTumble/*.csproj
+unity/DominoRushTumble/*.sln
+unity/DominoRushTumble/.vsconfig
+unity/tests/**/bin/
+unity/tests/**/obj/
+unity/tests/.artifacts/
+Builds/
