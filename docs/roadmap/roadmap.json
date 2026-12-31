@@ -1407,7 +1407,7 @@
                 {
                   "at": "2026-12-31T20:50:00+02:00",
                   "title": "Black menus and the BLD-26 CI fix",
-                  "detail": "Unity UI palette from white to near-black (design system v4.1); layout, rules and economy unchanged. BLD-26 failed on every GitHub run since bea471e because the runners have animations off, so the page skips the replay the test waits for; the test now sets prefers-reduced-motion itself. Windows build green; core 29/29, EditMode 11/11, PlayMode 2/2. Not verified on a phone or an Android build."
+                  "detail": "Unity UI palette from white to near-black (design system v4.1); layout, rules and economy unchanged. BLD-26 failed on every GitHub run since bea471e because the runners have animations off, so the page skips the replay the test waits for; the test now sets prefers-reduced-motion itself. The CI Postgres step had been reporting PASS without running a spec (PostgreSQL refuses to start as administrator); it now starts through pg_ctl and fails if the database does not start. REPO-14 no longer assumes a single migration. Windows build green; core 29/29, EditMode 11/11, PlayMode 2/2. Not verified on a phone or an Android build."
                 },
                 {
                   "at": "2026-12-31T20:15:00+02:00",
