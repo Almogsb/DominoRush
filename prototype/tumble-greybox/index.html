@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light">
+  <title>Domino Rush: Tumble Greybox</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main id="app" aria-label="Domino Rush Tumble greybox prototype">
+    <canvas id="scene" aria-label="Greybox 3D scene with domino course, kingdom landmarks and Sparring rivals"></canvas>
+    <div id="world-chips" aria-label="Landmark upgrade controls"></div>
+
+    <header class="top-hud" aria-label="Resources">
+      <div class="chip"><span class="chip-label">COINS</span><strong id="hud-coins">0</strong></div>
+      <div class="chip"><span class="chip-label">PUSHES</span><strong id="hud-pushes">5/5</strong></div>
+      <div class="chip"><span class="chip-label">SHIELDS</span><strong id="hud-shields">0/2</strong></div>
+      <div class="chip"><span class="chip-label">RELICS</span><strong id="hud-relics">0/63</strong></div>
+    </header>
+
+    <button id="dev-toggle" class="dev-toggle" type="button" aria-label="DEV — open developer overlay">DEV</button>
+    <div id="banner" class="banner" role="status" aria-live="polite"></div>
+
+    <section id="modal-root" class="modal-root" hidden aria-modal="true" role="dialog"></section>
+    <section id="prompt-root" class="prompt-root" hidden aria-live="polite"></section>
+    <section id="dev-panel" class="dev-panel" hidden aria-label="Developer overlay"></section>
+    <section id="error-root" class="error-root" hidden role="alert"></section>
+
+    <footer class="bottom-bar">
+      <nav class="side-rail" aria-label="Sections">
+        <button type="button" class="side-btn" data-panel="raid">RAID</button>
+        <button type="button" class="side-btn" data-panel="album">ALBUM</button>
+        <button type="button" class="side-btn" data-panel="events">EVENTS</button>
+        <button type="button" class="side-btn" data-panel="settings">SETTINGS</button>
+      </nav>
+      <div class="lanes" role="radiogroup" aria-label="Choose a lane">
+        <button type="button" class="lane selected" data-lane="fortune" role="radio" aria-checked="true">
+          <span class="lane-icon" aria-hidden="true">●</span><span class="lane-name">FORTUNE</span><small>Coins</small>
+        </button>
+        <button type="button" class="lane" data-lane="relics" role="radio" aria-checked="false">
+          <span class="lane-icon" aria-hidden="true">◆</span><span class="lane-name">RELICS</span><small>Cards</small>
+        </button>
+        <button type="button" class="lane" data-lane="guard" role="radio" aria-checked="false">
+          <span class="lane-icon" aria-hidden="true">▲</span><span class="lane-name">GUARD</span><small>Shields</small>
+        </button>
+      </div>
+      <button id="push-btn" class="push-btn" type="button">PUSH</button>
+      <p id="hint" class="hint">One Push, no wager. Lane biases the server table. Tap a landmark chip to build.</p>
+    </footer>
+  </main>
+  <script type="module" src="greybox.js"></script>
+</body>
+</html>

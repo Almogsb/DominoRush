@@ -1,0 +1,16 @@
+{
+    "name": "DominoRush.Features.Tumble",
+    "rootNamespace": "",
+    "references": [
+        "DominoRush.Core.Config"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": true
+}

@@ -1,0 +1,16 @@
+{
+    "name": "DominoRush.Core.Audio",
+    "rootNamespace": "",
+    "references": [
+        "DominoRush.Core.Accessibility"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

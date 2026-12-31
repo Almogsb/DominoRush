@@ -1,0 +1,25 @@
+{
+    "name": "DominoRush.Core.State",
+    "rootNamespace": "",
+    "references": [
+        "DominoRush.Core.Config",
+        "DominoRush.Core.Accessibility",
+        "DominoRush.Features.Tumble",
+        "DominoRush.Features.Kingdom",
+        "DominoRush.Features.Raid",
+        "DominoRush.Features.Album",
+        "DominoRush.Core.Save",
+        "DominoRush.Features.Progression",
+        "DominoRush.Features.Guild",
+        "DominoRush.Features.Shop"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": true
+}

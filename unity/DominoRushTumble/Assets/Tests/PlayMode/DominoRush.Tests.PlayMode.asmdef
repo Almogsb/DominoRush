@@ -1,0 +1,32 @@
+{
+    "name": "DominoRush.Tests.PlayMode",
+    "rootNamespace": "",
+    "references": [
+        "DominoRush.Core.Boot",
+        "DominoRush.Core.Config",
+        "DominoRush.Core.State",
+        "DominoRush.Core.Accessibility",
+        "DominoRush.Core.Analytics",
+        "DominoRush.Features.Tumble",
+        "DominoRush.Features.Kingdom",
+        "DominoRush.Features.Raid",
+        "DominoRush.Features.Album",
+        "DominoRush.Features.Progression",
+        "DominoRush.Features.Guild",
+        "DominoRush.Features.Shop",
+        "DominoRush.Features.Build",
+        "DominoRush.Core.Save"
+    ],
+    "optionalUnityReferences": [
+        "TestAssemblies"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

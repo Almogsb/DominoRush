@@ -1,0 +1,108 @@
+using DominoRush.Core.Accessibility;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace DominoRush.Core.Boot
+{
+    public sealed class FloatingRewardText
+    {
+        public const float RiseHeight = 1.2f;
+        public const float Lifetime = 0.9f;
+
+        private GameObject gameObject;
+        private Transform transform;
+        private TextMesh textMesh;
+        private Vector3 origin;
+        private Color color = Color.white;
+        private float age;
+        private float life = Lifetime;
+        private float baseScale = 1f;
+        private bool active;
+
+        public bool Active => active;
+
+        public void Initialize(Transform parent, Font font, int index)
+        {
+            gameObject = new GameObject("FloatingReward_" + index);
+            transform = gameObject.transform;
+            transform.SetParent(parent, false);
+            textMesh = gameObject.AddComponent<TextMesh>();
+            textMesh.font = font;
+            textMesh.fontSize = 64;
+            textMesh.characterSize = 0.06f;
+            textMesh.anchor = TextAnchor.MiddleCenter;
+            textMesh.alignment = TextAlignment.Center;
+            textMesh.fontStyle = FontStyle.Bold;
+            textMesh.text = string.Empty;
+            var renderer = gameObject.GetComponent<MeshRenderer>();
+            if (renderer != null)
+            {
+                if (font != null) renderer.sharedMaterial = font.material;
+                renderer.shadowCastingMode = ShadowCastingMode.Off;
+                renderer.receiveShadows = false;
+                renderer.lightProbeUsage = LightProbeUsage.Off;
+                renderer.reflectionProbeUsage = ReflectionProbeUsage.Off;
+            }
+
+            gameObject.SetActive(false);
+        }
+
+        public void Show(string value, Vector3 position, Color tint, float scale, float duration)
+        {
+            if (gameObject == null || textMesh == null || transform == null) return;
+            origin = position;
+            color = tint;
+            age = 0f;
+            life = duration > 0.05f ? duration : Lifetime;
+            baseScale = scale > 0.05f ? scale : 1f;
+            textMesh.text = value ?? string.Empty;
+            textMesh.color = color;
+            transform.position = origin;
+            transform.localScale = Vector3.one * baseScale;
+            active = true;
+            if (!gameObject.activeSelf) gameObject.SetActive(true);
+        }
+
+        public void Tick(float delta, Transform cameraTransform)
+        {
+            if (!active || gameObject == null || textMesh == null || transform == null) return;
+            age += delta;
+            if (age >= life)
+            {
+                Hide();
+                return;
+            }
+
+            var reduced = AccessibilitySettings.ReducedMotion;
+            var t = Mathf.Clamp01(age / life);
+            var position = origin;
+            if (!reduced)
+            {
+                var inv = 1f - t;
+                var ease = 1f - (inv * inv * inv);
+                position.y += RiseHeight * ease;
+            }
+
+            transform.position = position;
+            if (cameraTransform != null) transform.rotation = cameraTransform.rotation;
+
+            var scale = baseScale;
+            if (!reduced)
+            {
+                if (t < 0.16f) scale *= Mathf.Lerp(1.35f, 1f, t / 0.16f);
+                else if (t > 0.8f) scale *= Mathf.Lerp(1f, 0.9f, (t - 0.8f) / 0.2f);
+            }
+
+            transform.localScale = Vector3.one * scale;
+            var alpha = t < 0.55f ? 1f : 1f - ((t - 0.55f) / 0.45f);
+            textMesh.color = new Color(color.r, color.g, color.b, color.a * Mathf.Clamp01(alpha));
+        }
+
+        public void Hide()
+        {
+            active = false;
+            age = 0f;
+            if (gameObject != null && gameObject.activeSelf) gameObject.SetActive(false);
+        }
+    }
+}

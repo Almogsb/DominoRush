@@ -1,0 +1,94 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <AssemblyName>DominoRushTumble.CompileCheck</AssemblyName>
+    <NoWarn>CS0618</NoWarn>
+    <DefineConstants>UNITY_6000_3_OR_NEWER;UNITY_6000_0_OR_NEWER;UNITY_2022_1_OR_NEWER</DefineConstants>
+  </PropertyGroup>
+  <PropertyGroup>
+    <UnityManagedDir Condition="'$(UnityManagedDir)' == ''">D:\Unity\Hub\Editor\6000.3.31f1\Editor\Data\Managed</UnityManagedDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\..\DominoRushTumble\Assets\Core\Config\*.cs" Link="Core\Config\%(Filename)%(Extension)" />
+    <Compile Include="..\..\DominoRushTumble\Assets\Core\Accessibility\*.cs" Link="Core\Accessibility\%(Filename)%(Extension)" />
+    <Compile Include="..\..\DominoRushTumble\Assets\Core\Analytics\*.cs" Link="Core\Analytics\%(Filename)%(Extension)" />
+    <Compile Include="..\..\DominoRushTumble\Assets\Core\State\*.cs" Link="Core\State\%(Filename)%(Extension)" />
+    <Compile Include="..\..\DominoRushTumble\Assets\Core\Save\*.cs" Link="Core\Save\%(Filename)%(Extension)" />
+    <Compile Include="..\..\DominoRushTumble\Assets\Features\Progression\*.cs" Link="Features\Progression\%(Filename)%(Extension)" />
+    <Compile Include="..\..\DominoRushTumble\Assets\Features\Build\*.cs" Link="Features\Build\%(Filename)%(Extension)" />
+    <Compile Include="..\..\DominoRushTumble\Assets\Core\Audio\*.cs" Link="Core\Audio\%(Filename)%(Extension)" />
+    <Compile Include="..\..\DominoRushTumble\Assets\Core\Boot\*.cs" Link="Core\Boot\%(Filename)%(Extension)" />
+    <Compile Include="..\..\DominoRushTumble\Assets\Core\Boot\UI\*.cs" Link="Core\Boot\UI\%(Filename)%(Extension)" />
+    <Compile Include="..\..\DominoRushTumble\Assets\Features\Tumble\*.cs" Link="Features\Tumble\%(Filename)%(Extension)" />
+    <Compile Include="..\..\DominoRushTumble\Assets\Features\Kingdom\*.cs" Link="Features\Kingdom\%(Filename)%(Extension)" />
+    <Compile Include="..\..\DominoRushTumble\Assets\Features\Raid\*.cs" Link="Features\Raid\%(Filename)%(Extension)" />
+    <Compile Include="..\..\DominoRushTumble\Assets\Features\Album\*.cs" Link="Features\Album\%(Filename)%(Extension)" />
+    <Compile Include="..\..\DominoRushTumble\Assets\Features\Guild\*.cs" Link="Features\Guild\%(Filename)%(Extension)" />
+    <Compile Include="..\..\DominoRushTumble\Assets\Features\League\*.cs" Link="Features\League\%(Filename)%(Extension)" />
+    <Compile Include="..\..\DominoRushTumble\Assets\Features\Events\*.cs" Link="Features\Events\%(Filename)%(Extension)" />
+    <Compile Include="..\..\DominoRushTumble\Assets\Features\Shop\*.cs" Link="Features\Shop\%(Filename)%(Extension)" />
+    <Compile Include="..\..\DominoRushTumble\Assets\Features\Pass\*.cs" Link="Features\Pass\%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup>
+    <Reference Include="UnityEngine">
+      <HintPath>$(UnityManagedDir)\UnityEngine\UnityEngine.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.CoreModule">
+      <HintPath>$(UnityManagedDir)\UnityEngine\UnityEngine.CoreModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.IMGUIModule">
+      <HintPath>$(UnityManagedDir)\UnityEngine\UnityEngine.IMGUIModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.AudioModule">
+      <HintPath>$(UnityManagedDir)\UnityEngine\UnityEngine.AudioModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.PhysicsModule">
+      <HintPath>$(UnityManagedDir)\UnityEngine\UnityEngine.PhysicsModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.JSONSerializeModule">
+      <HintPath>$(UnityManagedDir)\UnityEngine\UnityEngine.JSONSerializeModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.ScreenCaptureModule">
+      <HintPath>$(UnityManagedDir)\UnityEngine\UnityEngine.ScreenCaptureModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.UI">
+      <HintPath>..\..\DominoRushTumble\Library\ScriptAssemblies\UnityEngine.UI.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Unity.RenderPipelines.Core.Runtime">
+      <HintPath>..\..\DominoRushTumble\Library\ScriptAssemblies\Unity.RenderPipelines.Core.Runtime.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Unity.RenderPipelines.Universal.Runtime">
+      <HintPath>..\..\DominoRushTumble\Library\ScriptAssemblies\Unity.RenderPipelines.Universal.Runtime.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.AnimationModule">
+      <HintPath>$(UnityManagedDir)\UnityEngine\UnityEngine.AnimationModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.InputLegacyModule">
+      <HintPath>$(UnityManagedDir)\UnityEngine\UnityEngine.InputLegacyModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.UIModule">
+      <HintPath>$(UnityManagedDir)\UnityEngine\UnityEngine.UIModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.TextRenderingModule">
+      <HintPath>$(UnityManagedDir)\UnityEngine\UnityEngine.TextRenderingModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+</Project>

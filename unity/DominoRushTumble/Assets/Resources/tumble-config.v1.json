@@ -1,0 +1,156 @@
+{
+  "schemaVersion": 1,
+  "configVersion": "g0-tumble-v1",
+  "description": "G0 three-lane Tumble economy model for Domino Rush: Tumble Kingdoms. Released configs are immutable; tuning ships as a new versioned file.",
+  "design": {
+    "worlds": 6,
+    "landmarksPerWorld": 6,
+    "upgradeStepsPerLandmark": 4
+  },
+  "pushes": {
+    "start": 5,
+    "capacity": 5,
+    "regenMinutes": 20,
+    "ftuePushes": 5
+  },
+  "shields": {
+    "cap": 2
+  },
+  "lanes": [
+    {
+      "id": "fortune",
+      "name": "Fortune",
+      "focus": "coins",
+      "weights": {
+        "coinsSmall": 45,
+        "coinsMedium": 22,
+        "coinsLarge": 9,
+        "relic": 5,
+        "shield": 3,
+        "raid": 7,
+        "wreck": 5,
+        "jackpot": 4
+      }
+    },
+    {
+      "id": "relics",
+      "name": "Relics",
+      "focus": "cards",
+      "weights": {
+        "coinsSmall": 25,
+        "coinsMedium": 16,
+        "coinsLarge": 5,
+        "relic": 30,
+        "shield": 3,
+        "raid": 7,
+        "wreck": 5,
+        "jackpot": 9
+      }
+    },
+    {
+      "id": "guard",
+      "name": "Guard",
+      "focus": "shields",
+      "weights": {
+        "coinsSmall": 30,
+        "coinsMedium": 15,
+        "coinsLarge": 5,
+        "relic": 6,
+        "shield": 30,
+        "raid": 6,
+        "wreck": 5,
+        "jackpot": 3
+      }
+    }
+  ],
+  "lanePolicyBp": {
+    "fortune": 6000,
+    "relics": 2500,
+    "guard": 1500
+  },
+  "rewards": {
+    "coinsSmall": { "min": 80, "max": 150 },
+    "coinsMedium": { "min": 220, "max": 380 },
+    "coinsLarge": { "min": 650, "max": 1050 },
+    "jackpot": { "min": 2500, "max": 4500 },
+    "shieldOverflowCoins": 150,
+    "relicCards": 1,
+    "jackpotRelicCards": 2
+  },
+  "pity": {
+    "meaningfulWithinPushes": 3,
+    "bigMomentWithinPushes": 10,
+    "firstRaidWithinPushes": 6,
+    "firstShieldWithinPushes": 5,
+    "bigMoments": ["coinsLarge", "raid", "wreck", "jackpot"]
+  },
+  "ftue": {
+    "script": [
+      { "push": 1, "outcome": "coinsMedium" },
+      { "push": 2, "outcome": "coinsMedium" },
+      { "push": 3, "outcome": "raid" },
+      { "push": 4, "outcome": "relic" },
+      { "push": 5, "outcome": "shield" }
+    ]
+  },
+  "sessions": {
+    "perDay": 3,
+    "pushesPerSession": 3
+  },
+  "rivals": {
+    "label": "Sparring Rival",
+    "rivalCount": 3,
+    "startingVaultCoins": 1500,
+    "vaultIncomePerDayCoins": 900,
+    "vaultCapCoins": 7000,
+    "stealShareBp": 1500,
+    "stealCapCoins": 1000,
+    "rivalShieldChanceBp": 2500,
+    "minVaultForRaid": 300
+  },
+  "incoming": {
+    "wrecksPerDayBp": 6000,
+    "repairCoins": 100,
+    "rebuildRewardCoins": 120,
+    "damagePauseMinutes": 30,
+    "repairDiscountBp": 5000
+  },
+  "album": {
+    "sets": 7,
+    "cardsPerSet": 9,
+    "duplicateDust": 15,
+    "craftCostDust": 240
+  },
+  "daily": {
+    "questsEventsCoins": 340,
+    "giftsCoins": 55,
+    "adsCoins": 110
+  },
+  "worlds": [
+    {
+      "id": "sunny-valley",
+      "name": "Sunny Valley",
+      "landmarks": [
+        { "id": "farm", "name": "Farm", "steps": [300, 750, 1500, 2700] },
+        { "id": "windmill", "name": "Windmill", "steps": [500, 1200, 2300, 3800] },
+        { "id": "mill", "name": "Mill", "steps": [750, 1600, 3000, 4800] },
+        { "id": "town-gate", "name": "Town Gate", "steps": [700, 1500, 2700, 4400] },
+        { "id": "orchard", "name": "Orchard", "steps": [650, 1400, 2500, 4100] },
+        { "id": "cottage", "name": "Cottage", "steps": [600, 1300, 2300, 3800] }
+      ]
+    }
+  ],
+  "acceptance": {
+    "coinFlowBandsBp": {
+      "tumble": [6000, 8000],
+      "raid": [800, 2200],
+      "questsEvents": [500, 1500],
+      "giftsAds": [200, 800]
+    },
+    "worldCompletionMedianDaysMax": 14,
+    "maxPushesWithoutVisibleProgress": 3,
+    "maxPushesBetweenBigMoments": 10,
+    "minFtueFirstUpgradeWithinPushes": 2,
+    "minFtueFirstUpgradeShareBp": 10000
+  }
+}

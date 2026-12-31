@@ -1,0 +1,32 @@
+{
+    "name": "DominoRush.Core.Boot",
+    "rootNamespace": "",
+    "references": [
+        "DominoRush.Core.Config",
+        "DominoRush.Core.State",
+        "DominoRush.Core.Accessibility",
+        "DominoRush.Core.Analytics",
+        "DominoRush.Core.Audio",
+        "DominoRush.Features.Tumble",
+        "DominoRush.Features.Kingdom",
+        "DominoRush.Features.Raid",
+        "DominoRush.Features.Album",
+        "DominoRush.Core.Save",
+        "DominoRush.Features.Progression",
+        "DominoRush.Features.Guild",
+        "DominoRush.Features.Shop",
+        "DominoRush.Features.Build",
+        "UnityEngine.UI",
+        "Unity.RenderPipelines.Core.Runtime",
+        "Unity.RenderPipelines.Universal.Runtime"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

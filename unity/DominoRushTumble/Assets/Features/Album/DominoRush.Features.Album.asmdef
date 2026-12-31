@@ -1,0 +1,17 @@
+{
+    "name": "DominoRush.Features.Album",
+    "rootNamespace": "",
+    "references": [
+        "DominoRush.Core.Config",
+        "DominoRush.Features.Tumble"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": true
+}

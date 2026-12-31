@@ -1,0 +1,738 @@
+using System;
+using System.Collections;
+using System.Globalization;
+using DominoRush.Core.Accessibility;
+using DominoRush.Core.Audio;
+using DominoRush.Features.Tumble;
+using UnityEngine;
+
+namespace DominoRush.Core.Boot
+{
+    public sealed class TumblePresentationDirector : MonoBehaviour
+    {
+        public const float SkipAfterSeconds = 0.55f;
+
+        private const float RoccoSpinDuration = 0.65f;
+        private const float RoccoSquashDuration = 0.34f;
+        private const float RoccoAnticipateDuration = 0.28f;
+        private const float RoccoPumpDuration = 0.55f;
+
+        private GreyboxWorld world;
+        private AudioDirector audioDirector;
+        private CameraRig cameraRig;
+        private GreyboxGame game;
+        private VfxDirector vfx;
+        private bool[] clackPlayed = new bool[0];
+        private float chainStartTime = -1f;
+        private int chainStones;
+        private float chainDuration = 1.2f;
+        private string chainMaterial = "wood";
+        private float cardLife;
+        private float cardDuration = 1.1f;
+        private Vector3 cardBaseScale;
+        private Vector3 roccoBasePosition;
+        private Vector3 roccoBaseScale = Vector3.one;
+        private float roccoHop;
+        private float roccoHopHeight = 0.35f;
+        private float roccoSpin;
+        private float roccoSpinDuration = RoccoSpinDuration;
+        private float roccoSquash;
+        private float roccoAnticipate;
+        private float roccoPump;
+        private float roccoPumpSide = 1f;
+        private float coinTrailTimer;
+        private int bannerTextSlot;
+        private bool skipping;
+        private Coroutine activeRoutine;
+        private float elapsed;
+        private bool skipRequested;
+
+        public bool CanSkip => activeRoutine != null && elapsed >= SkipAfterSeconds;
+        public float Elapsed => elapsed;
+
+        public void Configure(GreyboxWorld greyboxWorld, AudioDirector audio, CameraRig rig, GreyboxGame owner)
+        {
+            world = greyboxWorld;
+            audioDirector = audio;
+            cameraRig = rig;
+            game = owner;
+            if (world != null && world.cardVisual != null) cardBaseScale = world.cardVisual.transform.localScale;
+            if (world != null && world.rocco != null)
+            {
+                roccoBasePosition = world.rocco.localPosition;
+                roccoBaseScale = world.rocco.localScale;
+            }
+
+            if (vfx == null) vfx = GetComponent<VfxDirector>();
+            if (vfx == null) vfx = gameObject.AddComponent<VfxDirector>();
+            vfx.Initialize(world, rig, owner);
+            ResetRoccoAnimation();
+        }
+
+        public void Play(TumbleResult result, Action<TumbleResult> onComplete)
+        {
+            if (activeRoutine != null) StopCoroutine(activeRoutine);
+            ResetDominoes();
+            elapsed = 0f;
+            skipRequested = false;
+            skipping = false;
+            bannerTextSlot = 0;
+            coinTrailTimer = 0f;
+            activeRoutine = StartCoroutine(PlayRoutine(result, onComplete));
+        }
+
+        public void Skip()
+        {
+            if (CanSkip) skipRequested = true;
+        }
+
+        private IEnumerator PlayRoutine(TumbleResult result, Action<TumbleResult> onComplete)
+        {
+            var events = result.timeline ?? new TumbleTimelineEvent[0];
+            var index = 0;
+            var finished = false;
+            var lastT = events.Length > 0 ? events[events.Length - 1].t : 0f;
+            while (!finished)
+            {
+                if (!skipRequested && AccessibilitySettings.AutoFast && elapsed >= SkipAfterSeconds) skipRequested = true;
+                if (skipRequested) skipping = true;
+                elapsed += Time.deltaTime;
+                while (index < events.Length && elapsed >= events[index].t)
+                {
+                    var ev = events[index];
+                    index++;
+                    HandleEvent(ev, result);
+                    if (skipRequested) break;
+                }
+
+                if (skipRequested)
+                {
+                    skipping = true;
+                    while (index < events.Length)
+                    {
+                        HandleEvent(events[index], result);
+                        index++;
+                    }
+
+                    finished = true;
+                }
+                else if (index >= events.Length && events.Length > 0 && elapsed >= lastT + 0.25f)
+                {
+                    finished = true;
+                }
+
+                if (!finished) yield return null;
+            }
+
+            chainStartTime = -1f;
+            if (cardLife > 0f) cardLife = 0f;
+            if (world != null && world.cardVisual != null) world.cardVisual.SetActive(false);
+            ClearRivalHighlights();
+            if (skipping && vfx != null) vfx.ClearAll();
+            skipping = false;
+            activeRoutine = null;
+            if (onComplete != null) onComplete(result);
+        }
+
+        private void HandleEvent(TumbleTimelineEvent ev, TumbleResult result)
+        {
+            var fx = skipping ? null : vfx;
+            switch (ev.kind)
+            {
+                case "lineup":
+                    if (cameraRig != null) cameraRig.SetShot(CameraShot.PushIn);
+                    if (!AccessibilitySettings.ReducedMotion) roccoAnticipate = RoccoAnticipateDuration;
+                    break;
+                case "charge":
+                    if (audioDirector != null) audioDirector.PlayCard();
+                    if (!AccessibilitySettings.ReducedMotion)
+                    {
+                        roccoAnticipate = RoccoAnticipateDuration;
+                        if (fx != null) fx.ChargeSparkles(RoccoPosition() + (Vector3.up * 1.2f));
+                    }
+                    break;
+                case "chain":
+                    chainStartTime = Time.time;
+                    chainStones = Mathf.Min(ev.stones, world != null && world.dominoes != null ? world.dominoes.Count : 0);
+                    chainMaterial = ev.material ?? "wood";
+                    chainDuration = ev.duration > 0f ? ev.duration : 1.2f;
+                    clackPlayed = new bool[chainStones];
+                    roccoHop = 0.35f;
+                    roccoHopHeight = 0.35f;
+                    roccoAnticipate = 0f;
+                    if (!AccessibilitySettings.ReducedMotion) roccoSquash = RoccoSquashDuration;
+                    if (fx != null)
+                    {
+                        var start = world != null && world.rocco != null ? world.rocco.position + (Vector3.up * 0.06f) : FocusPosition();
+                        fx.ChainStart(start, chainMaterial == "gold");
+                    }
+                    break;
+                case "charged_chain":
+                    if (game != null) game.SetBanner("CHARGED PUSH! Golden chain incoming...");
+                    if (cameraRig != null) cameraRig.SetShot(CameraShot.BigMoment);
+                    if (fx != null) fx.ChargedChain(FocusPosition());
+                    break;
+                case "outcome_banner":
+                    if (game != null) game.SetBanner((result.charged ? "CHARGED! " : string.Empty) + BannerFor(result));
+                    if (fx != null) HandleOutcomeVfx(fx, result);
+                    break;
+                case "big_moment":
+                    if (!AccessibilitySettings.ReducedMotion)
+                    {
+                        elapsed -= 0.08f;
+                        if (cameraRig != null) cameraRig.Shake(result.outcome == TumbleOutcomes.Jackpot ? 0.26f : 0.2f, 0.36f);
+                        TriggerRoccoBigMoment(result);
+                    }
+
+                    if (audioDirector != null) audioDirector.Haptic(result.outcome == TumbleOutcomes.Jackpot ? HapticStrength.Heavy : HapticStrength.Medium);
+
+                    if (cameraRig != null) cameraRig.SetShot(CameraShot.BigMoment);
+                    if (result.outcome == TumbleOutcomes.Jackpot && audioDirector != null) audioDirector.PlayJackpot();
+                    else if (result.outcome == TumbleOutcomes.Raid && audioDirector != null) audioDirector.PlayRaid();
+                    else if (result.outcome == TumbleOutcomes.Wreck && audioDirector != null) audioDirector.PlayWreck();
+                    else if (audioDirector != null) audioDirector.PlayCoin();
+                    if (fx != null) HandleBigMomentVfx(fx, result);
+                    if (fx != null && game != null)
+                    {
+                        game.PlayHudCelebration(result.outcome == TumbleOutcomes.Jackpot || result.outcome == TumbleOutcomes.CoinsLarge);
+                    }
+                    break;
+                case "coins_fly":
+                    if (audioDirector != null) audioDirector.PlayCoin();
+                    var coinAmount = Mathf.Clamp(ev.amount, 1, 16);
+                    SpawnCoins(coinAmount);
+                    if (!skipping && game != null) game.PlayHudCoinStream(FocusPosition() + (Vector3.up * 0.6f), coinAmount);
+                    break;
+                case "card_flip":
+                    if (audioDirector != null) audioDirector.PlayCard();
+                    ShowCard();
+                    if (fx != null) HandleCardVfx(fx, ev, result);
+                    break;
+                case "shield_glow":
+                    if (audioDirector != null) audioDirector.PlayShield();
+                    if (fx != null)
+                    {
+                        var position = RoccoPosition();
+                        fx.ShieldPulse(position);
+                        var overflow = result != null && result.rewards != null && result.rewards.shieldOverflow;
+                        var text = overflow && result.rewards != null ? "+" + FormatCoins(result.rewards.coins) : "SHIELD UP!";
+                        fx.FloatingText(text, position + (Vector3.up * 2.35f), VfxPools.Cyan, 1f);
+                    }
+                    break;
+                case "set_complete":
+                    if (audioDirector != null) audioDirector.PlayJackpot();
+                    if (audioDirector != null) audioDirector.PlayQuestComplete();
+                    if (game != null) game.SetBanner("Album set complete! +" + ev.amount + " coins");
+                    if (fx != null)
+                    {
+                        fx.OutcomeBanner(FocusPosition(), VfxPools.Green, false);
+                        fx.FloatingText("+" + FormatCoins(ev.amount), NextTextPosition(), VfxPools.Green, 1.1f);
+                    }
+                    break;
+                case "raid_prompt":
+                    if (audioDirector != null) audioDirector.PlayRaid();
+                    HighlightRival(result.rewards != null ? result.rewards.raidTargetId : null);
+                    if (cameraRig != null) cameraRig.SetShot(CameraShot.Raid);
+                    if (game != null) game.ShowPrompt("raid", result);
+                    if (fx != null) fx.RivalPrompt(RivalPosition(result.rewards != null ? result.rewards.raidTargetId : null), false);
+                    break;
+                case "wreck_prompt":
+                    if (audioDirector != null) audioDirector.PlayWreck();
+                    HighlightRival(result.rewards != null ? result.rewards.wreckTargetId : null);
+                    if (cameraRig != null) cameraRig.SetShot(CameraShot.Raid);
+                    if (game != null) game.ShowPrompt("wreck", result);
+                    if (fx != null) fx.RivalPrompt(RivalPosition(result.rewards != null ? result.rewards.wreckTargetId : null), true);
+                    break;
+                case "settled":
+                    if (cameraRig != null) cameraRig.SetShot(CameraShot.Home);
+                    break;
+            }
+        }
+
+        private void HandleOutcomeVfx(VfxDirector fx, TumbleResult result)
+        {
+            var outcome = result != null ? result.outcome : null;
+            var grand = outcome == TumbleOutcomes.CoinsLarge || outcome == TumbleOutcomes.Jackpot || outcome == TumbleOutcomes.Raid || outcome == TumbleOutcomes.Wreck;
+            var color = VfxPools.OutcomeColor(outcome);
+            fx.OutcomeBanner(FocusPosition(), color, grand);
+            if (result == null || result.rewards == null) return;
+            var rewards = result.rewards;
+            switch (outcome)
+            {
+                case TumbleOutcomes.CoinsSmall:
+                case TumbleOutcomes.CoinsMedium:
+                    fx.FloatingText("+" + FormatCoins(rewards.coins), NextTextPosition(), VfxPools.Gold, 1f);
+                    break;
+                case TumbleOutcomes.CoinsLarge:
+                    fx.FloatingText("BIG STRIKE!", NextTextPosition(), VfxPools.Gold, 1.25f);
+                    fx.FloatingText("+" + FormatCoins(rewards.coins), NextTextPosition(), VfxPools.Gold, 1.05f);
+                    break;
+                case TumbleOutcomes.Shield:
+                    if (rewards.shieldOverflow) fx.FloatingText("+" + FormatCoins(rewards.coins), NextTextPosition(), VfxPools.Gold, 1f);
+                    break;
+                case TumbleOutcomes.Raid:
+                    fx.FloatingText("RAID TOKEN!", NextTextPosition(), VfxPools.Cyan, 1.2f);
+                    break;
+                case TumbleOutcomes.Wreck:
+                    fx.FloatingText("WRECK TOKEN!", NextTextPosition(), VfxPools.Red, 1.2f);
+                    break;
+                case TumbleOutcomes.Jackpot:
+                    fx.FloatingText("BIG STRIKE!", NextTextPosition(), VfxPools.Gold, 1.3f);
+                    fx.FloatingText("+" + FormatCoins(rewards.coins), NextTextPosition(), VfxPools.WarmGold, 1.1f);
+                    break;
+            }
+
+            if (result.charged) fx.FloatingText("CHARGED!", NextTextPosition(), VfxPools.Gold, 1.15f);
+        }
+
+        private void HandleBigMomentVfx(VfxDirector fx, TumbleResult result)
+        {
+            var outcome = result != null ? result.outcome : null;
+            var grand = outcome == TumbleOutcomes.Jackpot;
+            var focus = FocusPosition();
+            fx.ImpactBurst(focus, VfxPools.OutcomeColor(outcome), grand);
+            if (outcome == TumbleOutcomes.Jackpot || outcome == TumbleOutcomes.Raid || outcome == TumbleOutcomes.Wreck)
+            {
+                fx.Celebrate(focus, outcome);
+            }
+            else if (result != null && result.charged)
+            {
+                fx.SparkleBurst(focus + (Vector3.up * 0.5f), VfxPools.Gold, 18, 3f);
+            }
+        }
+
+        private void HandleCardVfx(VfxDirector fx, TumbleTimelineEvent ev, TumbleResult result)
+        {
+            var position = world != null && world.cardVisual != null ? world.cardVisual.transform.position : BannerAnchor();
+            fx.CardReveal(position, cardDuration);
+            var cards = ev.amount > 0 ? ev.amount : (result != null && result.rewards != null ? result.rewards.relicCards : 0);
+            if (cards > 0) fx.FloatingText(CardText(cards), position + (Vector3.up * 1.1f), VfxPools.WarmGold, 1.1f);
+        }
+
+        private void Update()
+        {
+            if (world == null) return;
+            var delta = Time.deltaTime;
+            if (chainStartTime >= 0f && chainStones > 0)
+            {
+                UpdateDominoesAbsolute(Time.time - chainStartTime);
+            }
+
+            if (cardLife > 0f && world.cardVisual != null)
+            {
+                cardLife -= delta;
+                var progress = Mathf.Clamp01(1f - (cardLife / cardDuration));
+                var pop = Mathf.Sin(progress * Mathf.PI);
+                var scale = Mathf.Lerp(0.2f, 1f, Mathf.Clamp01(progress * 3f)) * Mathf.Lerp(1f, 0.92f, Mathf.Clamp01((progress - 0.7f) / 0.3f));
+                world.cardVisual.transform.localScale = cardBaseScale * Mathf.Max(0.05f, scale);
+                world.cardVisual.transform.localRotation = Quaternion.Euler(70f, progress * 360f, 0f);
+                world.cardVisual.transform.localPosition = new Vector3(0f, 2.2f + (pop * 0.35f), 2.5f);
+                if (cardLife <= 0f) world.cardVisual.SetActive(false);
+            }
+
+            UpdateCoins(delta);
+            UpdateRocco(delta);
+            if (game != null) UpdateRivalVisuals();
+        }
+
+        private void UpdateRocco(float delta)
+        {
+            if (world == null || world.rocco == null) return;
+            var reduced = AccessibilitySettings.ReducedMotion;
+            var position = roccoBasePosition;
+            var yaw = 0f;
+            var pitch = 0f;
+            var roll = 0f;
+            var stretch = 0f;
+            var active = false;
+
+            if (roccoAnticipate > 0f)
+            {
+                active = true;
+                roccoAnticipate = Mathf.Max(0f, roccoAnticipate - delta);
+                var k = roccoAnticipate / RoccoAnticipateDuration;
+                var crouch = Mathf.Sin(k * Mathf.PI);
+                if (!reduced)
+                {
+                    stretch -= crouch * 0.12f;
+                    position.y = roccoBasePosition.y - (crouch * 0.1f);
+                }
+            }
+
+            if (roccoHop > 0f)
+            {
+                active = true;
+                roccoHop = Mathf.Max(0f, roccoHop - delta);
+                var k = roccoHop / 0.35f;
+                var hop = Mathf.Sin(k * Mathf.PI);
+                position.y = Mathf.Max(position.y, roccoBasePosition.y + (hop * roccoHopHeight));
+                if (!reduced) yaw += hop * -12f;
+            }
+
+            if (roccoSquash > 0f)
+            {
+                active = true;
+                roccoSquash = Mathf.Max(0f, roccoSquash - delta);
+                var k = roccoSquash / RoccoSquashDuration;
+                if (!reduced) stretch += Mathf.Sin(k * Mathf.PI) * 0.13f;
+            }
+
+            if (roccoSpin > 0f)
+            {
+                active = true;
+                roccoSpin = Mathf.Max(0f, roccoSpin - delta);
+                var k = 1f - Mathf.Clamp01(roccoSpin / Mathf.Max(0.01f, roccoSpinDuration));
+                if (!reduced) yaw += Mathf.SmoothStep(0f, 360f, k);
+            }
+
+            if (roccoPump > 0f)
+            {
+                active = true;
+                roccoPump = Mathf.Max(0f, roccoPump - delta);
+                var k = 1f - Mathf.Clamp01(roccoPump / RoccoPumpDuration);
+                if (!reduced)
+                {
+                    roll = Mathf.Sin(k * Mathf.PI * 2f) * 14f * roccoPumpSide;
+                    pitch = -Mathf.Sin(k * Mathf.PI) * 10f;
+                }
+            }
+
+            if (!active)
+            {
+                var bob = reduced ? 0f : Mathf.Sin(Time.time * 1.6f) * 0.03f;
+                position.y = roccoBasePosition.y + bob;
+            }
+
+            world.rocco.localPosition = position;
+            world.rocco.localRotation = Quaternion.Euler(pitch, yaw, roll);
+            var sxz = 1f - (stretch * 0.55f);
+            var sy = 1f + stretch;
+            if (reduced)
+            {
+                sxz = 1f;
+                sy = 1f;
+            }
+
+            world.rocco.localScale = new Vector3(roccoBaseScale.x * sxz, roccoBaseScale.y * sy, roccoBaseScale.z * sxz);
+            if (world.playerShieldRing != null)
+            {
+                world.playerShieldRing.SetActive(game != null && game.Session != null && game.Session.Shields > 0);
+            }
+        }
+
+        private void UpdateRivalVisuals()
+        {
+            if (game.Session == null || world.rivals == null) return;
+            for (var i = 0; i < world.rivals.Count && i < game.Session.Raids.Rivals.Count; i++)
+            {
+                var view = world.rivals[i];
+                if (view == null) continue;
+                var rival = game.Session.Raids.Rivals[i];
+                if (view.shownShield != rival.shield)
+                {
+                    view.shownShield = rival.shield;
+                    if (view.shieldDisc != null) view.shieldDisc.SetActive(rival.shield > 0);
+                }
+
+                if (view.vaultStack != null)
+                {
+                    var height = Mathf.Clamp(0.12f + (rival.vault / 4000f), 0.12f, 0.9f);
+                    view.vaultStack.localScale = new Vector3(0.7f, height, 0.7f);
+                    view.vaultStack.localPosition = new Vector3(0f, 0.22f + height, 0.58f);
+                }
+            }
+        }
+
+        private void UpdateDominoesAbsolute(float chainElapsed)
+        {
+            if (world == null || chainStones <= 0 || world.dominoes == null) return;
+            var reduced = AccessibilitySettings.ReducedMotion;
+            var stepTime = reduced ? 0.04f : 0.12f;
+            var travel = Mathf.Max(0.05f, chainDuration - stepTime);
+            var stagger = travel / chainStones;
+            for (var i = 0; i < chainStones && i < world.dominoes.Count; i++)
+            {
+                var local = Mathf.Clamp01((chainElapsed - (i * stagger)) / stepTime);
+                if (local <= 0f) continue;
+                var stone = world.dominoes[i];
+                if (stone == null || stone.pivot == null) continue;
+                stone.pivot.rotation = Quaternion.Slerp(stone.restRotation, stone.toppleRotation, local);
+                if (!clackPlayed[i])
+                {
+                    clackPlayed[i] = true;
+                    if (audioDirector != null) audioDirector.PlayClack(i, chainMaterial);
+                    if (vfx != null && !skipping) vfx.DominoDust(stone.pivot.position, chainMaterial);
+                }
+            }
+        }
+
+        public void ResetDominoes()
+        {
+            if (world != null)
+            {
+                if (world.dominoes != null)
+                {
+                    for (var i = 0; i < world.dominoes.Count; i++)
+                    {
+                        var stone = world.dominoes[i];
+                        if (stone != null && stone.pivot != null) stone.pivot.rotation = stone.restRotation;
+                    }
+                }
+
+                if (world.cardVisual != null) world.cardVisual.SetActive(false);
+                if (world.playerShieldRing != null && game != null && game.Session != null)
+                {
+                    world.playerShieldRing.SetActive(game.Session.Shields > 0);
+                }
+            }
+
+            chainStartTime = -1f;
+            chainStones = 0;
+            cardLife = 0f;
+            if (vfx != null) vfx.ClearAll();
+            ResetRoccoAnimation();
+        }
+
+        private void OnDisable()
+        {
+            if (vfx != null) vfx.ClearAll();
+            roccoHop = 0f;
+            roccoSpin = 0f;
+            roccoPump = 0f;
+            roccoSquash = 0f;
+            roccoAnticipate = 0f;
+            if (world != null && world.rocco != null)
+            {
+                world.rocco.localRotation = Quaternion.identity;
+                world.rocco.localScale = roccoBaseScale;
+            }
+        }
+
+        private void ResetRoccoAnimation()
+        {
+            roccoHop = 0f;
+            roccoHopHeight = 0.35f;
+            roccoSpin = 0f;
+            roccoPump = 0f;
+            roccoSquash = 0f;
+            roccoAnticipate = 0f;
+            if (world != null && world.rocco != null)
+            {
+                world.rocco.localPosition = roccoBasePosition;
+                world.rocco.localRotation = Quaternion.identity;
+                world.rocco.localScale = roccoBaseScale;
+            }
+        }
+
+        private void TriggerRoccoBigMoment(TumbleResult result)
+        {
+            var outcome = result != null ? result.outcome : null;
+            if (outcome == TumbleOutcomes.Jackpot)
+            {
+                roccoHop = 0.35f;
+                roccoHopHeight = 0.7f;
+                roccoSpinDuration = RoccoSpinDuration;
+                roccoSpin = RoccoSpinDuration;
+                roccoPump = 0f;
+                roccoSquash = RoccoSquashDuration;
+            }
+            else if (outcome == TumbleOutcomes.CoinsLarge || outcome == TumbleOutcomes.Raid || outcome == TumbleOutcomes.Wreck)
+            {
+                roccoHop = 0.35f;
+                roccoHopHeight = 0.52f;
+                roccoPumpSide = -roccoPumpSide;
+                roccoPump = RoccoPumpDuration;
+                roccoSquash = RoccoSquashDuration;
+            }
+            else
+            {
+                roccoHop = 0.35f;
+                roccoHopHeight = 0.35f;
+            }
+        }
+
+        private void ShowCard()
+        {
+            if (world == null || world.cardVisual == null) return;
+            world.cardVisual.SetActive(true);
+            cardLife = cardDuration;
+            world.cardVisual.transform.localScale = cardBaseScale * 0.2f;
+        }
+
+        private void SpawnCoins(int count)
+        {
+            if (world == null || world.coins == null || world.coinVelocities == null || world.coinLife == null) return;
+            var limit = Mathf.Min(world.coins.Count, Mathf.Min(world.coinVelocities.Count, world.coinLife.Count));
+            var spawned = 0;
+            for (var i = 0; i < limit && spawned < count; i++)
+            {
+                if (world.coinLife[i] > 0f) continue;
+                var coin = world.coins[i];
+                if (coin == null) continue;
+                coin.gameObject.SetActive(true);
+                coin.position = new Vector3(UnityEngine.Random.Range(-1.2f, 1.2f), 1.4f, 4f + UnityEngine.Random.Range(-1.5f, 2.5f));
+                world.coinVelocities[i] = new Vector3(UnityEngine.Random.Range(-1.6f, 1.6f), UnityEngine.Random.Range(3.2f, 5f), UnityEngine.Random.Range(-0.6f, 1.2f));
+                world.coinLife[i] = 0.9f;
+                if (vfx != null && !skipping) vfx.CoinSpawn(coin.position);
+                spawned++;
+            }
+        }
+
+        private void UpdateCoins(float delta)
+        {
+            if (world == null || world.coins == null || world.coinVelocities == null || world.coinLife == null) return;
+            var limit = Mathf.Min(world.coins.Count, Mathf.Min(world.coinVelocities.Count, world.coinLife.Count));
+            var trailCoin = -1;
+            for (var i = 0; i < limit; i++)
+            {
+                if (world.coinLife[i] <= 0f) continue;
+                if (trailCoin < 0) trailCoin = i;
+                world.coinLife[i] -= delta;
+                var coin = world.coins[i];
+                if (coin == null) continue;
+                var velocity = world.coinVelocities[i];
+                if (velocity.y < 0f)
+                {
+                    velocity.y -= 6f * delta;
+                    var target = new Vector3(0f, 3f, 2.6f);
+                    var toTarget = target - coin.position;
+                    var distance = toTarget.magnitude;
+                    if (distance > 0.1f) velocity += (toTarget / distance) * (4.8f * delta);
+                }
+                else
+                {
+                    velocity.y -= 9.5f * delta;
+                }
+
+                world.coinVelocities[i] = velocity;
+                coin.position += velocity * delta;
+                coin.Rotate(0f, 360f * delta, 0f, Space.Self);
+                var life = Mathf.Clamp01(world.coinLife[i] / 0.35f);
+                coin.localScale = new Vector3(0.48f, 0.04f, 0.48f) * Mathf.Max(0.01f, life);
+                if (world.coinLife[i] <= 0f)
+                {
+                    coin.gameObject.SetActive(false);
+                }
+            }
+
+            if (trailCoin >= 0 && vfx != null && !skipping)
+            {
+                coinTrailTimer += delta;
+                if (coinTrailTimer >= 0.055f)
+                {
+                    coinTrailTimer -= 0.055f;
+                    var coin = world.coins[trailCoin];
+                    if (coin != null) vfx.CoinTrail(coin.position);
+                }
+            }
+        }
+
+        private Vector3 BannerAnchor()
+        {
+            return new Vector3(0f, 3.05f, 2.6f);
+        }
+
+        private Vector3 NextTextPosition()
+        {
+            var slot = bannerTextSlot;
+            bannerTextSlot++;
+            var x = ((slot % 3) - 1) * 1.55f;
+            var y = (slot % 2) * 0.5f;
+            return BannerAnchor() + new Vector3(x, y, 0f);
+        }
+
+        private Vector3 RoccoPosition()
+        {
+            return world != null && world.rocco != null ? world.rocco.position : new Vector3(-2.6f, 0f, -0.8f);
+        }
+
+        private Vector3 FocusPosition()
+        {
+            if (world != null && world.dominoes != null && world.dominoes.Count > 0)
+            {
+                var count = world.dominoes.Count;
+                var mid = chainStones > 0 ? Mathf.Clamp(chainStones / 2, 0, count - 1) : count / 2;
+                var stone = world.dominoes[mid];
+                if (stone != null && stone.pivot != null) return stone.pivot.position + (Vector3.up * 0.35f);
+            }
+
+            if (world != null && world.rocco != null) return world.rocco.position + Vector3.up;
+            return new Vector3(0f, 0.8f, 4f);
+        }
+
+        private Vector3 RivalPosition(string targetId)
+        {
+            if (world != null && world.rivals != null)
+            {
+                for (var i = 0; i < world.rivals.Count; i++)
+                {
+                    var view = world.rivals[i];
+                    if (view == null || view.root == null) continue;
+                    var match = targetId != null && view.root.name == "SparringRival_" + (i + 1) && targetId == "sparring-" + (i + 1);
+                    if (match) return view.root.transform.position;
+                }
+
+                for (var i = 0; i < world.rivals.Count; i++)
+                {
+                    var view = world.rivals[i];
+                    if (view != null && view.root != null) return view.root.transform.position;
+                }
+            }
+
+            return new Vector3(0f, 0f, 14.2f);
+        }
+
+        private static string FormatCoins(int coins)
+        {
+            return coins.ToString("N0", CultureInfo.InvariantCulture);
+        }
+
+        private static string CardText(int cards)
+        {
+            if (cards <= 1) return "+1 CARD";
+            return "+" + cards.ToString(CultureInfo.InvariantCulture) + " CARDS";
+        }
+
+        private void HighlightRival(string targetId)
+        {
+            if (world == null || world.rivals == null) return;
+            for (var i = 0; i < world.rivals.Count; i++)
+            {
+                var view = world.rivals[i];
+                if (view == null) continue;
+                var match = targetId != null && view.root != null && view.root.name == "SparringRival_" + (i + 1) && targetId == "sparring-" + (i + 1);
+                if (view.baseRenderer != null)
+                {
+                    view.baseRenderer.sharedMaterial = match ? view.highlightBase : view.normalBase;
+                }
+            }
+        }
+
+        private void ClearRivalHighlights()
+        {
+            if (world == null || world.rivals == null) return;
+            for (var i = 0; i < world.rivals.Count; i++)
+            {
+                var view = world.rivals[i];
+                if (view != null && view.baseRenderer != null) view.baseRenderer.sharedMaterial = view.normalBase;
+            }
+        }
+
+        public static string BannerFor(TumbleResult result)
+        {
+            if (result == null || result.rewards == null) return string.Empty;
+            switch (result.outcome)
+            {
+                case TumbleOutcomes.CoinsSmall: return "+" + result.rewards.coins + " coins";
+                case TumbleOutcomes.CoinsMedium: return "Nice! +" + result.rewards.coins + " coins";
+                case TumbleOutcomes.CoinsLarge: return "BIG STRIKE! +" + result.rewards.coins + " coins";
+                case TumbleOutcomes.Relic: return "Relic card found!";
+                case TumbleOutcomes.Shield: return result.rewards.shieldOverflow ? "Shields full: +" + result.rewards.coins + " coins" : "Shield up! Blocks one incoming raid or wreck";
+                case TumbleOutcomes.Raid: return "Raid token! Pick a Sparring target";
+                case TumbleOutcomes.Wreck: return "Wreck token! Pick a Sparring target";
+                case TumbleOutcomes.Jackpot: return "CHAIN BONANZA! +" + result.rewards.coins + " coins + " + result.rewards.relicCards + " cards";
+                default: return result.outcome;
+            }
+        }
+    }
+}

@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <LangVersion>10.0</LangVersion>
+    <AssemblyName>DominoRushTumble.CoreTests</AssemblyName>
+    <RootNamespace>DominoRushTumble.CoreTests</RootNamespace>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Program.cs" />
+    <Compile Include="..\..\DominoRushTumble\Assets\Core\Config\*.cs" Link="Core\Config\%(Filename)%(Extension)" />
+    <Compile Include="..\..\DominoRushTumble\Assets\Core\Accessibility\*.cs" Link="Core\Accessibility\%(Filename)%(Extension)" />
+    <Compile Include="..\..\DominoRushTumble\Assets\Core\Analytics\*.cs" Link="Core\Analytics\%(Filename)%(Extension)" />
+    <Compile Include="..\..\DominoRushTumble\Assets\Core\State\*.cs" Link="Core\State\%(Filename)%(Extension)" />
+    <Compile Include="..\..\DominoRushTumble\Assets\Core\Save\*.cs" Link="Core\Save\%(Filename)%(Extension)" />
+    <Compile Include="..\..\DominoRushTumble\Assets\Features\Progression\*.cs" Link="Features\Progression\%(Filename)%(Extension)" />
+    <Compile Include="..\..\DominoRushTumble\Assets\Features\Build\*.cs" Link="Features\Build\%(Filename)%(Extension)" />
+    <Compile Include="..\..\DominoRushTumble\Assets\Features\Tumble\*.cs" Link="Features\Tumble\%(Filename)%(Extension)" />
+    <Compile Include="..\..\DominoRushTumble\Assets\Features\Kingdom\*.cs" Link="Features\Kingdom\%(Filename)%(Extension)" />
+    <Compile Include="..\..\DominoRushTumble\Assets\Features\Raid\*.cs" Link="Features\Raid\%(Filename)%(Extension)" />
+    <Compile Include="..\..\DominoRushTumble\Assets\Features\Album\*.cs" Link="Features\Album\%(Filename)%(Extension)" />
+    <Compile Include="..\..\DominoRushTumble\Assets\Features\Guild\*.cs" Link="Features\Guild\%(Filename)%(Extension)" />
+    <Compile Include="..\..\DominoRushTumble\Assets\Features\League\*.cs" Link="Features\League\%(Filename)%(Extension)" />
+    <Compile Include="..\..\DominoRushTumble\Assets\Features\Events\*.cs" Link="Features\Events\%(Filename)%(Extension)" />
+    <Compile Include="..\..\DominoRushTumble\Assets\Features\Shop\*.cs" Link="Features\Shop\%(Filename)%(Extension)" />
+    <Compile Include="..\..\DominoRushTumble\Assets\Features\Pass\*.cs" Link="Features\Pass\%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

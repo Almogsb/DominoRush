@@ -1,0 +1,256 @@
+using System.Collections;
+using DominoRush.Core.Boot;
+using DominoRush.Features.Tumble;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.TestTools;
+
+namespace DominoRush.Tests.PlayMode
+{
+    public sealed class GreyboxPlayModeTests
+    {
+        [UnityTest]
+        public IEnumerator BootstrapCommitsFtueWithChoiceSkipAndSave()
+        {
+            var previousTimeScale = Time.timeScale;
+            Time.timeScale = 4f;
+            try
+            {
+                var game = Object.FindFirstObjectByType<GreyboxGame>();
+                if (game == null)
+                {
+                    var go = new GameObject("TestGreybox");
+                    game = go.AddComponent<GreyboxGame>();
+                    yield return null;
+                }
+
+                game.RequestReset();
+                yield return null;
+
+                Assert.IsNotNull(game.Config, "config not loaded");
+                Assert.IsNotNull(game.Session, "session not created");
+                Assert.IsNotNull(game.World, "world not built");
+                Assert.IsNotNull(game.Hud, "HUD not created");
+                Assert.IsNotNull(UnityEngine.EventSystems.EventSystem.current, "EventSystem present for pointer input");
+                Assert.IsNotNull(game.MainCamera, "camera missing");
+                Assert.AreEqual("g0-tumble-v2", game.Config.configVersion);
+                Assert.AreEqual(6, game.World.landmarks.Count);
+                Assert.GreaterOrEqual(game.World.dominoes.Count, 40);
+                Assert.AreEqual(3, game.World.rivals.Count);
+                Assert.AreEqual(5, game.Session.Pushes);
+                Assert.AreEqual(0, game.Session.TotalPushes);
+
+                var expected = new[] { "coinsMedium", "coinsMedium", "raid", "relic", "shield" };
+                var expectedPushes = 5;
+                for (var i = 0; i < 5; i++)
+                {
+                    game.RequestPush();
+                    yield return WaitSettled(game);
+                    expectedPushes--;
+                    Assert.AreEqual(expected[i], game.Session.LastResult.outcome, "push " + (i + 1));
+                    Assert.AreEqual(expectedPushes, game.Session.Pushes, "pushes after push " + (i + 1));
+                    Assert.AreEqual(i + 1, game.Session.Charge, "charge after push " + (i + 1));
+
+                    if (i == 1)
+                    {
+                        var index = game.Session.Kingdom.CheapestAffordableIndex(game.Session.Coins);
+                        Assert.GreaterOrEqual(index, 0, "expected an affordable landmark after push 2");
+                        game.RequestUpgradeLandmark(index);
+                        yield return null;
+                        Assert.AreEqual(1, game.Session.Upgrades, "landmark upgrade count");
+                        Assert.IsTrue(game.Ftue.Has("first_upgrade"), "first_upgrade timing recorded");
+                        if (game.Session.Level > 1) expectedPushes = System.Math.Min(game.Config.pushes.capacity, expectedPushes + game.Config.levels.levelUpPushes);
+                    }
+
+                    if (i == 2)
+                    {
+                        Assert.IsTrue(game.Session.HasPendingToken, "raid token pending");
+                        Assert.AreEqual("raid", game.PromptKind);
+                        var targets = game.Session.RaidTargets();
+                        Assert.AreEqual(3, targets.Count, "three raid targets");
+                        Assert.IsTrue(targets.TrueForAll(t => t.sparring), "targets labeled Sparring");
+                        var pick = targets[1];
+                        game.ResolvePendingTarget(pick.id);
+                        yield return null;
+                        Assert.IsFalse(game.Session.HasPendingToken, "token consumed after pick");
+                        Assert.AreEqual(1, game.Session.RaidsLaunched, "one raid resolved");
+                        Assert.AreEqual(pick.id, game.Session.LastRaidResolution.targetId, "chosen target used");
+                        Assert.IsNull(game.PromptKind, "prompt closed");
+                    }
+                }
+
+                Assert.IsTrue(game.Ftue.IsCoreLoopComplete, "FTUE incomplete: " + game.Ftue.Summary());
+                Assert.IsNotNull(game.Hud.Controller, "UGUI controller missing");
+                Assert.GreaterOrEqual(game.Hud.Controller.ButtonCount, 14, "UGUI HUD built from runtime buttons");
+                foreach (var sheet in new[] { "hub", "raid", "album", "quests", "events", "pass", "shop", "guild", "league", "world", "how", "awards", "settings" })
+                {
+                    game.Hud.Controller.OpenSheetByName(sheet);
+                    yield return null;
+                    Assert.AreEqual(sheet, game.Hud.OpenSheetName, "sheet reachable: " + sheet);
+                    Assert.Greater(game.Hud.Controller.ButtonCount, 1, "sheet has controls: " + sheet);
+                }
+
+                game.Hud.Controller.OpenSheetByName("quests");
+                yield return null;
+                game.Hud.Controller.CloseSheet();
+                yield return null;
+                Assert.IsNull(game.Hud.OpenSheetName, "sheet closed");
+                Assert.GreaterOrEqual(game.Session.Album.UniqueCards, 1);
+                Assert.AreEqual(1, game.Session.Shields);
+                Assert.AreEqual(0, game.Session.Reconcile(), "coin ledger reconcile");
+                Assert.IsTrue(game.Session.Raids.Rivals.TrueForAll(rival => rival.sparring));
+                Assert.AreEqual(5, game.Session.Charge, "charge meter full after five pushes");
+
+                game.RequestIncomingWreck();
+                yield return null;
+                Assert.AreEqual(0, game.Session.Shields, "shield consumed by incoming wreck");
+                Assert.AreEqual(1, game.Session.IncomingBlocked);
+                Assert.IsTrue(game.Session.RevengeActive, "revenge granted after incoming hit");
+                Assert.AreEqual(0, game.Session.Reconcile(), "coin ledger reconcile after wreck");
+
+                game.Session.RefillPushes();
+                game.RequestPush();
+                yield return WaitSettled(game);
+                Assert.IsTrue(game.Session.LastResult.charged, "charged push path exercised");
+
+                game.SaveNow();
+                var coinsBefore = game.Session.Coins;
+                var pushesBefore = game.Session.Pushes;
+                var totalBefore = game.Session.TotalPushes;
+                var shieldBefore = game.Session.Shields;
+
+                Object.Destroy(game.gameObject);
+                yield return null;
+                yield return null;
+
+                var reloaded = new GameObject("TestReloaded").AddComponent<GreyboxGame>();
+                yield return null;
+                yield return null;
+                Assert.AreEqual(coinsBefore, reloaded.Session.Coins, "saved coins restored");
+                Assert.AreEqual(pushesBefore, reloaded.Session.Pushes, "saved pushes restored");
+                Assert.AreEqual(totalBefore, reloaded.Session.TotalPushes, "saved progress restored");
+                Assert.AreEqual(shieldBefore, reloaded.Session.Shields, "saved shields restored");
+                Assert.AreEqual(0, reloaded.Session.Reconcile(), "restored ledger reconciles");
+
+                reloaded.RequestReset();
+                yield return null;
+                Assert.AreEqual(5, reloaded.Session.Pushes);
+                Assert.AreEqual(0, reloaded.Session.Coins);
+                Assert.AreEqual(0, reloaded.Session.TotalPushes);
+
+                reloaded.RequestPush();
+                var waitTimeout = 4f;
+                while (reloaded.Director != null && !reloaded.Director.CanSkip && waitTimeout > 0f)
+                {
+                    waitTimeout -= Time.unscaledDeltaTime;
+                    yield return null;
+                }
+
+                Assert.IsTrue(reloaded.Director.CanSkip, "skip available after 0.55s");
+                var committedOutcome = reloaded.Session.LastResult.outcome;
+                var skipAt = Time.realtimeSinceStartup;
+                reloaded.RequestSkip();
+                yield return WaitSettled(reloaded);
+                var skipDuration = Time.realtimeSinceStartup - skipAt;
+                Assert.IsFalse(reloaded.Busy, "skip settled the presentation");
+                Assert.AreEqual(committedOutcome, reloaded.Session.LastResult.outcome, "skip never changes the committed result");
+                Assert.Less(skipDuration, 1.0f, "skip fast-forwards under 1s");
+
+                Object.Destroy(reloaded.gameObject);
+                yield return null;
+            }
+            finally
+            {
+                Time.timeScale = previousTimeScale;
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator BuildModePlacesAutoAndTopples()
+        {
+            var previousTimeScale = Time.timeScale;
+            Time.timeScale = 4f;
+            try
+            {
+                var game = Object.FindFirstObjectByType<GreyboxGame>();
+                if (game == null)
+                {
+                    var go = new GameObject("TestGreyboxBuild");
+                    game = go.AddComponent<GreyboxGame>();
+                    yield return null;
+                }
+
+                game.RequestReset();
+                yield return null;
+                Assert.IsNotNull(game.BuildMode, "Build mode controller missing");
+                Assert.IsFalse(game.BuildMode.Active, "build mode starts closed");
+
+                game.BuildMode.Open();
+                yield return null;
+                Assert.IsTrue(game.BuildMode.Active, "build mode active");
+                Assert.AreEqual("levels", game.BuildMode.ScreenState, "level select is the first screen");
+                Assert.IsFalse(game.Hud.Visible, "tumble HUD hidden while building");
+
+                game.BuildMode.OpenLevel("sv-01");
+                yield return null;
+                Assert.AreEqual("build", game.BuildMode.ScreenState, "level build screen active");
+                Assert.AreEqual("sv-01", game.BuildMode.SelectedLevelId);
+                Assert.AreEqual(0, game.BuildMode.PlacementCount);
+
+                Assert.IsTrue(game.BuildMode.TryPlace(0, "Fire"), "manual place works");
+                Assert.AreEqual(1, game.BuildMode.PlacementCount);
+                Assert.IsTrue(game.BuildMode.RemoveAt(0), "manual remove works");
+                Assert.AreEqual(0, game.BuildMode.PlacementCount);
+                Assert.IsFalse(game.BuildMode.TryPlace(99, "Gold"), "unknown slot refused");
+
+                game.BuildMode.AutoPlace();
+                Assert.Greater(game.BuildMode.PlacementCount, 0, "auto plan placed stones");
+                game.BuildMode.Topple();
+                var timeout = 25f;
+                while (game.BuildMode.Busy && timeout > 0f)
+                {
+                    timeout -= Time.unscaledDeltaTime;
+                    yield return null;
+                }
+
+                yield return null;
+                Assert.IsFalse(game.BuildMode.Busy, "topple replay finished");
+                Assert.AreEqual("result", game.BuildMode.ScreenState, "result screen shown");
+                var result = game.BuildMode.LastResult;
+                Assert.IsNotNull(result, "committed result recorded");
+                Assert.IsTrue(result.Validation.IsValid, "committed result is valid");
+                Assert.IsTrue(result.IsSuccess, "auto plan toppled sv-01: " + result.Status);
+                Assert.GreaterOrEqual(result.Stars, 1, "at least one star earned");
+                Assert.IsTrue(game.Session.BuildStars.Contains("sv-01:"), "build stars persisted in session: '" + game.Session.BuildStars + "'");
+
+                // Reload the save into a fresh session to prove the build stars round-trip.
+                game.SaveNow();
+                var snapshot = game.Session.CaptureState();
+                var restored = DominoRush.Core.State.PrototypeSession.FromSave(game.Config, snapshot);
+                Assert.AreEqual(game.Session.BuildStars, restored.BuildStars, "build stars survive save/load");
+
+                game.BuildMode.Close();
+                yield return null;
+                Assert.IsFalse(game.BuildMode.Active, "build mode closed");
+                Assert.IsTrue(game.Hud.Visible, "tumble HUD restored");
+                Assert.IsNotNull(game.Hud.Controller, "hud controller alive after build");
+            }
+            finally
+            {
+                Time.timeScale = previousTimeScale;
+            }
+        }
+
+        private static IEnumerator WaitSettled(GreyboxGame game)
+        {
+            var timeout = 10f;
+            while (game.Busy && timeout > 0f)
+            {
+                timeout -= Time.unscaledDeltaTime;
+                yield return null;
+            }
+
+            Assert.IsFalse(game.Busy, "presentation settled");
+        }
+    }
+}

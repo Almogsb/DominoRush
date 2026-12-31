@@ -1,0 +1,1062 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using DominoRush.Core.Analytics;
+using DominoRush.Core.Audio;
+using DominoRush.Core.Config;
+using DominoRush.Core.Save;
+using DominoRush.Core.State;
+using DominoRush.Features.Kingdom;
+using DominoRush.Features.Raid;
+using DominoRush.Features.Tumble;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
+
+namespace DominoRush.Core.Boot
+{
+    [DefaultExecutionOrder(-100)]
+    public sealed class GreyboxGame : MonoBehaviour
+    {
+        public const uint DefaultSeed = 20261224u;
+
+        public TumbleConfig Config { get; private set; }
+        public PrototypeSession Session { get; private set; }
+        public GreyboxWorld World { get; private set; }
+        public CameraRig Rig { get; private set; }
+        public AudioDirector AudioDirector { get; private set; }
+        public TumblePresentationDirector Director { get; private set; }
+        public GreyboxHud Hud { get; private set; }
+        public BuildModeController BuildMode { get; private set; }
+        public LocalSaveStore SaveStore { get; private set; }
+        public FtueTimeline Ftue { get; } = new FtueTimeline();
+        public Camera MainCamera { get; private set; }
+        public uint Seed { get; private set; } = DefaultSeed;
+        public string SelectedLane { get; private set; } = LaneIds.Fortune;
+        public bool Busy { get; private set; }
+        public bool BusyCompleted { get; private set; }
+        public string Banner { get; private set; } = string.Empty;
+        public string ErrorMessage { get; private set; }
+        public string SaveWarning { get; private set; }
+        public string LastOutcomeText { get; private set; } = string.Empty;
+        public string PromptKind { get; private set; }
+        public TumbleResult PromptResult { get; private set; }
+        public bool ShowRaid { get; set; }
+        public bool ShowAlbum { get; set; }
+        public bool ShowEvents { get; set; }
+        public bool ShowSettings { get; set; }
+        public bool ShowDev { get; set; }
+        public bool ShowInviteTeaser { get; private set; }
+        public bool ShowFtueOverlay { get; private set; }
+        private string ftueAcknowledgedStage;
+        private readonly System.Collections.Generic.List<Vector3> cloudHomes = new System.Collections.Generic.List<Vector3>();
+        private readonly System.Collections.Generic.List<Vector3> butterflyHomes = new System.Collections.Generic.List<Vector3>();
+        private readonly System.Collections.Generic.List<Vector3> floaterHomes = new System.Collections.Generic.List<Vector3>();
+        private readonly System.Collections.Generic.List<Vector3> smokeHomes = new System.Collections.Generic.List<Vector3>();
+        public string FtueStageKey { get; private set; }
+        public string FtueStageTitle { get; private set; }
+        public string FtueStageBubble { get; private set; }
+        public bool ShowWorldMap { get; set; }
+        public float BannerTime { get; private set; }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        private static void Bootstrap()
+        {
+            if (FindFirstObjectByType<GreyboxGame>() != null) return;
+            var go = new GameObject("DominoRushGreybox");
+            go.AddComponent<GreyboxGame>();
+        }
+
+        private void Awake()
+        {
+            Application.targetFrameRate = 60;
+            Screen.orientation = ScreenOrientation.Portrait;
+            try
+            {
+                Config = TumbleConfigLoader.Load();
+            }
+            catch (Exception error)
+            {
+                ErrorMessage = error.Message;
+                SetupErrorCamera();
+                Hud = gameObject.AddComponent<GreyboxHud>();
+                Hud.Configure(this);
+                return;
+            }
+
+            SetupScene();
+            CreateSession(Seed);
+            Hud = gameObject.AddComponent<GreyboxHud>();
+            Hud.Configure(this);
+            BuildMode = gameObject.AddComponent<BuildModeController>();
+            BuildMode.Configure(this);
+            TryStartScreenshotMode();
+        }
+
+        private void TryStartScreenshotMode()
+        {
+            string shotPath = null;
+            string shotSheet = null;
+            var shotPush = false;
+            var delay = 3f;
+            var shotBuildLevel = null as string;
+            var shotBuildAuto = false;
+            var shotBuildTopple = false;
+            var shotBuildSelect = false;
+            var shotBuildCodex = false;
+            var shotWorld = -1;
+            var args = Environment.GetCommandLineArgs();
+            for (var i = 0; i < args.Length; i++)
+            {
+                if (args[i] == "-shotPath" && i + 1 < args.Length) shotPath = args[i + 1];
+                else if (args[i] == "-shotSheet" && i + 1 < args.Length) shotSheet = args[i + 1];
+                else if (args[i] == "-shotPush") shotPush = true;
+                else if (args[i] == "-shotBuildSelect") shotBuildSelect = true;
+                else if (args[i] == "-shotBuildLevel" && i + 1 < args.Length) shotBuildLevel = args[i + 1];
+                else if (args[i] == "-shotBuildAuto") shotBuildAuto = true;
+                else if (args[i] == "-shotBuildTopple") shotBuildTopple = true;
+                else if (args[i] == "-shotBuildCodex") shotBuildCodex = true;
+                else if (args[i] == "-shotWorld" && i + 1 < args.Length) int.TryParse(args[i + 1], out shotWorld);
+                else if (args[i] == "-shotDelay" && i + 1 < args.Length) float.TryParse(args[i + 1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out delay);
+                else if (args[i] == "-shotWidth" && i + 1 < args.Length) int.TryParse(args[i + 1], out shotWidth);
+                else if (args[i] == "-shotHeight" && i + 1 < args.Length) int.TryParse(args[i + 1], out shotHeight);
+            }
+
+            if (string.IsNullOrEmpty(shotPath)) return;
+            StartCoroutine(ScreenshotRoutine(shotPath, shotSheet, shotPush, delay, shotBuildSelect, shotBuildLevel, shotBuildAuto, shotBuildTopple, shotBuildCodex, shotWorld));
+        }
+
+        private int shotWidth;
+        private int shotHeight;
+
+        // Off-screen portrait capture: renders the world camera and every overlay canvas into a
+        // RenderTexture at the requested resolution, independent of the desktop size.
+        private IEnumerator CaptureToTexture(string shotPath, int width, int height)
+        {
+            var source = MainCamera != null ? MainCamera : Camera.main;
+            if (source == null)
+            {
+                CaptureScreenshotViaReflection(shotPath);
+                yield break;
+            }
+
+            var previousTarget = source.targetTexture;
+            var format = source.allowHDR ? RenderTextureFormat.DefaultHDR : RenderTextureFormat.ARGB32;
+            var rt = new RenderTexture(width, height, 24, format);
+            rt.antiAliasing = 1;
+            rt.Create();
+            source.targetTexture = rt;
+
+            // World pass with the main camera (post-processing on), matching the live look.
+            Canvas.ForceUpdateCanvases();
+            yield return new WaitForEndOfFrame();
+            source.Render();
+
+            // UI overlay pass: a dedicated camera draws the overlay canvases on top of the same
+            // target without post-processing, like the screen-space overlay does in play.
+            var uiCamGo = new GameObject("ShotUiCamera");
+            var uiCam = uiCamGo.AddComponent<Camera>();
+            uiCam.CopyFrom(source);
+            uiCam.targetTexture = rt;
+            uiCam.depth = source.depth + 10f;
+            uiCam.clearFlags = CameraClearFlags.Depth;
+            uiCam.cullingMask = 0;
+            uiCam.allowHDR = false;
+            uiCam.allowMSAA = false;
+            var uiData = uiCam.GetUniversalAdditionalCameraData();
+            if (uiData != null)
+            {
+                uiData.renderPostProcessing = false;
+                uiData.antialiasing = AntialiasingMode.None;
+                uiData.renderShadows = false;
+            }
+
+            var canvases = FindObjectsByType<Canvas>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            var switched = new List<Canvas>();
+            foreach (var canvas in canvases)
+            {
+                if (canvas == null || canvas.renderMode != RenderMode.ScreenSpaceOverlay) continue;
+                uiCam.cullingMask |= 1 << canvas.gameObject.layer;
+                canvas.renderMode = RenderMode.ScreenSpaceCamera;
+                canvas.worldCamera = uiCam;
+                canvas.planeDistance = 1f;
+                switched.Add(canvas);
+            }
+
+            Canvas.ForceUpdateCanvases();
+            yield return null;
+            uiCam.Render();
+
+            var previous = RenderTexture.active;
+            RenderTexture.active = rt;
+            var texture = new Texture2D(width, height, TextureFormat.RGB24, false);
+            texture.ReadPixels(new Rect(0, 0, width, height), 0, 0);
+            texture.Apply();
+            RenderTexture.active = previous;
+
+            var directory = Path.GetDirectoryName(shotPath);
+            if (!string.IsNullOrEmpty(directory) && !Directory.Exists(directory)) Directory.CreateDirectory(directory);
+            var png = EncodePngViaReflection(texture);
+            if (png != null && png.Length > 0) File.WriteAllBytes(shotPath, png);
+            Debug.Log("GameLauncher: screenshot rendered " + width + "x" + height + " -> " + shotPath);
+
+            foreach (var canvas in switched)
+            {
+                if (canvas == null) continue;
+                canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+                canvas.worldCamera = null;
+            }
+
+            uiCam.targetTexture = null;
+            Destroy(uiCamGo);
+            source.targetTexture = previousTarget;
+            Destroy(texture);
+            rt.Release();
+            Destroy(rt);
+        }
+
+        private static byte[] EncodePngViaReflection(Texture2D texture)
+        {
+            try
+            {
+                var conversionType = Type.GetType("UnityEngine.ImageConversion, UnityEngine.ImageConversionModule");
+                if (conversionType == null)
+                {
+                    foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
+                    {
+                        conversionType = assembly.GetType("UnityEngine.ImageConversion");
+                        if (conversionType != null) break;
+                    }
+                }
+
+                if (conversionType == null) return null;
+                var method = conversionType.GetMethod("EncodeToPNG", new[] { typeof(Texture2D) });
+                return method != null ? method.Invoke(null, new object[] { texture }) as byte[] : null;
+            }
+            catch (Exception error)
+            {
+                Debug.Log("Screenshot encode failed: " + error.Message);
+                return null;
+            }
+        }
+
+        private static void CaptureScreenshotViaReflection(string shotPath)
+        {
+            try
+            {
+                var captureType = Type.GetType("UnityEngine.ScreenCapture, UnityEngine.ScreenCaptureModule");
+                if (captureType == null)
+                {
+                    foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
+                    {
+                        captureType = assembly.GetType("UnityEngine.ScreenCapture");
+                        if (captureType != null) break;
+                    }
+                }
+
+                if (captureType == null) return;
+                var method = captureType.GetMethod("CaptureScreenshot", new[] { typeof(string) });
+                if (method != null) method.Invoke(null, new object[] { shotPath });
+            }
+            catch (Exception error)
+            {
+                Debug.Log("Screenshot capture failed: " + error.Message);
+            }
+        }
+
+        private IEnumerator ScreenshotRoutine(string shotPath, string sheet, bool push, float delay, bool buildSelect, string buildLevel, bool buildAuto, bool buildTopple, bool buildCodex, int worldOverride)
+        {
+            yield return new WaitForSecondsRealtime(Mathf.Max(0.5f, delay));
+            if (worldOverride >= 0 && Session != null)
+            {
+                Session.Kingdom.SetWorldIndex(worldOverride);
+                RefreshWorld();
+                yield return new WaitForSecondsRealtime(0.5f);
+            }
+
+            if ((buildSelect || buildCodex) && BuildMode != null)
+            {
+                BuildMode.Open();
+                yield return new WaitForSecondsRealtime(0.6f);
+                if (buildCodex)
+                {
+                    BuildMode.OpenCodex();
+                    yield return new WaitForSecondsRealtime(0.5f);
+                }
+            }
+            else if (!string.IsNullOrEmpty(buildLevel) && BuildMode != null)
+            {
+                BuildMode.OpenLevel(buildLevel);
+                yield return new WaitForSecondsRealtime(0.6f);
+                if (buildAuto)
+                {
+                    BuildMode.AutoPlace();
+                    yield return new WaitForSecondsRealtime(0.4f);
+                }
+
+                if (buildTopple)
+                {
+                    BuildMode.Topple();
+                    var timeout = 20f;
+                    while (BuildMode.Busy && timeout > 0f)
+                    {
+                        timeout -= Time.unscaledDeltaTime;
+                        yield return null;
+                    }
+
+                    yield return new WaitForSecondsRealtime(0.6f);
+                }
+            }
+
+            if (push)
+            {
+                RequestPush();
+                yield return new WaitForSecondsRealtime(2.8f);
+            }
+
+            if (!string.IsNullOrEmpty(sheet) && Hud != null && Hud.Controller != null)
+            {
+                Hud.Controller.OpenSheetByName(sheet);
+                yield return new WaitForSecondsRealtime(0.5f);
+            }
+
+            if (shotWidth > 0 && shotHeight > 0)
+            {
+                yield return CaptureToTexture(shotPath, shotWidth, shotHeight);
+            }
+            else
+            {
+                var directory = Path.GetDirectoryName(shotPath);
+                if (!string.IsNullOrEmpty(directory) && !Directory.Exists(directory)) Directory.CreateDirectory(directory);
+                CaptureScreenshotViaReflection(shotPath);
+                yield return new WaitForSecondsRealtime(0.6f);
+                Debug.Log("GameLauncher: screenshot written " + shotPath);
+            }
+
+            Application.Quit(0);
+        }
+
+        private void SetupErrorCamera()
+        {
+            MainCamera = Camera.main;
+            if (MainCamera == null)
+            {
+                var cameraGo = new GameObject("ErrorCamera");
+                MainCamera = cameraGo.AddComponent<Camera>();
+                cameraGo.AddComponent<AudioListener>();
+            }
+
+            MainCamera.clearFlags = CameraClearFlags.SolidColor;
+            MainCamera.backgroundColor = new Color(0.1f, 0.1f, 0.12f);
+        }
+
+        public void SetPersistenceEnabled(bool enabled)
+        {
+            SaveStore = enabled ? new LocalSaveStore(Path.Combine(Application.persistentDataPath, "DominoRush")) : null;
+        }
+
+        private void CreateSession(uint seed)
+        {
+            Seed = seed;
+            SetPersistenceEnabled(true);
+            PrototypeSession loadedSession = null;
+            if (SaveStore != null)
+            {
+                var loaded = SaveStore.Load();
+                SaveWarning = loaded.warning;
+                if (!loaded.fresh && loaded.data != null)
+                {
+                    loadedSession = PrototypeSession.FromSave(Config, loaded.data);
+                    Seed = loadedSession.SeedValue != 0 ? loadedSession.SeedValue : seed;
+                }
+            }
+
+            Session = loadedSession ?? new PrototypeSession(Config, SeededRng.MixSeed(seed, 0));
+            Ftue.Reset();
+            Busy = false;
+            PromptKind = null;
+            PromptResult = null;
+            LastOutcomeText = string.Empty;
+            ShowInviteTeaser = false;
+            ShowFtueOverlay = false;
+            ShowWorldMap = false;
+            if (Session.TotalPushes > 0 && Session.FtueConsumed())
+            {
+                ShowInviteTeaser = Session.FtueProgress() >= 5 && !Session.FtueFinished;
+            }
+
+            Session.ApplyRegen();
+            if (Session.TryDailyGift())
+            {
+                SetBanner("Daily gift: +" + Config.dailies.giftPushes + " Push");
+            }
+
+            FtueStageKey = null;
+            UpdateFtueStage();
+        }
+
+        private void SetupScene()
+        {
+            var existingCamera = Camera.main;
+            if (existingCamera != null)
+            {
+                MainCamera = existingCamera;
+            }
+            else
+            {
+                var cameraGo = new GameObject("MainCamera");
+                cameraGo.tag = "MainCamera";
+                MainCamera = cameraGo.AddComponent<Camera>();
+            }
+
+            if (MainCamera.GetComponent<AudioListener>() == null) MainCamera.gameObject.AddComponent<AudioListener>();
+            MainCamera.clearFlags = CameraClearFlags.SolidColor;
+            MainCamera.backgroundColor = new Color(0.55f, 0.78f, 0.94f);
+            MainCamera.fieldOfView = 53f;
+            MainCamera.nearClipPlane = 0.1f;
+            MainCamera.farClipPlane = 120f;
+            MainCamera.allowHDR = true;
+            MainCamera.allowMSAA = true;
+
+            var light = FindFirstObjectByType<Light>();
+            if (light == null)
+            {
+                var lightGo = new GameObject("KeyLight");
+                light = lightGo.AddComponent<Light>();
+            }
+
+            light.type = LightType.Directional;
+            light.color = new Color(1f, 0.95f, 0.78f);
+            light.intensity = 1.65f;
+            light.shadows = LightShadows.Soft;
+            light.shadowStrength = 0.62f;
+            light.shadowBias = 0.05f;
+            light.shadowNormalBias = 0.4f;
+            light.transform.rotation = Quaternion.Euler(48f, -32f, 0f);
+            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
+            RenderSettings.ambientSkyColor = new Color(0.68f, 0.86f, 1f);
+            RenderSettings.ambientEquatorColor = new Color(0.86f, 0.9f, 0.72f);
+            RenderSettings.ambientGroundColor = new Color(0.6f, 0.56f, 0.42f);
+            RenderSettings.fog = false;
+            var skyShader = Shader.Find("DominoRush/SkyGradient");
+            if (skyShader != null)
+            {
+                var sky = new Material(skyShader);
+                if (sky.HasProperty("_TopColor")) sky.SetColor("_TopColor", new Color(0.05f, 0.45f, 0.98f));
+                if (sky.HasProperty("_HorizonColor")) sky.SetColor("_HorizonColor", new Color(0.66f, 0.93f, 1f));
+                if (sky.HasProperty("_BottomColor")) sky.SetColor("_BottomColor", new Color(0.08f, 0.55f, 0.95f));
+                if (sky.HasProperty("_SunColor")) sky.SetColor("_SunColor", new Color(1f, 0.9f, 0.6f));
+                if (sky.HasProperty("_SunIntensity")) sky.SetFloat("_SunIntensity", 6.5f);
+                RenderSettings.skybox = sky;
+                MainCamera.clearFlags = CameraClearFlags.Skybox;
+            }
+
+            World = GreyboxWorldBuilder.Build(Config);
+            CaptureAmbientHomes();
+
+            Rig = gameObject.AddComponent<CameraRig>();
+            var homePosition = new Vector3(0f, 12.4f, -13.5f);
+            var homeRotation = Quaternion.LookRotation(new Vector3(0f, 1.5f, 4.1f) - homePosition);
+            var focusPosition = new Vector3(0f, 7.2f, -6.9f);
+            var focusRotation = Quaternion.LookRotation(new Vector3(0f, 1.0f, 4.5f) - focusPosition);
+            Rig.Configure(MainCamera, homePosition, homeRotation, focusPosition, focusRotation);
+
+            AudioDirector = gameObject.AddComponent<AudioDirector>();
+            AudioDirector.Initialize(transform);
+            Director = gameObject.AddComponent<TumblePresentationDirector>();
+            Director.Configure(World, AudioDirector, Rig, this);
+            SetupPostProcessing();
+        }
+
+        public void PlayHudCoinStream(Vector3 worldPosition, int amount)
+        {
+            if (Hud == null || Hud.Controller == null || MainCamera == null) return;
+            var screen = MainCamera.WorldToScreenPoint(worldPosition);
+            if (screen.z < 0f) screen = new Vector3(Screen.width * 0.5f, Screen.height * 0.52f, 1f);
+            screen.x = Mathf.Clamp(screen.x, 48f, Screen.width - 48f);
+            screen.y = Mathf.Clamp(screen.y, Screen.height * 0.24f, Screen.height - 140f);
+            Hud.Controller.PlayHudCoinStream(screen, amount);
+        }
+
+        public void PlayHudCelebration(bool grand)
+        {
+            if (Hud != null && Hud.Controller != null) Hud.Controller.PlayHudCelebration(grand);
+        }
+
+        private void SetupPostProcessing()
+        {
+            if (MainCamera == null) return;
+            var desktop = Application.platform == RuntimePlatform.WindowsPlayer
+                || Application.platform == RuntimePlatform.WindowsEditor
+                || Application.platform == RuntimePlatform.OSXPlayer
+                || Application.platform == RuntimePlatform.OSXEditor
+                || Application.platform == RuntimePlatform.LinuxPlayer
+                || Application.platform == RuntimePlatform.LinuxEditor;
+            var camData = MainCamera.GetUniversalAdditionalCameraData();
+            if (camData == null) return;
+            camData.renderPostProcessing = true;
+            MainCamera.allowHDR = true;
+            camData.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing;
+            camData.antialiasingQuality = desktop ? AntialiasingQuality.High : AntialiasingQuality.Medium;
+
+            var volumeGo = new GameObject("PostFxVolume");
+            volumeGo.transform.SetParent(transform, false);
+            var volume = volumeGo.AddComponent<Volume>();
+            volume.isGlobal = true;
+            volume.priority = 20f;
+            var profile = ScriptableObject.CreateInstance<VolumeProfile>();
+            profile.name = "TumblePostFx";
+
+            var tone = profile.Add<Tonemapping>(true);
+            tone.mode.Override(TonemappingMode.Neutral);
+
+            var bloom = profile.Add<Bloom>(true);
+            bloom.threshold.Override(1.02f);
+            bloom.intensity.Override(0.42f);
+            bloom.scatter.Override(0.62f);
+            bloom.tint.Override(new Color(1f, 0.95f, 0.84f));
+
+            var color = profile.Add<ColorAdjustments>(true);
+            color.postExposure.Override(0.1f);
+            color.contrast.Override(14f);
+            color.saturation.Override(18f);
+
+            var vignette = profile.Add<Vignette>(true);
+            vignette.intensity.Override(0.16f);
+            vignette.smoothness.Override(0.5f);
+            vignette.color.Override(new Color(0.06f, 0.03f, 0.16f));
+
+            volume.sharedProfile = profile;
+        }
+
+        public void SelectLane(string lane)
+        {
+            if (Busy || Session == null) return;
+            if (Array.IndexOf(LaneIds.All, lane) < 0) return;
+            if (SelectedLane != lane && AudioDirector != null) AudioDirector.PlayUiClick();
+            SelectedLane = lane;
+        }
+
+        public void RequestPush()
+        {
+            if (Busy || Session == null) return;
+            if (AudioDirector != null) { AudioDirector.PlayUiClick(); AudioDirector.Haptic(HapticStrength.Light); }
+            Session.ApplyRegen();
+            if (Session.Pushes <= 0)
+            {
+                SetBanner("No pushes left. Next push in " + ProfileService.FormatTimer(Session.SecondsToNextPush()));
+                AudioDirector.PlayError();
+                return;
+            }
+
+            var hadPending = Session.HasPendingToken;
+            var result = Session.Push(SelectedLane);
+            if (!result.ok)
+            {
+                SetBanner(result.error ?? "Push refused");
+                AudioDirector.PlayError();
+                return;
+            }
+
+            CloseModals();
+            PromptKind = null;
+            PromptResult = null;
+            if (hadPending && Session.LastRaidResolution != null && Session.LastRaidResolution.targetId != null)
+            {
+                // The pending token was auto-resolved on the recommended target before this Push.
+            }
+
+            LastOutcomeText = result.outcome;
+            Ftue.Mark("first_push", Time.time);
+            if (result.outcome == TumbleOutcomes.Raid) Ftue.Mark("first_raid", Time.time);
+            if (result.outcome == TumbleOutcomes.Relic) Ftue.Mark("first_relic", Time.time);
+            Busy = true;
+            BusyCompleted = false;
+            Director.Play(result, OnPushSettled);
+            UpdateFtueStage();
+        }
+
+        public void RequestSkip()
+        {
+            if (!Busy || Director == null) return;
+            if (AudioDirector != null) AudioDirector.PlayUiClick();
+            Director.Skip();
+        }
+
+        private void OnPushSettled(TumbleResult result)
+        {
+            Busy = false;
+            BusyCompleted = true;
+            RefreshWorld();
+            SaveNow();
+            UpdateFtueStage();
+            if (Ftue.IsCoreLoopComplete && !ShowInviteTeaser && !Session.FtueFinished)
+            {
+                ShowInviteTeaser = true;
+            }
+        }
+
+        public void RequestUpgradeLandmark(int index)
+        {
+            if (Busy || Session == null) return;
+            var landmarkName = index >= 0 && index < Session.Kingdom.Landmarks.Count ? Session.Kingdom.Landmarks[index].name : "Landmark";
+            var worldBefore = Session.Kingdom.WorldId;
+            var result = Session.TryUpgradeLandmark(index);
+            if (!result.ok)
+            {
+                SetBanner(result.error == "NotEnoughCurrency" ? "Not enough coins for " + landmarkName : "Cannot build " + landmarkName);
+                AudioDirector.PlayError();
+                return;
+            }
+
+            Ftue.Mark("first_upgrade", Time.time);
+            if (Rig != null) Rig.SetShot(CameraShot.Upgrade);
+            var upgradeVfx = Director != null ? Director.GetComponent<VfxDirector>() : null;
+            if (upgradeVfx != null && World != null && result.landmarkIndex >= 0 && result.landmarkIndex < World.landmarks.Count)
+            {
+                var anchor = World.landmarks[result.landmarkIndex].anchor;
+                upgradeVfx.UpgradeBurst(anchor != null ? anchor.position : World.root.position + Vector3.up * 1.5f, result.worldCompleted || result.landmarkCompleted);
+            }
+
+            if (result.worldCompleted && upgradeVfx != null && World != null && World.root != null)
+            {
+                upgradeVfx.Fireworks(World.root.position + new Vector3(0f, 4.2f, 2f));
+            }
+            if (result.repaired)
+            {
+                AudioDirector.PlayBuildTap();
+                AudioDirector.PlayUpgrade();
+                AudioDirector.Haptic(HapticStrength.Light);
+                SetBanner("Repaired " + landmarkName + "! Rebuild reward +" + Config.incoming.rebuildRewardCoins);
+            }
+            else if (result.worldCompleted)
+            {
+                AudioDirector.PlayWorldComplete();
+                AudioDirector.Haptic(HapticStrength.Heavy);
+                if (Rig != null) Rig.SetShot(CameraShot.WorldComplete);
+                ShowWorldBeacon();
+                var completedWorldName = Session.Kingdom.WorldName;
+                Session.AdvanceWorldIfComplete();
+                if (Session.Kingdom.WorldId != worldBefore)
+                {
+                    SetBanner(completedWorldName + " complete! " + Session.Kingdom.WorldName + " unlocked!");
+                }
+                else
+                {
+                    SetBanner(completedWorldName + " complete! More worlds are coming soon.");
+                }
+            }
+            else if (result.landmarkCompleted)
+            {
+                AudioDirector.PlayJackpot();
+                AudioDirector.Haptic(HapticStrength.Medium);
+                SetBanner(landmarkName + " is now GRAND!");
+            }
+            else
+            {
+                AudioDirector.PlayBuildTap();
+                AudioDirector.PlayUpgrade();
+                AudioDirector.Haptic(HapticStrength.Light);
+                SetBanner(landmarkName + " upgraded: step " + result.newStep + "/" + Config.design.upgradeStepsPerLandmark);
+            }
+
+            RefreshWorld();
+            StartCoroutine(PopLandmark(result.landmarkIndex));
+            SaveNow();
+            UpdateFtueStage();
+        }
+
+        public void RequestIncomingWreck()
+        {
+            if (Busy || Session == null) return;
+            var result = Session.SimulateIncomingWreck();
+            RefreshWorld();
+            if (result.blocked)
+            {
+                AudioDirector.PlayShield();
+                AudioDirector.Haptic(HapticStrength.Light);
+                SetBanner("Shield blocked a Sparring wreck! Revenge bonus ready for 12h.");
+            }
+            else if (result.ok && result.landmarkIndex >= 0)
+            {
+                AudioDirector.PlayWreck();
+                AudioDirector.PlayShieldBreak();
+                AudioDirector.Haptic(HapticStrength.Medium);
+                SetBanner("A Sparring wreck damaged " + Session.Kingdom.Landmarks[result.landmarkIndex].name + ". Tap it to repair. Revenge is ready!");
+            }
+
+            SaveNow();
+        }
+
+        public void ResolvePendingTarget(string targetId)
+        {
+            if (Busy || Session == null || !Session.HasPendingToken) return;
+            if (Session.PendingTokenKind == "raid")
+            {
+                var launch = Session.ResolveRaid(targetId);
+                if (!launch.ok)
+                {
+                    SetBanner(launch.error ?? "Raid refused");
+                    AudioDirector.PlayError();
+                    return;
+                }
+
+                AudioDirector.PlayRaid();
+                AudioDirector.PlayCoin();
+                AudioDirector.Haptic(HapticStrength.Medium);
+                SetBanner("Raid committed against " + launch.targetId + " (Sparring): +" + launch.stolen + " coins" + (launch.revenge ? " (revenge bonus +" + launch.bonusCoins + ")" : string.Empty));
+            }
+            else if (Session.PendingTokenKind == "wreck")
+            {
+                var wreck = Session.ResolveWreck(targetId);
+                if (!wreck.ok)
+                {
+                    SetBanner(wreck.error ?? "Wreck refused");
+                    AudioDirector.PlayError();
+                    return;
+                }
+
+                AudioDirector.PlayWreck();
+                AudioDirector.Haptic(HapticStrength.Medium);
+                SetBanner(wreck.shieldBroken ? "Wreck committed: Sparring shield broken" : "Wreck committed: Sparring landmark damaged");
+            }
+
+            PromptKind = null;
+            PromptResult = null;
+            RefreshWorld();
+            SaveNow();
+            UpdateFtueStage();
+        }
+
+        public void ConfirmPrompt()
+        {
+            if (PromptKind == null && !Session.HasPendingToken) return;
+            ResolvePendingTarget(null);
+        }
+
+        public void DismissPrompt()
+        {
+            PromptKind = null;
+            PromptResult = null;
+        }
+
+        public void DismissFtueOverlay()
+        {
+            ShowFtueOverlay = false;
+            FtueStageKey = null;
+            if (Session != null) Session.MarkFtueFinished();
+            SaveNow();
+        }
+
+        public void AcknowledgeFtueStage()
+        {
+            ShowFtueOverlay = false;
+            ftueAcknowledgedStage = FtueStageKey;
+        }
+
+        public void RequestReset()
+        {
+            if (Config == null) return;
+            if (BuildMode != null && BuildMode.Active) BuildMode.Close();
+            if (Director != null)
+            {
+                Director.StopAllCoroutines();
+                Director.ResetDominoes();
+                Busy = false;
+            }
+
+            if (SaveStore != null && File.Exists(SaveStore.FilePath))
+            {
+                try { File.Delete(SaveStore.FilePath); } catch { }
+            }
+
+            if (SaveStore == null) SetPersistenceEnabled(true);
+            Session = new PrototypeSession(Config, SeededRng.MixSeed(DefaultSeed, 0));
+            Session.ApplyRegen();
+            Seed = DefaultSeed;
+            Ftue.Reset();
+            PromptKind = null;
+            PromptResult = null;
+            ShowRaid = ShowAlbum = ShowEvents = ShowSettings = false;
+            Banner = string.Empty;
+            RefreshWorld();
+            if (Hud != null) Hud.NotifyReset();
+            SetBanner("Fresh session ready: Rocco is waiting for the first Push.");
+            SaveNow();
+        }
+
+        public void RequestDailyCycle()
+        {
+            if (Busy || Session == null) return;
+            Session.ApplyDailyGrants();
+            RefreshWorld();
+            SaveNow();
+            SetBanner("Daily cycle applied: +" + (Config.daily.questsEventsCoins + Config.daily.giftsCoins + Config.daily.adsCoins) + " coins, Sparring vaults accrued, pushes refilled.");
+        }
+
+        public void SaveNow()
+        {
+            if (SaveStore == null || Session == null) return;
+            try
+            {
+                SaveStore.Save(Session.CaptureState());
+            }
+            catch (Exception error)
+            {
+                SaveWarning = error.Message;
+            }
+        }
+
+        public void CloseModals()
+        {
+            ShowRaid = false;
+            ShowAlbum = false;
+            ShowEvents = false;
+            ShowSettings = false;
+            ShowWorldMap = false;
+            if (Hud != null) Hud.CloseSheet();
+        }
+
+        public void CloseAllPanels()
+        {
+            CloseModals();
+            ShowDev = false;
+        }
+
+        public string DebugSnapshot()
+        {
+            if (Session == null || Config == null) return "no session";
+            var inactive = 0;
+            foreach (var slot in Session.Events.Slots(Session.Clock())) if (!slot.active) inactive++;
+            return "config " + Config.configVersion + " | seed " + Seed + " | rev " + Session.Revision + " | total pushes " + Session.TotalPushes +
+                   "\nwallet " + Session.Coins + "c | faucets T" + Session.FaucetTumble + " R" + Session.FaucetRaid + " Q" + Session.FaucetQuestsEvents + " G" + Session.FaucetGiftsAds +
+                   " | sinks " + Session.SinkCoins + " | delta " + Session.Reconcile() +
+                   "\npush " + Session.Pushes + "/" + Config.pushes.capacity + " next " + ProfileService.FormatTimer(Session.SecondsToNextPush()) +
+                   " | charge " + Session.Charge + "/" + Session.ChargeMax + " | charged pushes " + Session.ChargedPushes + " big " + Session.ChargedBigMoments +
+                   " | shields " + Session.Shields + "/" + Config.shields.cap +
+                   "\nlevel " + Session.Level + " xp " + Session.XP + " | cards " + Session.Album.UniqueCards + "/" + Session.Album.LiveCards + " dust " + Session.Album.Dust +
+                   " | pass tier " + Session.Pass.Tier + " xp " + Session.Pass.Xp +
+                   "\nworld " + Session.Kingdom.WorldName + " (" + (Session.Kingdom.WorldIndex + 1) + "/" + Config.worlds.Length + ") | landmarks " + Session.Kingdom.CompletedLandmarks +
+                   " | raids " + Session.RaidsLaunched + " | wrecks " + (Session.WreckShieldBreaks + Session.WreckDamages) +
+                   " | events inactive " + inactive +
+                   "\nftue " + Ftue.Summary() + " | last " + (LastOutcomeText.Length > 0 ? LastOutcomeText : "-") + " | replay " + (Session.LastResult != null ? Session.LastResult.replayHash : "-");
+        }
+
+        public void SetBanner(string text)
+        {
+            Banner = text ?? string.Empty;
+            BannerTime = Time.time;
+        }
+
+        public void ShowPrompt(string kind, TumbleResult result)
+        {
+            PromptKind = kind;
+            PromptResult = result;
+            if (Session != null && Session.HasPendingToken) ShowFtueOverlay = false;
+        }
+
+        public LandmarkProgress LandmarkAt(int index)
+        {
+            if (Session == null || index < 0 || index >= Session.Kingdom.Landmarks.Count) return null;
+            return Session.Kingdom.Landmarks[index];
+        }
+
+        public string NextGoalText()
+        {
+            if (Session == null) return string.Empty;
+            var index = -1;
+            var bestCost = int.MaxValue;
+            for (var i = 0; i < Session.Kingdom.Landmarks.Count; i++)
+            {
+                var landmark = Session.Kingdom.Landmarks[i];
+                if (landmark.damaged)
+                {
+                    return "Repair " + landmark.name + " (" + Config.incoming.repairCoins + "c)";
+                }
+
+                if (landmark.step >= landmark.steps.Length) continue;
+                var cost = landmark.steps[landmark.step];
+                if (cost < bestCost)
+                {
+                    bestCost = cost;
+                    index = i;
+                }
+            }
+
+            if (index < 0) return Session.Kingdom.WorldName + " complete";
+            var target = Session.Kingdom.Landmarks[index];
+            var nextCost = target.steps[target.step];
+            return target.name + " " + nextCost + "c (" + Mathf.Max(0, nextCost - Session.Coins) + "c to go)";
+        }
+
+        public void UpdateFtueStage()
+        {
+            if (Session == null || Config.ftue == null || Config.ftue.stages == null) return;
+            var progress = Session.FtueProgress();
+            if (Session.FtueFinished || progress >= 5)
+            {
+                ShowFtueOverlay = false;
+                return;
+            }
+
+            var stageIndex = Mathf.Clamp(progress, 0, Config.ftue.stages.Length - 1);
+            if (Session.HasPendingToken && progress == 2) stageIndex = 2;
+            var stage = Config.ftue.stages[stageIndex];
+            if (stage == null) return;
+            if (FtueStageKey != stage.key)
+            {
+                FtueStageKey = stage.key;
+                FtueStageTitle = stage.title;
+                FtueStageBubble = stage.bubble;
+                if (progress > 0 && stage.key != ftueAcknowledgedStage) ShowFtueOverlay = true;
+            }
+        }
+
+        private void RefreshWorld()
+        {
+            if (World == null || Session == null) return;
+            if (World.themeWorldIndex != Session.Kingdom.WorldIndex)
+            {
+                GreyboxWorldBuilder.ApplyWorldTheme(World, Config, Session.Kingdom.WorldIndex);
+            }
+
+            for (var i = 0; i < World.landmarks.Count && i < Session.Kingdom.Landmarks.Count; i++)
+            {
+                var landmark = Session.Kingdom.Landmarks[i];
+                GreyboxWorldBuilder.ApplyLandmarkState(World.landmarks[i], landmark.step, landmark.damaged);
+            }
+
+            if (World.playerShieldRing != null) World.playerShieldRing.SetActive(Session.Shields > 0);
+        }
+
+        private void ShowWorldBeacon()
+        {
+            if (World != null && World.beacon != null)
+            {
+                World.beacon.SetActive(true);
+                StartCoroutine(HideBeaconAfter(7f));
+            }
+        }
+
+        private System.Collections.IEnumerator HideBeaconAfter(float seconds)
+        {
+            yield return new WaitForSeconds(seconds);
+            HideBeacon();
+        }
+
+        public void HideBeacon()
+        {
+            if (World != null && World.beacon != null) World.beacon.SetActive(false);
+        }
+
+        private IEnumerator PopLandmark(int index)
+        {
+            if (World == null || index < 0 || index >= World.landmarks.Count) yield break;
+            var root = World.landmarks[index].root.transform;
+            var baseScale = Vector3.one;
+            var elapsed = 0f;
+            var duration = 0.28f;
+            while (elapsed < duration)
+            {
+                elapsed += Time.deltaTime;
+                var k = Mathf.Clamp01(elapsed / duration);
+                var scale = 1f + (Mathf.Sin(k * Mathf.PI) * 0.12f);
+                root.localScale = baseScale * scale;
+                yield return null;
+            }
+
+            root.localScale = baseScale;
+        }
+
+        private void CaptureAmbientHomes()
+        {
+            cloudHomes.Clear();
+            butterflyHomes.Clear();
+            floaterHomes.Clear();
+            smokeHomes.Clear();
+            if (World == null) return;
+            foreach (var cloud in World.clouds) cloudHomes.Add(cloud.localPosition);
+            foreach (var butterfly in World.butterflies) butterflyHomes.Add(butterfly.localPosition);
+            foreach (var floater in World.floaters) floaterHomes.Add(floater.localPosition);
+            foreach (var smoke in World.smokePuffs) smokeHomes.Add(smoke.localPosition);
+        }
+
+        private void AnimateAmbientLife()
+        {
+            if (World == null) return;
+            var t = Time.time;
+            var reduced = DominoRush.Core.Accessibility.AccessibilitySettings.ReducedMotion;
+            for (var i = 0; i < World.clouds.Count && i < cloudHomes.Count; i++)
+            {
+                var cloud = World.clouds[i];
+                if (cloud == null) continue;
+                cloud.localPosition = cloudHomes[i] + new Vector3(Mathf.Sin((t * 0.07f) + i * 1.7f) * 1.6f, 0f, 0f);
+            }
+
+            for (var i = 0; i < World.floaters.Count && i < floaterHomes.Count; i++)
+            {
+                var floater = World.floaters[i];
+                if (floater == null) continue;
+                var bob = reduced ? 0f : Mathf.Sin(t * 0.9f + i * 1.3f) * 0.38f;
+                floater.localPosition = floaterHomes[i] + new Vector3(0f, bob, 0f);
+                floater.localRotation = Quaternion.Euler(0f, reduced ? 0f : Mathf.Sin(t * 0.5f + i) * 10f, reduced ? 0f : Mathf.Sin(t * 0.7f + i * 2f) * 5f);
+            }
+
+            for (var i = 0; i < World.smokePuffs.Count && i < smokeHomes.Count; i++)
+            {
+                var puff = World.smokePuffs[i];
+                if (puff == null) continue;
+                var cycle = reduced ? 0.45f : Mathf.Repeat((t * 0.28f) + i * 0.27f, 1f);
+                puff.localPosition = smokeHomes[i] + new Vector3(Mathf.Sin(t * 0.9f + i) * 0.14f * cycle, cycle * 1.15f, 0f);
+                var sc = 0.35f + cycle * 1.5f;
+                puff.localScale = new Vector3(0.28f * sc, 0.24f * sc, 0.28f * sc);
+            }
+
+            if (reduced) return;
+            for (var i = 0; i < World.butterflies.Count && i < butterflyHomes.Count; i++)
+            {
+                var butterfly = World.butterflies[i];
+                if (butterfly == null) continue;
+                var home = butterflyHomes[i];
+                butterfly.localPosition = home + new Vector3(Mathf.Sin(t * 1.4f + i * 1.9f) * 0.95f, Mathf.Sin(t * 2.2f + i * 0.7f) * 0.32f, Mathf.Cos(t * 1.1f + i * 1.3f) * 0.75f);
+                butterfly.localRotation = Quaternion.Euler(0f, t * 160f + i * 40f, Mathf.Sin(t * 9f + i) * 18f);
+            }
+        }
+
+        private void Update()
+        {
+            if (World == null) return;
+            var dt = Time.deltaTime;
+            var spin = dt * 40f;
+            for (var i = 0; i < World.landmarks.Count; i++)
+            {
+                var view = World.landmarks[i];
+                if (view.emblem != null && view.emblem.activeSelf && view.shownStep >= view.blocks.Length)
+                {
+                    view.emblem.transform.Rotate(0f, spin, 0f, Space.World);
+                }
+
+                if (view.spinner != null && view.spinner.gameObject.activeInHierarchy)
+                {
+                    view.spinner.Rotate(view.spinAxis, dt * view.spinSpeed, Space.Self);
+                }
+            }
+
+            AnimateAmbientLife();
+            if (!DominoRush.Core.Accessibility.AccessibilitySettings.ReducedMotion) AnimateRocco(dt);
+        }
+
+        private void AnimateRocco(float dt)
+        {
+            var t = Time.time;
+            if (World.roccoHead != null) World.roccoHead.localRotation = Quaternion.Euler(Mathf.Sin(t * 1.4f) * 3f, Mathf.Sin(t * 0.7f) * 5f, 0f);
+            if (World.roccoTail != null) World.roccoTail.localRotation = Quaternion.Euler(-38f + Mathf.Sin(t * 1.7f) * 4f, Mathf.Sin(t * 2.2f) * 16f, 0f);
+            if (World.roccoEarLeft != null) World.roccoEarLeft.localRotation = Quaternion.Euler(0f, 0f, Mathf.Sin(t * 2.6f) * 7f);
+            if (World.roccoEarRight != null) World.roccoEarRight.localRotation = Quaternion.Euler(0f, 0f, -Mathf.Sin(t * 2.3f + 0.7f) * 7f);
+            var wave = Mathf.Sin(t * 1.8f) * 5f;
+            if (World.roccoArmLeft != null) World.roccoArmLeft.localRotation = Quaternion.Euler(wave, 0f, 28f + Mathf.Sin(t * 1.6f) * 4f);
+            if (World.roccoArmRight != null) World.roccoArmRight.localRotation = Quaternion.Euler(-wave, 0f, -28f - Mathf.Sin(t * 1.5f + 0.4f) * 4f);
+        }
+    }
+}
