@@ -132,7 +132,7 @@ namespace DominoRush.Core.Boot
 
             var palette = CreatePalette();
 
-            var groundColor = new Color(0.33f, 0.8f, 0.28f);
+            var groundColor = new Color(0.46f, 0.74f, 0.36f);
             var beachColor = new Color(1f, 0.88f, 0.58f);
             world.groundMaterial = MakeMaterial(groundColor, 0f, 0.32f);
             world.beachMaterial = MakeMaterial(beachColor, 0f, 0.3f);
@@ -160,6 +160,9 @@ namespace DominoRush.Core.Boot
                 Part(root, PrimitiveType.Cylinder, "StepTile_" + i, new Vector3(x, 0.035f, z), new Vector3(0.92f, 0.02f, 0.72f), tileColors[i % tileColors.Length], new Vector3(0f, (i * 37f) % 60f - 30f, 0f));
             }
 
+            var ivory = MakeMaterial(new Color(1f, 0.97f, 0.9f), 0.12f, 0.85f);
+            var ebony = MakeMaterial(new Color(0.09f, 0.08f, 0.1f), 0.2f, 0.9f);
+            var bands = new[] { palette.orange, palette.sky, palette.pink, palette.mint };
             var count = 48;
             for (var i = 0; i < count; i++)
             {
@@ -178,11 +181,21 @@ namespace DominoRush.Core.Boot
                 }
 
                 pivot.rotation = Quaternion.LookRotation(dir);
-                var body = AddPrimitive(pivot, PrimitiveType.Cube, "Body", new Vector3(0f, 0.42f, 0f), new Vector3(0.38f, 0.84f, 0.14f), (i % 2 == 0) ? palette.wood : palette.cream);
-                if (i % 4 == 0) body.GetComponent<Renderer>().sharedMaterial = palette.gold;
-                AddPrimitive(body.transform, PrimitiveType.Cube, "Band", new Vector3(0f, 0.03f, 0f), new Vector3(0.82f, 0.06f, 1.05f), palette.dark);
-                AddPrimitive(body.transform, PrimitiveType.Sphere, "PipA", new Vector3(0f, 0.24f, 0.52f), new Vector3(0.08f, 0.08f, 0.06f), palette.dark);
-                AddPrimitive(body.transform, PrimitiveType.Sphere, "PipB", new Vector3(0f, -0.24f, 0.52f), new Vector3(0.08f, 0.08f, 0.06f), palette.dark);
+                pivot.localScale = Vector3.one * 1.3f;
+                // Glossy ivory tiles with a coloured centre band and pips on both faces, so the row reads as
+                // dominoes from the camera side too. Every fourth stone stays gold.
+                // Each stone is a real domino tile: two halves split by a band, with its own pip count (0-6) on each half.
+                // Every fourth stone is gold and every fifth is ebony with ivory pips, so the row never repeats visibly.
+                var gold = i % 4 == 0;
+                var ebonyStone = !gold && i % 5 == 0;
+                var body = AddPrimitive(pivot, PrimitiveType.Cube, "Body", new Vector3(0f, 0.42f, 0f), new Vector3(0.38f, 0.84f, 0.14f), gold ? palette.gold : (ebonyStone ? ebony : ivory));
+                AddPrimitive(body.transform, PrimitiveType.Cube, "Band", new Vector3(0f, 0f, 0f), new Vector3(0.84f, 0.05f, 1.08f), gold ? palette.dark : bands[i % bands.Length]);
+                var pipMaterial = ebonyStone ? ivory : palette.dark;
+                for (var face = -1; face <= 1; face += 2)
+                {
+                    AddPips(body.transform, (i * 5 + 3) % 7, 0.25f, face * 0.52f, pipMaterial);
+                    AddPips(body.transform, (i * 3 + 1) % 7, -0.25f, face * 0.52f, pipMaterial);
+                }
                 domino.pivot = pivot;
                 domino.body = body.transform;
                 domino.restRotation = pivot.rotation;
@@ -246,7 +259,7 @@ namespace DominoRush.Core.Boot
 
             var ground = new[]
             {
-                new Color(0.36f, 0.75f, 0.3f),
+                new Color(0.46f, 0.74f, 0.36f),
                 new Color(0.32f, 0.84f, 0.56f),
                 new Color(0.2f, 0.24f, 0.42f),
                 new Color(0.58f, 0.86f, 0.54f),
@@ -1637,6 +1650,24 @@ namespace DominoRush.Core.Boot
             if (material.HasProperty("_FoamColor")) material.SetColor("_FoamColor", foam);
         }
 
+        // Standard domino pip layouts on one half of a face (local body space, half centred at centreY).
+        private static void AddPips(Transform body, int value, float centreY, float z, Material material)
+        {
+            const float dx = 0.25f;
+            const float dy = 0.13f;
+            for (var slot = 0; slot < 7; slot++)
+            {
+                // Slots: 0 centre, 1-2 one diagonal, 3-4 the other diagonal, 5-6 the middle sides.
+                var on = slot == 0 ? value % 2 == 1 : slot <= 2 ? value >= 2 : slot <= 4 ? value >= 4 : value == 6;
+                if (!on) continue;
+                var x = slot == 0 ? 0f : (slot == 1 || slot == 3 || slot == 5 ? -dx : dx);
+                var y = slot == 0 || slot >= 5 ? 0f : (slot == 1 || slot == 4 ? dy : -dy);
+                var pip = AddPrimitive(body, PrimitiveType.Sphere, "Pip", new Vector3(x, centreY + y, z), new Vector3(0.17f, 0.077f, 0.08f), material);
+                // Hundreds of tiny pips in the shadow pass cost a lot on phones and add nothing visible.
+                pip.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
+        }
+
         public static Material MakeMaterial(Color color, float metallic = 0f, float smoothness = 0.3f, bool emissive = false)
         {
             var shader = Shader.Find("DominoRush/ToonDiorama");
@@ -1654,7 +1685,7 @@ namespace DominoRush.Core.Boot
                 material.SetFloat("_ShadowStrength", 0.42f);
             }
 
-            if (material.HasProperty("_AmbientStrength")) material.SetFloat("_AmbientStrength", 1.0f);
+            if (material.HasProperty("_AmbientStrength")) material.SetFloat("_AmbientStrength", 0.45f);
             if (material.HasProperty("_SpecStrength"))
             {
                 var gloss = metallic > 0.05f ? Mathf.Clamp(0.48f + (metallic * 1.05f), 0f, 1.8f) : 0.14f + (Mathf.Clamp01(smoothness) * 0.55f);
@@ -1673,7 +1704,7 @@ namespace DominoRush.Core.Boot
             {
                 material.EnableKeyword("_EMISSION");
                 material.SetColor("_EmissionColor", color * 1.4f);
-                if (material.HasProperty("_EmissionStrength")) material.SetFloat("_EmissionStrength", 1.5f);
+                if (material.HasProperty("_EmissionStrength")) material.SetFloat("_EmissionStrength", 0.5f); // higher values bloom into white blobs that hide the stones
             }
 
             return material;

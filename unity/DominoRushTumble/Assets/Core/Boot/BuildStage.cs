@@ -131,7 +131,7 @@ namespace DominoRush.Core.Boot
                 }
                 else if (node.Kind == BuildNodeKinds.Finish)
                 {
-                    GreyboxWorldBuilder.AddPrimitive(root, PrimitiveType.Sphere, "FinishStar", p + new Vector3(0f, 0.42f, 0f), new Vector3(0.36f, 0.36f, 0.36f), finishMat);
+                    GreyboxWorldBuilder.AddPrimitive(root, PrimitiveType.Sphere, "FinishStar", p + new Vector3(0f, 0.3f, 0f), new Vector3(0.24f, 0.24f, 0.24f), finishMat);
                 }
             }
 
@@ -147,7 +147,7 @@ namespace DominoRush.Core.Boot
                 GreyboxWorldBuilder.AddPrimitive(root, PrimitiveType.Cylinder, "SlotRim_" + edge.Slot, p + new Vector3(0f, -0.012f, 0f), new Vector3(0.9f, 0.025f, 0.9f), GreyboxWorldBuilder.MakeMaterial(new Color(1f, 0.82f, 0.32f), 0f, 0.5f));
                 if (isGem)
                 {
-                    var gem = GreyboxWorldBuilder.AddPrimitive(root, PrimitiveType.Cube, "GemMarker_" + edge.Slot, p + new Vector3(0f, 0.95f, 0f), new Vector3(0.32f, 0.42f, 0.32f), gemMat);
+                    var gem = GreyboxWorldBuilder.AddPrimitive(root, PrimitiveType.Cube, "GemMarker_" + edge.Slot, p + new Vector3(0f, 1.45f, 0f), new Vector3(0.22f, 0.3f, 0.22f), gemMat);
                     gem.transform.localRotation = Quaternion.Euler(0f, 45f, 45f);
                     gems[edge.Slot] = gem;
                 }
@@ -194,7 +194,7 @@ namespace DominoRush.Core.Boot
             {
                 if (pair.Value != null)
                 {
-                    pair.Value.transform.localPosition = new Vector3(pair.Value.transform.localPosition.x, 0.95f + Mathf.Sin(time * 2.2f + pair.Key) * 0.08f, pair.Value.transform.localPosition.z);
+                    pair.Value.transform.localPosition = new Vector3(pair.Value.transform.localPosition.x, 1.45f + Mathf.Sin(time * 2.2f + pair.Key) * 0.08f, pair.Value.transform.localPosition.z);
                     pair.Value.transform.localRotation = Quaternion.Euler(0f, time * 70f + pair.Key * 30f, 45f);
                 }
             }
@@ -225,8 +225,9 @@ namespace DominoRush.Core.Boot
             pivot.SetParent(root, false);
             pivot.position = p;
             pivot.rotation = Quaternion.LookRotation(dir, Vector3.up);
-            var model = BuildStoneModel(pivot, stoneId);
-            model.localPosition = new Vector3(0f, 0.02f, 0f);
+            // BuildStoneModel returns the pivot itself: moving its result used to drag every stone to the origin.
+            BuildStoneModel(pivot, stoneId);
+            pivot.localScale = new Vector3(1.15f, 1f, 1.1f); // big enough to read from the build camera
             stonePivots[slot] = pivot;
             standRotations[slot] = pivot.rotation;
             fallRotations[slot] = pivot.rotation * Quaternion.Euler(82f, 0f, 0f);
@@ -266,7 +267,20 @@ namespace DominoRush.Core.Boot
                 yield return null;
             }
 
-            pivot.rotation = to;
+            // Short damped rebound so the stone lands with weight instead of stopping dead.
+            if (!DominoRush.Core.Accessibility.AccessibilitySettings.ReducedMotion)
+            {
+                var after = 0f;
+                while (after < 0.24f && pivot != null)
+                {
+                    after += Time.deltaTime;
+                    var lift = 0.1f * Mathf.Exp(-after * 16f) * Mathf.Abs(Mathf.Sin(after * 30f));
+                    pivot.rotation = Quaternion.Slerp(from, to, 1f - lift);
+                    yield return null;
+                }
+            }
+
+            if (pivot != null) pivot.rotation = to;
         }
 
         public void ToppleInstant(int slot)
@@ -381,14 +395,20 @@ namespace DominoRush.Core.Boot
 
         public static Transform BuildStoneModel(Transform parent, string stoneId)
         {
-            var main = GreyboxWorldBuilder.MakeMaterial(StoneColor(stoneId), 0f, 0.45f);
-            var accent = GreyboxWorldBuilder.MakeMaterial(new Color(1f, 0.97f, 0.88f), 0.3f, 0.6f, true);
+            var main = GreyboxWorldBuilder.MakeMaterial(StoneColor(stoneId), 0f, 0.6f);
+            // The camera sees the unlit back of each stone: keep its identity colour true there.
+            if (main.HasProperty("_ShadowStrength")) main.SetFloat("_ShadowStrength", 0.1f);
+            if (main.HasProperty("_AmbientStrength")) main.SetFloat("_AmbientStrength", 0.9f);
+            // Not emissive: a glowing accent blooms into a white blob that hides the stone.
+            var accent = GreyboxWorldBuilder.MakeMaterial(new Color(1f, 0.97f, 0.88f), 0.3f, 0.6f);
             var dark = GreyboxWorldBuilder.MakeMaterial(new Color(0.2f, 0.15f, 0.12f), 0f, 0.35f);
             var isHeavy = stoneId == BuildStones.Heavy;
             var width = isHeavy ? 0.62f : 0.52f;
             var height = isHeavy ? 0.78f : 0.84f;
             var depth = isHeavy ? 0.3f : 0.22f;
             var body = GreyboxWorldBuilder.AddPrimitive(parent, PrimitiveType.Cube, "Body", new Vector3(0f, 0.02f + height * 0.5f, 0f), new Vector3(width, height, depth), main);
+            // Pale cap: the build camera looks down on the stones, so the top edge carries the trim.
+            GreyboxWorldBuilder.AddPrimitive(parent, PrimitiveType.Cube, "Cap", new Vector3(0f, 0.02f + height - 0.035f, 0f), new Vector3(width * 1.06f, 0.07f, depth * 1.1f), accent);
             // Edge studs: colourblind-safe silhouette detail on both sides.
             GreyboxWorldBuilder.AddPrimitive(parent, PrimitiveType.Sphere, "StudL", new Vector3(-width * 0.52f, 0.2f, 0f), new Vector3(0.12f, 0.12f, 0.12f), accent);
             GreyboxWorldBuilder.AddPrimitive(parent, PrimitiveType.Sphere, "StudR", new Vector3(width * 0.52f, 0.2f, 0f), new Vector3(0.12f, 0.12f, 0.12f), accent);
@@ -447,6 +467,18 @@ namespace DominoRush.Core.Boot
                 default:
                     GreyboxWorldBuilder.AddPrimitive(parent, PrimitiveType.Sphere, "Emblem", new Vector3(0f, 0.52f, emblemZ), new Vector3(0.2f, 0.2f, 0.08f), accent);
                     break;
+            }
+
+            // The build camera looks at the back of each stone, so mirror the emblem onto that face too.
+            for (var i = parent.childCount - 1; i >= 0; i--)
+            {
+                var child = parent.GetChild(i);
+                if (child.localPosition.z < 0.05f) continue;
+                var copy = Object.Instantiate(child.gameObject, parent).transform;
+                copy.name = child.name + "Back";
+                copy.localPosition = new Vector3(-child.localPosition.x, child.localPosition.y, -child.localPosition.z);
+                var e = child.localRotation.eulerAngles;
+                copy.localRotation = Quaternion.Euler(e.x, e.y, -e.z);
             }
 
             return parent;

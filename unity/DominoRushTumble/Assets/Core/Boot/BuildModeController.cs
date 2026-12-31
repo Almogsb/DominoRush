@@ -7,6 +7,7 @@ using DominoRush.Core.UI;
 using DominoRush.Features.Build;
 using UnityEngine;
 using UnityEngine.UI;
+using Text = DominoRush.Core.UI.UiLabel;
 
 namespace DominoRush.Core.Boot
 {
@@ -189,11 +190,33 @@ namespace DominoRush.Core.Boot
         {
             var cam = game.MainCamera;
             if (cam == null) return;
-            var height = currentLevel != null ? 5.6f : 6.4f;
-            var pos = new Vector3(0.62f, height, -6.6f);
-            cam.transform.position = pos;
-            cam.transform.rotation = Quaternion.LookRotation(new Vector3(0.62f, 0.7f, 0.55f) - pos);
             cam.fieldOfView = 54f;
+            if (currentLevel == null || currentLevel.Nodes.Count == 0)
+            {
+                var far = new Vector3(0.62f, 6.4f, -6.6f);
+                cam.transform.position = far;
+                cam.transform.rotation = Quaternion.LookRotation(new Vector3(0.62f, 0.7f, 0.55f) - far);
+                return;
+            }
+
+            // Frame this level's own board: a steep, close view keeps every slot apart on screen
+            // and leaves the top bar and the stone tray clear.
+            var min = new Vector3(float.MaxValue, 0f, float.MaxValue);
+            var max = new Vector3(float.MinValue, 0f, float.MinValue);
+            foreach (var node in currentLevel.Nodes)
+            {
+                var p = BuildStage.NodeWorld(currentLevel, node);
+                min = Vector3.Min(min, p);
+                max = Vector3.Max(max, p);
+            }
+
+            var centerX = (min.x + max.x) * 0.5f;
+            var centerZ = (min.z + max.z) * 0.5f;
+            var distance = Mathf.Max(7.2f, Mathf.Max((max.z - min.z) * 1.15f + 2.8f, (max.x - min.x) * 1.7f + 5f));
+            var target = new Vector3(centerX, 0.4f, centerZ - 0.5f);
+            var pos = target + new Vector3(0f, 0.743f, -0.669f) * distance;
+            cam.transform.position = pos;
+            cam.transform.rotation = Quaternion.LookRotation(target - pos);
         }
 
         private void SetTumbleWorldVisible(bool visible)
@@ -319,7 +342,7 @@ namespace DominoRush.Core.Boot
 
                 var rowsNeeded = Mathf.Max(1, Mathf.CeilToInt(worldLevels.Count / 5f));
                 var trail = UiFactory.CreateRect("Trail" + w, content);
-                UiFactory.PreferredHeight(trail.gameObject, rowsNeeded * 232f);
+                UiFactory.PreferredHeight(trail.gameObject, rowsNeeded * 232f + 120f); // room for the level names under the last row
                 for (var index = 0; index < worldLevels.Count; index++)
                 {
                     var level = worldLevels[index];
@@ -902,6 +925,12 @@ namespace DominoRush.Core.Boot
                         }
                     }
 
+                    if (vfx != null && !skipReplay)
+                    {
+                        vfx.DominoDust(pos, ClackMaterial(stoneId));
+                        if (stoneId == BuildStones.Gold && ev.ScoreDelta > 0) vfx.FloatingText("+" + ev.ScoreDelta, pos + Vector3.up * 1.3f, VfxPools.Gold, 0.85f);
+                    }
+
                     if (vfx != null && !skipReplay && stoneId != BuildStones.Gold)
                     {
                         vfx.SparkleBurst(pos + Vector3.up * 0.8f, VfxColor(stoneId), 8, 1.6f);
@@ -996,7 +1025,12 @@ namespace DominoRush.Core.Boot
                 else audio.PlayError();
             }
 
-            if (result.IsSuccess && vfx != null && !skipReplay) vfx.Celebrate(new Vector3(0.62f, 1.2f, 0.4f), "jackpot");
+            if (result.IsSuccess && vfx != null && !skipReplay)
+            {
+                vfx.Celebrate(new Vector3(0.62f, 1.2f, 0.4f), "jackpot");
+                vfx.Flash(new Color(1f, 0.95f, 0.75f, 1f), 0.28f, 0.3f);
+                if (game != null) game.PlayHudCelebration(result.Stars >= 3);
+            }
 
             // Persist best stars.
             if (game != null && game.Session != null)
@@ -1250,7 +1284,11 @@ namespace DominoRush.Core.Boot
                     if (RectTransformUtility.ScreenPointToLocalPointInRectangle(layerRect, screen, null, out local))
                     {
                         if (!button.gameObject.activeSelf) button.gameObject.SetActive(true);
-                        button.GetComponent<RectTransform>().anchoredPosition = local + new Vector2(0f, 86f);
+                        // A placed stone must stay visible: its chip shrinks to a name tag beside the stone.
+                        var placed = placements.ContainsKey(pair.Key);
+                        var chip = button.GetComponent<RectTransform>();
+                        chip.sizeDelta = placed ? new Vector2(120f, 52f) : new Vector2(128f, 80f);
+                        chip.anchoredPosition = local + (placed ? new Vector2(-116f, 36f) : new Vector2(0f, 86f));
                     }
                 }
             }

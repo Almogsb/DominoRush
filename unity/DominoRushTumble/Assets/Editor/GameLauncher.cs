@@ -72,10 +72,35 @@ public static class GameLauncher
         }
     }
 
+    // Every icon slot of the platform gets the brand icon; without this the store build ships Unity's default icon.
+    private static void ApplyAppIcon(NamedBuildTarget target)
+    {
+        var icon = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Brand/app_icon.png");
+        if (icon == null)
+        {
+            Debug.LogWarning("GameLauncher: Assets/Brand/app_icon.png is missing; the build keeps the default icon.");
+            return;
+        }
+
+        var slots = PlayerSettings.GetIconSizes(target, IconKind.Any).Length;
+        var icons = new Texture2D[Mathf.Max(1, slots)];
+        for (var i = 0; i < icons.Length; i++) icons[i] = icon;
+        PlayerSettings.SetIcons(target, icons, IconKind.Any);
+    }
+
+    // One-time setup: TextMeshPro needs its settings asset and shaders inside the project.
+    public static void ImportTmpEssentials()
+    {
+        AssetDatabase.ImportPackage("Packages/com.unity.ugui/Package Resources/TMP Essential Resources.unitypackage", false);
+        AssetDatabase.Refresh();
+        Debug.Log("GameLauncher: TMP essentials imported");
+    }
+
     [MenuItem("Domino Rush/Build Windows Player")]
     public static void BuildWindowsPlayer()
     {
         EnsureMainScene();
+        ApplyAppIcon(NamedBuildTarget.Standalone);
         var output = Path.Combine(RepoRoot(), "Builds", "Windows", "DominoRushTumble.exe");
         Directory.CreateDirectory(Path.GetDirectoryName(output));
         var options = new BuildPlayerOptions
@@ -113,6 +138,7 @@ public static class GameLauncher
         PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
         PlayerSettings.Android.useCustomKeystore = false;
         PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
+        ApplyAppIcon(NamedBuildTarget.Android);
 
         var options = new BuildPlayerOptions
         {

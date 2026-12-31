@@ -23,6 +23,18 @@ namespace DominoRush.Tests.EditMode
         }
 
         [Test]
+        public void RowRewardIconFollowsTheRewardNamedInTheRow()
+        {
+            Assert.AreEqual("coin", GameUiController.RewardIconKind("Milestone 50 pts -> 60c"));
+            Assert.AreEqual("coin", GameUiController.RewardIconKind("Weekly: Make pushes 0/25 -> 400c + 1 card"));
+            Assert.AreEqual("card", GameUiController.RewardIconKind("Upgrade landmarks 0/2 -> 1 card"));
+            Assert.AreEqual("shield", GameUiController.RewardIconKind("Charged pushes 0/1 -> 1 shield"));
+            Assert.AreEqual("gem", GameUiController.RewardIconKind("Kingdom Frame - 500 gems"));
+            Assert.IsNull(GameUiController.RewardIconKind("#3  League Preview Rival 3"));
+            Assert.IsNull(GameUiController.RewardIconKind(null));
+        }
+
+        [Test]
         public void ConfigLoadsFromResourcesAndValidates()
         {
             Assert.IsNotNull(config);

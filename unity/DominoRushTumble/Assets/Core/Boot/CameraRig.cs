@@ -1,4 +1,5 @@
 using DominoRush.Core.Accessibility;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace DominoRush.Core.Boot
@@ -71,6 +72,60 @@ namespace DominoRush.Core.Boot
             }
         }
 
+        // Dolly along the course behind the falling front. 0 returns to the shot's own framing.
+        public void SetFollow(float distance)
+        {
+            if (distance <= 0f) stoneTarget = 0f;
+            followTarget = AccessibilitySettings.ReducedMotion ? 0f : Mathf.Clamp(distance * 0.32f, 0f, 3.5f);
+        }
+
+        private float followTarget;
+        private float follow;
+
+        // First-person view: the player stands at the start of the domino line at eye height and
+        // runs alongside the falling front. Cinematic shots (raid, upgrade, world complete) keep their own framing.
+        public static bool FirstPerson = true;
+        private const float EyeHeight = 1.9f;
+        private const float StonesBehind = 3.2f;
+        private const float StonesAhead = 7f;
+        private IReadOnlyList<DominoStone> course;
+        private float stoneTarget;
+        private float stoneNow;
+
+        public void SetCourse(IReadOnlyList<DominoStone> stones)
+        {
+            course = stones;
+            stoneTarget = 0f;
+            stoneNow = 0f;
+        }
+
+        public void SetFollowStone(int index)
+        {
+            // Stop short of the finale so the last stones fall in front of the player, not through the lens.
+            stoneTarget = AccessibilitySettings.ReducedMotion || course == null ? 0f : Mathf.Clamp(index, 0, course.Count - 12);
+        }
+
+        private bool FirstPersonActive()
+        {
+            if (!FirstPerson || course == null || course.Count < 2) return false;
+            return shot == CameraShot.Home || shot == CameraShot.PushIn || shot == CameraShot.BigMoment;
+        }
+
+        // Point on the domino line at a fractional stone index; indices outside the line extrapolate its ends.
+        private Vector3 CoursePoint(float index)
+        {
+            var last = course.Count - 1;
+            var i = Mathf.Clamp(Mathf.FloorToInt(index), 0, last - 1);
+            var a = course[i] != null && course[i].pivot != null ? course[i].pivot.position : Vector3.zero;
+            var b = course[i + 1] != null && course[i + 1].pivot != null ? course[i + 1].pivot.position : a + Vector3.forward;
+            return LerpUnclamped(a, b, index - i);
+        }
+
+        private static Vector3 LerpUnclamped(Vector3 a, Vector3 b, float t)
+        {
+            return a + ((b - a) * t);
+        }
+
         public void Shake(float amount, float duration)
         {
             if (AccessibilitySettings.ReducedMotion) return;
@@ -122,7 +177,9 @@ namespace DominoRush.Core.Boot
         {
             var speed = AccessibilitySettings.ReducedMotion ? 30f : 5.5f;
             blend = Mathf.MoveTowards(blend, targetBlend, Time.deltaTime * speed);
-            if (shakeTime > 0f) shakeTime = Mathf.Max(0f, shakeTime - Time.deltaTime);
+            follow = Mathf.Lerp(follow, followTarget, 1f - Mathf.Exp(-Time.deltaTime * 3.5f));
+            stoneNow = Mathf.Lerp(stoneNow, stoneTarget, 1f - Mathf.Exp(-Time.deltaTime * 4.5f));
+            if (shakeTime > 0f) shakeTime = Mathf.Max(0f, shakeTime - Time.unscaledDeltaTime);
             Apply();
         }
 
@@ -131,16 +188,34 @@ namespace DominoRush.Core.Boot
             if (cam == null) return;
             var goalPosition = ShotPosition();
             var goalRotation = ShotRotation(goalPosition);
-            position = Vector3.Lerp(homePosition, goalPosition, blend);
+            position = Vector3.Lerp(homePosition, goalPosition, blend) + (Vector3.forward * (follow * blend));
             rotation = Quaternion.Slerp(homeRotation, goalRotation, blend);
             fov = Mathf.Lerp(homeFov, ShotFov(), blend);
+            if (FirstPersonActive())
+            {
+                var eye = CoursePoint(stoneNow - StonesBehind);
+                var ahead = CoursePoint(Mathf.Min(stoneNow + StonesAhead, course.Count - 1));
+                // Step off the line a little so the nearest stones do not hide the ones behind them.
+                var along = ahead - eye;
+                along.y = 0f;
+                var side = Vector3.Cross(Vector3.up, along.normalized);
+                position = eye + (Vector3.up * EyeHeight) + (side * 0.9f);
+                rotation = Quaternion.LookRotation(ahead + (Vector3.up * 0.5f) - position);
+                fov = shot == CameraShot.BigMoment ? 74f : 66f;
+            }
+
             cam.transform.position = position;
             cam.transform.rotation = rotation;
             cam.fieldOfView = fov;
             if (shakeTime > 0f && shakeDuration > 0f && !AccessibilitySettings.ReducedMotion)
             {
                 var k = shakeTime / shakeDuration;
-                cam.transform.position = position + new Vector3(Mathf.Sin(Time.time * 43f), Mathf.Sin(Time.time * 31f), 0f) * (shakeAmount * k);
+                // Perlin noise with a squared falloff and a little roll: reads as a hit, not a wobble.
+                var n = Time.unscaledTime * 38f;
+                var amp = shakeAmount * k * k;
+                var offset = new Vector3(Mathf.PerlinNoise(n, 0.3f) - 0.5f, Mathf.PerlinNoise(0.7f, n) - 0.5f, 0f) * (amp * 2.4f);
+                cam.transform.position = position + (rotation * offset);
+                cam.transform.rotation = rotation * Quaternion.Euler(0f, 0f, (Mathf.PerlinNoise(n, n) - 0.5f) * amp * 14f);
             }
         }
     }

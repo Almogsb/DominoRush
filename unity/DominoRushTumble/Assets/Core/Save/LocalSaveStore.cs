@@ -90,12 +90,9 @@ namespace DominoRush.Core.Save
             var text = SaveCodec.Encode(data);
             var tempPath = FilePath + ".tmp";
             File.WriteAllText(tempPath, text, new UTF8Encoding(false));
-            if (File.Exists(FilePath))
-            {
-                File.Delete(FilePath);
-            }
-
-            File.Move(tempPath, FilePath);
+            // Replace swaps the files in one step, so a kill mid-save never leaves the player without a profile.
+            if (File.Exists(FilePath)) File.Replace(tempPath, FilePath, null);
+            else File.Move(tempPath, FilePath);
             futureVersionSeen = false;
         }
 

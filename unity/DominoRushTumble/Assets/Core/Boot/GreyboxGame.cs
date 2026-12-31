@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
+using DominoRush.Core.Accessibility;
 using DominoRush.Core.Analytics;
 using DominoRush.Core.Audio;
 using DominoRush.Core.Config;
@@ -24,6 +25,7 @@ namespace DominoRush.Core.Boot
         public TumbleConfig Config { get; private set; }
         public PrototypeSession Session { get; private set; }
         public GreyboxWorld World { get; private set; }
+        public static bool RealisticLook = true;
         public CameraRig Rig { get; private set; }
         public AudioDirector AudioDirector { get; private set; }
         public TumblePresentationDirector Director { get; private set; }
@@ -106,12 +108,15 @@ namespace DominoRush.Core.Boot
             var shotBuildSelect = false;
             var shotBuildCodex = false;
             var shotWorld = -1;
+            shotPushWait = 2.8f;
             var args = Environment.GetCommandLineArgs();
             for (var i = 0; i < args.Length; i++)
             {
                 if (args[i] == "-shotPath" && i + 1 < args.Length) shotPath = args[i + 1];
                 else if (args[i] == "-shotSheet" && i + 1 < args.Length) shotSheet = args[i + 1];
                 else if (args[i] == "-shotPush") shotPush = true;
+                else if (args[i] == "-shotHighContrast") AccessibilitySettings.HighContrast = true;
+                else if (args[i] == "-shotTextSize" && i + 1 < args.Length) { int step; if (int.TryParse(args[i + 1], out step)) AccessibilitySettings.TextSizeStep = step; }
                 else if (args[i] == "-shotBuildSelect") shotBuildSelect = true;
                 else if (args[i] == "-shotBuildLevel" && i + 1 < args.Length) shotBuildLevel = args[i + 1];
                 else if (args[i] == "-shotBuildAuto") shotBuildAuto = true;
@@ -119,14 +124,17 @@ namespace DominoRush.Core.Boot
                 else if (args[i] == "-shotBuildCodex") shotBuildCodex = true;
                 else if (args[i] == "-shotWorld" && i + 1 < args.Length) int.TryParse(args[i + 1], out shotWorld);
                 else if (args[i] == "-shotDelay" && i + 1 < args.Length) float.TryParse(args[i + 1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out delay);
+                else if (args[i] == "-shotPushWait" && i + 1 < args.Length) float.TryParse(args[i + 1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out shotPushWait);
                 else if (args[i] == "-shotWidth" && i + 1 < args.Length) int.TryParse(args[i + 1], out shotWidth);
                 else if (args[i] == "-shotHeight" && i + 1 < args.Length) int.TryParse(args[i + 1], out shotHeight);
             }
 
             if (string.IsNullOrEmpty(shotPath)) return;
+            AudioListener.volume = 0f; // screenshot runs are automated: keep them silent
             StartCoroutine(ScreenshotRoutine(shotPath, shotSheet, shotPush, delay, shotBuildSelect, shotBuildLevel, shotBuildAuto, shotBuildTopple, shotBuildCodex, shotWorld));
         }
 
+        private float shotPushWait = 2.8f;
         private int shotWidth;
         private int shotHeight;
 
@@ -312,7 +320,7 @@ namespace DominoRush.Core.Boot
             if (push)
             {
                 RequestPush();
-                yield return new WaitForSecondsRealtime(2.8f);
+                yield return new WaitForSecondsRealtime(shotPushWait);
             }
 
             if (!string.IsNullOrEmpty(sheet) && Hud != null && Hud.Controller != null)
@@ -428,9 +436,9 @@ namespace DominoRush.Core.Boot
 
             light.type = LightType.Directional;
             light.color = new Color(1f, 0.95f, 0.78f);
-            light.intensity = 1.65f;
+            light.intensity = RealisticLook ? 1.05f : 0.9f; // lit albedo stays under 1.0, so cast shadows and hue survive the tonemapper
             light.shadows = LightShadows.Soft;
-            light.shadowStrength = 0.62f;
+            light.shadowStrength = 0.85f;
             light.shadowBias = 0.05f;
             light.shadowNormalBias = 0.4f;
             light.transform.rotation = Quaternion.Euler(48f, -32f, 0f);
@@ -443,8 +451,8 @@ namespace DominoRush.Core.Boot
             if (skyShader != null)
             {
                 var sky = new Material(skyShader);
-                if (sky.HasProperty("_TopColor")) sky.SetColor("_TopColor", new Color(0.05f, 0.45f, 0.98f));
-                if (sky.HasProperty("_HorizonColor")) sky.SetColor("_HorizonColor", new Color(0.66f, 0.93f, 1f));
+                if (sky.HasProperty("_TopColor")) sky.SetColor("_TopColor", RealisticLook ? new Color(0.20f, 0.42f, 0.80f) : new Color(0.05f, 0.45f, 0.98f));
+                if (sky.HasProperty("_HorizonColor")) sky.SetColor("_HorizonColor", RealisticLook ? new Color(0.80f, 0.88f, 0.95f) : new Color(0.66f, 0.93f, 1f));
                 if (sky.HasProperty("_BottomColor")) sky.SetColor("_BottomColor", new Color(0.08f, 0.55f, 0.95f));
                 if (sky.HasProperty("_SunColor")) sky.SetColor("_SunColor", new Color(1f, 0.9f, 0.6f));
                 if (sky.HasProperty("_SunIntensity")) sky.SetFloat("_SunIntensity", 6.5f);
@@ -461,6 +469,7 @@ namespace DominoRush.Core.Boot
             var focusPosition = new Vector3(0f, 7.2f, -6.9f);
             var focusRotation = Quaternion.LookRotation(new Vector3(0f, 1.0f, 4.5f) - focusPosition);
             Rig.Configure(MainCamera, homePosition, homeRotation, focusPosition, focusRotation);
+            Rig.SetCourse(World.dominoes);
 
             AudioDirector = gameObject.AddComponent<AudioDirector>();
             AudioDirector.Initialize(transform);
@@ -499,6 +508,23 @@ namespace DominoRush.Core.Boot
             MainCamera.allowHDR = true;
             camData.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing;
             camData.antialiasingQuality = desktop ? AntialiasingQuality.High : AntialiasingQuality.Medium;
+            // Phones: 4x MSAA plus SMAA is two anti-aliasing passes on a small, dense screen. One cheap FXAA pass is enough.
+            var lowEndPhone = !desktop && SystemInfo.systemMemorySize < 4096;
+            if (!desktop)
+            {
+                MainCamera.allowMSAA = false;
+                camData.antialiasing = AntialiasingMode.FastApproximateAntialiasing;
+            }
+
+            // Realistic look: smooth shading, no ink outline. Set RealisticLook to false for the toon look.
+            Shader.SetGlobalFloat("_DominoRealistic", RealisticLook ? 1f : 0f);
+            Shader.SetGlobalFloat("_DominoOutline", RealisticLook || lowEndPhone ? 0f : 1f);
+
+            if (lowEndPhone)
+            {
+                var keyLight = FindFirstObjectByType<Light>();
+                if (keyLight != null) keyLight.shadows = LightShadows.Hard;
+            }
 
             var volumeGo = new GameObject("PostFxVolume");
             volumeGo.transform.SetParent(transform, false);
@@ -509,21 +535,22 @@ namespace DominoRush.Core.Boot
             profile.name = "TumblePostFx";
 
             var tone = profile.Add<Tonemapping>(true);
-            tone.mode.Override(TonemappingMode.Neutral);
+            tone.mode.Override(RealisticLook ? TonemappingMode.ACES : TonemappingMode.Neutral); // filmic response for the realistic look
 
             var bloom = profile.Add<Bloom>(true);
-            bloom.threshold.Override(1.02f);
-            bloom.intensity.Override(0.42f);
+            bloom.threshold.Override(0.92f);
+            bloom.intensity.Override(RealisticLook ? 0.35f : 0.7f);
             bloom.scatter.Override(0.62f);
             bloom.tint.Override(new Color(1f, 0.95f, 0.84f));
+            bloom.active = !lowEndPhone; // bloom is the most expensive effect here; phones under 4 GB skip it
 
             var color = profile.Add<ColorAdjustments>(true);
-            color.postExposure.Override(0.1f);
-            color.contrast.Override(14f);
-            color.saturation.Override(18f);
+            color.postExposure.Override(RealisticLook ? 0.05f : 0f); // ACES darkens mid-tones
+            color.contrast.Override(10f);
+            color.saturation.Override(RealisticLook ? -4f : 5f);
 
             var vignette = profile.Add<Vignette>(true);
-            vignette.intensity.Override(0.16f);
+            vignette.intensity.Override(0.22f);
             vignette.smoothness.Override(0.5f);
             vignette.color.Override(new Color(0.06f, 0.03f, 0.16f));
 
@@ -558,6 +585,8 @@ namespace DominoRush.Core.Boot
                 AudioDirector.PlayError();
                 return;
             }
+
+            SaveNow(); // the outcome is committed: killing the app mid-animation must not re-roll it
 
             CloseModals();
             PromptKind = null;
@@ -689,12 +718,12 @@ namespace DominoRush.Core.Boot
             SaveNow();
         }
 
-        public void ResolvePendingTarget(string targetId)
+        public void ResolvePendingTarget(string targetId, int stokeBonusBp = -1)
         {
             if (Busy || Session == null || !Session.HasPendingToken) return;
             if (Session.PendingTokenKind == "raid")
             {
-                var launch = Session.ResolveRaid(targetId);
+                var launch = Session.ResolveRaid(targetId, Math.Max(0, stokeBonusBp));
                 if (!launch.ok)
                 {
                     SetBanner(launch.error ?? "Raid refused");
@@ -705,7 +734,8 @@ namespace DominoRush.Core.Boot
                 AudioDirector.PlayRaid();
                 AudioDirector.PlayCoin();
                 AudioDirector.Haptic(HapticStrength.Medium);
-                SetBanner("Raid committed against " + launch.targetId + " (Sparring): +" + launch.stolen + " coins" + (launch.revenge ? " (revenge bonus +" + launch.bonusCoins + ")" : string.Empty));
+                SetBanner("Raid committed against " + launch.targetId + " (Sparring): +" + launch.stolen + " coins" + (launch.revenge ? " (revenge bonus +" + launch.bonusCoins + ")" : string.Empty)
+                    + (stokeBonusBp >= 0 ? "  \u2022  Timing: " + DominoRush.Features.Raid.StokeMath.Grade(stokeBonusBp) : string.Empty));
             }
             else if (Session.PendingTokenKind == "wreck")
             {
@@ -761,6 +791,7 @@ namespace DominoRush.Core.Boot
             if (BuildMode != null && BuildMode.Active) BuildMode.Close();
             if (Director != null)
             {
+                Director.EndHitStop(); // StopAllCoroutines would leave the game frozen in slow motion
                 Director.StopAllCoroutines();
                 Director.ResetDominoes();
                 Busy = false;
@@ -795,6 +826,17 @@ namespace DominoRush.Core.Boot
             SetBanner("Daily cycle applied: +" + (Config.daily.questsEventsCoins + Config.daily.giftsCoins + Config.daily.adsCoins) + " coins, Sparring vaults accrued, pushes refilled.");
         }
 
+        // Phones kill backgrounded apps without warning, so progress is written when the app leaves the screen.
+        private void OnApplicationPause(bool paused)
+        {
+            if (paused) SaveNow();
+        }
+
+        private void OnApplicationQuit()
+        {
+            SaveNow();
+        }
+
         public void SaveNow()
         {
             if (SaveStore == null || Session == null) return;
@@ -805,6 +847,7 @@ namespace DominoRush.Core.Boot
             catch (Exception error)
             {
                 SaveWarning = error.Message;
+                SetBanner("Could not save progress: " + error.Message);
             }
         }
 

@@ -185,12 +185,16 @@ namespace DominoRush.Core.UI
         public static Color PanelFrame => HighContrast ? new Color(1f, 0.95f, 0.2f, 1f) : GoldV3;
         public static Color PanelFrameSoft => HighContrast ? new Color(0.55f, 0.55f, 0.55f, 1f) : PaperLine;
         public static Color TopBarFill => HighContrast ? new Color(0.05f, 0.05f, 0.05f, 0.97f) : VelvetV3;
-        public static Color Card => HighContrast ? new Color(0.06f, 0.06f, 0.06f, 0.98f) : new Color(1f, 0.988f, 0.957f, 0.99f);
-        public static Color CardBorder => HighContrast ? new Color(0.32f, 0.32f, 0.32f, 1f) : PaperLine;
+        // Set while a menu sheet body is being built: rows become royal-blue cards with gold rims and white text
+        // (the arcade-menu convention) instead of cream paper. High contrast ignores it.
+        public static bool OnDark;
+        private static bool Dark => OnDark && !HighContrast;
+        public static Color Card => HighContrast ? new Color(0.06f, 0.06f, 0.06f, 0.98f) : (Dark ? new Color(0.16f, 0.33f, 0.80f, 1f) : new Color(1f, 0.988f, 0.957f, 0.99f));
+        public static Color CardBorder => HighContrast ? new Color(0.32f, 0.32f, 0.32f, 1f) : (Dark ? GoldV3 : PaperLine);
         public static Color InfoFill => HighContrast ? new Color(0.09f, 0.09f, 0.09f, 0.98f) : new Color(0.996f, 0.965f, 0.898f, 0.99f);
         public static Color InfoBorder => HighContrast ? new Color(0.34f, 0.34f, 0.34f, 1f) : PaperLine;
-        public static Color Text => HighContrast ? Color.white : InkV3;
-        public static Color Muted => HighContrast ? new Color(0.85f, 0.85f, 0.85f) : Hex(0x6B4F5C);
+        public static Color Text => HighContrast || Dark ? Color.white : InkV3;
+        public static Color Muted => HighContrast ? new Color(0.85f, 0.85f, 0.85f) : (Dark ? new Color(0.84f, 0.88f, 1f) : Hex(0x6B4F5C));
         public static Color Accent => HighContrast ? new Color(1f, 0.95f, 0.2f) : GoldV3;
         public static Color AccentText => HighContrast ? Color.black : InkV3;
         public static Color Button => HighContrast ? new Color(0.12f, 0.12f, 0.12f) : BlueV3;

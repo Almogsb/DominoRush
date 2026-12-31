@@ -16,7 +16,7 @@ namespace DominoRush.Core.State
     public interface ILocalGameApi
     {
         TumbleResult Push(string lane);
-        RaidLaunchResult ResolveRaid(string targetId);
+        RaidLaunchResult ResolveRaid(string targetId, int stokeBonusBp = 0);
         WreckResult ResolveWreck(string targetId);
         KingdomUpgradeResult TryUpgradeLandmark(int index);
         IncomingWreckResult SimulateIncomingWreck();
@@ -382,12 +382,12 @@ namespace DominoRush.Core.State
             return RaidSvc.Targets(kind, Clock());
         }
 
-        public RaidLaunchResult ResolveRaid(string targetId)
+        public RaidLaunchResult ResolveRaid(string targetId, int stokeBonusBp = 0)
         {
             var now = Clock();
             EnsureDay(now);
             Events.Refresh(now);
-            var extraBonusBp = Events.VaultRaidDoubles(now, RaidsToday) ? 10000 : 0;
+            var extraBonusBp = Math.Max(Events.VaultRaidDoubles(now, RaidsToday) ? 10000 : 0, stokeBonusBp); // bonuses do not stack
             var launch = RaidSvc.ResolveRaid(targetId, Rng, now, extraBonusBp);
             if (!launch.ok) return launch;
             RaidsLaunched++;

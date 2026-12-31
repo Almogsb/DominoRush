@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using DominoRush.Core.Accessibility;
 using UnityEngine;
 using UnityEngine.UI;
+using Text = DominoRush.Core.UI.UiLabel;
 
 namespace DominoRush.Core.UI
 {

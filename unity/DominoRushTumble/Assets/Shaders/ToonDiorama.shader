@@ -18,6 +18,8 @@ Shader "DominoRush/ToonDiorama"
         [HDR] _EmissionColor("Emission Color", Color) = (0, 0, 0, 1)
         _EmissionStrength("Emission Strength", Range(0, 8)) = 1
         [Enum(UnityEngine.Rendering.CullMode)] _Cull("Cull", Float) = 2
+        _OutlineColor("Outline Color", Color) = (0.17, 0.09, 0.22, 1)
+        _OutlineWidth("Outline Width (screen)", Range(0, 0.02)) = 0.0032
     }
 
     SubShader
@@ -75,7 +77,12 @@ Shader "DominoRush/ToonDiorama"
                 half _SpecStrength;
                 half _EmissionStrength;
                 half _Cull;
+                half4 _OutlineColor;
+                half _OutlineWidth;
             CBUFFER_END
+
+            // Global look switch: 0 = banded toon, 1 = smooth physically-plausible shading (set by GreyboxGame).
+            float _DominoRealistic;
 
             struct Attributes
             {
@@ -135,11 +142,13 @@ Shader "DominoRush/ToonDiorama"
                 half band0 = smoothstep(threshold0 - soft, threshold0 + soft, ndl);
                 half band1 = smoothstep(threshold1 - soft, threshold1 + soft, ndl);
                 half band = saturate(0.5h * band0 + 0.5h * band1);
+                half realistic = saturate(_DominoRealistic);
+                band = lerp(band, saturate(ndl), realistic); // smooth Lambert falloff instead of two bands
 
                 half castShadow = mainLight.shadowAttenuation;
-                half lit = band * lerp(0.4h, 1.0h, castShadow);
+                half lit = band * lerp(lerp(0.4h, 0.0h, realistic), 1.0h, castShadow);
 
-                half3 shadowTint = lerp(half3(1.0h, 1.0h, 1.0h), _ShadowTint.rgb, _ShadowStrength);
+                half3 shadowTint = lerp(half3(1.0h, 1.0h, 1.0h), _ShadowTint.rgb, _ShadowStrength * (1.0h - realistic));
                 half3 ambient = SampleSH(normalWS) * _AmbientStrength;
                 half3 shadowMix = lerp(shadowTint, half3(1.0h, 1.0h, 1.0h), saturate(band * castShadow));
 
@@ -147,15 +156,97 @@ Shader "DominoRush/ToonDiorama"
 
                 half rim = pow(1.0h - saturate(dot(normalWS, viewDirWS)), max(_RimPower, 0.001h));
                 half rimLit = saturate(ndl * 0.5h + 0.5h) * castShadow;
-                color += _RimColor.rgb * (rim * _RimStrength * rimLit);
+                color += _RimColor.rgb * (rim * _RimStrength * rimLit * (1.0h - realistic));
+                // Realistic look: Fresnel sky reflection at grazing angles in place of the painted rim.
+                color += SampleSH(reflect(-viewDirWS, normalWS)) * (rim * 0.35h * realistic * _SpecStrength);
 
                 half3 halfDir = normalize(mainLight.direction + viewDirWS);
-                half gloss = pow(saturate(dot(normalWS, halfDir)), max(_SpecPower, 1.0h)) * _SpecStrength * band0 * castShadow;
+                half gloss = pow(saturate(dot(normalWS, halfDir)), max(_SpecPower, 1.0h) * lerp(1.0h, 3.0h, realistic)) * _SpecStrength * lerp(band0, saturate(ndl * 4.0h), realistic) * castShadow;
                 color += _SpecColor.rgb * mainLight.color * gloss;
 
                 color += _EmissionColor.rgb * _BaseColor.rgb * _EmissionStrength;
 
                 return half4(color, alpha);
+            }
+            ENDHLSL
+        }
+
+        // Ink outline: back faces pushed out in screen space, so the line keeps one width at any distance.
+        // _DominoOutline is a global switch (0 on low-end phones, where the extra pass is not worth it).
+        Pass
+        {
+            Name "Outline"
+            Tags { "LightMode" = "SRPDefaultUnlit" }
+
+            Cull Front
+            ZWrite On
+            ZTest LEqual
+
+            HLSLPROGRAM
+            #pragma target 3.0
+            #pragma vertex OutlineVert
+            #pragma fragment OutlineFrag
+            #pragma multi_compile_instancing
+
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+
+            CBUFFER_START(UnityPerMaterial)
+                float4 _BaseMap_ST;
+                half4 _BaseColor;
+                float4 _BandThresholds;
+                half4 _ShadowTint;
+                half4 _RimColor;
+                half4 _SpecColor;
+                half4 _EmissionColor;
+                half _BandSoftness;
+                half _ShadowStrength;
+                half _AmbientStrength;
+                half _RimPower;
+                half _RimStrength;
+                half _SpecPower;
+                half _SpecStrength;
+                half _EmissionStrength;
+                half _Cull;
+                half4 _OutlineColor;
+                half _OutlineWidth;
+            CBUFFER_END
+
+            float _DominoOutline;
+
+            struct OutlineAttributes
+            {
+                float4 positionOS : POSITION;
+                float3 normalOS : NORMAL;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+            };
+
+            struct OutlineVaryings
+            {
+                float4 positionCS : SV_POSITION;
+                UNITY_VERTEX_OUTPUT_STEREO
+            };
+
+            OutlineVaryings OutlineVert(OutlineAttributes input)
+            {
+                OutlineVaryings output = (OutlineVaryings)0;
+                UNITY_SETUP_INSTANCE_ID(input);
+                UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(output);
+                float4 clip = TransformObjectToHClip(input.positionOS.xyz);
+                float3 normalWS = TransformObjectToWorldNormal(input.normalOS);
+                float2 dir = mul((float3x3)UNITY_MATRIX_VP, normalWS).xy;
+                float len = length(dir);
+                dir = len > 0.0001 ? dir / len : float2(0, 0);
+                dir.x *= _ScreenParams.y / _ScreenParams.x;
+                float width = _OutlineWidth * _DominoOutline;
+                clip.xy += dir * width * clip.w * 2.0;
+                // Width 0 collapses the shell so it costs no fill.
+                output.positionCS = width > 0.0 ? clip : float4(0, 0, 0, 0);
+                return output;
+            }
+
+            half4 OutlineFrag(OutlineVaryings input) : SV_Target
+            {
+                return half4(_OutlineColor.rgb, 1);
             }
             ENDHLSL
         }
@@ -201,6 +292,8 @@ Shader "DominoRush/ToonDiorama"
                 half _SpecStrength;
                 half _EmissionStrength;
                 half _Cull;
+                half4 _OutlineColor;
+                half _OutlineWidth;
             CBUFFER_END
 
             struct Attributes
@@ -281,6 +374,8 @@ Shader "DominoRush/ToonDiorama"
                 half _SpecStrength;
                 half _EmissionStrength;
                 half _Cull;
+                half4 _OutlineColor;
+                half _OutlineWidth;
             CBUFFER_END
 
             struct Attributes

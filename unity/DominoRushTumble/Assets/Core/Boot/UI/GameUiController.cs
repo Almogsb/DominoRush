@@ -10,7 +10,9 @@ using DominoRush.Features.Progression;
 using DominoRush.Features.Shop;
 using DominoRush.Features.Tumble;
 using UnityEngine;
+using DominoRush.Features.Raid;
 using UnityEngine.UI;
+using Text = DominoRush.Core.UI.UiLabel;
 
 namespace DominoRush.Core.UI
 {
@@ -131,8 +133,33 @@ namespace DominoRush.Core.UI
         }
         public int ButtonCount => GetComponentsInChildren<Button>(false).Length;
 
+        private bool invitePreview;
+
+        // Android back on the home screen leaves the game the way players expect, without killing it.
+        private static void SendAppToBackground()
+        {
+#if UNITY_ANDROID && !UNITY_EDITOR
+            try
+            {
+                using (var player = new AndroidJavaClass("com.unity3d.player.UnityPlayer"))
+                using (var activity = player.GetStatic<AndroidJavaObject>("currentActivity"))
+                {
+                    activity.Call<bool>("moveTaskToBack", true);
+                }
+            }
+            catch (System.Exception)
+            {
+            }
+#endif
+        }
+        private bool resetArmed;
+
         public void OpenSheetByName(string name)
         {
+            // "offer" and "invite" are modals, not sheets: the screenshot tool opens them by name too.
+            if (name == "offer") { BuildOfferModal(); return; }
+            if (name == "invite") { invitePreview = true; BuildInviteModal(); return; }
+            if (name == "stoke") { BuildStokePanel(null); stokePreview = true; return; } // preview: marker frozen
             OpenSheet(name);
         }
 
@@ -318,7 +345,7 @@ namespace DominoRush.Core.UI
             UiFactory.Anchor(levelButton.GetComponent<RectTransform>(), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f));
             levelButton.GetComponent<RectTransform>().sizeDelta = new Vector2(102f, 102f);
             levelButton.GetComponent<RectTransform>().anchoredPosition = new Vector2(14f, 0f);
-            levelText = UiFactory.Label(levelButton.transform, "Level", "Lv 1", 25, hc ? Color.black : UiTheme.CreamHi, TextAnchor.MiddleCenter, true, !hc);
+            levelText = UiFactory.Label(levelButton.transform, "Level", "Lv 1", 28, hc ? Color.black : UiTheme.CreamHi, TextAnchor.MiddleCenter, true, !hc);
             UiFactory.Stretch(levelText.rectTransform);
             levelText.rectTransform.offsetMin = new Vector2(4f, 6f);
             levelText.rectTransform.offsetMax = new Vector2(-4f, -4f);
@@ -331,14 +358,14 @@ namespace DominoRush.Core.UI
             ringFill.raycastTarget = false;
             xpRing = ringFill;
 
-            coinsValue = CreateTopChip(topRect, "ChipCoins", "coin", 0, hc ? null : "chip_velvet", 56f, 27, hc ? UiTheme.Text : UiTheme.CreamHi, 10f, out coinsChip);
+            coinsValue = CreateTopChip(topRect, "ChipCoins", "coin", 0, hc ? null : "chip_velvet", 62f, 33, hc ? UiTheme.Text : UiTheme.CreamHi, 10f, out coinsChip);
             UiFactory.Anchor(coinsChip, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f));
             coinsChip.sizeDelta = new Vector2(292f, 68f);
             coinsChip.anchoredPosition = new Vector2(122f, 0f);
             coinsCountUp = coinsValue.gameObject.AddComponent<UiCountUp>();
             coinsCountUp.Bind(coinsValue, UiText.FormatNumber, game != null && game.Session != null ? game.Session.Coins : 0);
 
-            gemsValue = CreateTopChip(topRect, "ChipGems", "gem", 4, hc ? null : "chip_velvet", 50f, 26, hc ? UiTheme.Text : UiTheme.CreamHi, 8f, out var gemsChip);
+            gemsValue = CreateTopChip(topRect, "ChipGems", "gem", 4, hc ? null : "chip_velvet", 58f, 32, hc ? UiTheme.Text : UiTheme.CreamHi, 8f, out var gemsChip);
             UiFactory.Anchor(gemsChip, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f));
             gemsChip.sizeDelta = new Vector2(178f, 68f);
             gemsChip.anchoredPosition = new Vector2(428f, 0f);
@@ -367,14 +394,14 @@ namespace DominoRush.Core.UI
             UiFactory.Anchor(roccoMedal.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f));
             roccoMedal.rectTransform.anchoredPosition = new Vector2(16f, 0f);
 
-            goalText = UiFactory.Label(goalPanel, "Goal", "", 25, UiTheme.Text, TextAnchor.MiddleLeft, true, false);
+            goalText = UiFactory.Label(goalPanel, "Goal", "", 29, UiTheme.Text, TextAnchor.MiddleLeft, true, false);
             UiFactory.Anchor(goalText.rectTransform, new Vector2(0f, 0.5f), new Vector2(1f, 1f), new Vector2(0f, 0.5f));
             goalText.rectTransform.offsetMin = new Vector2(112f, 0f);
             goalText.rectTransform.offsetMax = new Vector2(-236f, -6f);
             goalText.horizontalOverflow = HorizontalWrapMode.Wrap;
             goalText.verticalOverflow = VerticalWrapMode.Truncate;
 
-            cardsValue = UiFactory.Label(goalPanel, "CardsValue", "Cards 0/12", 21, UiTheme.Muted, TextAnchor.MiddleRight, true, false);
+            cardsValue = UiFactory.Label(goalPanel, "CardsValue", "Cards 0/12", 25, UiTheme.Muted, TextAnchor.MiddleRight, true, false);
             UiFactory.Anchor(cardsValue.rectTransform, new Vector2(1f, 0.5f), new Vector2(1f, 1f), new Vector2(1f, 0.5f));
             cardsValue.rectTransform.offsetMin = new Vector2(-236f, 0f);
             cardsValue.rectTransform.offsetMax = new Vector2(-22f, -6f);
@@ -412,7 +439,7 @@ namespace DominoRush.Core.UI
                 var button = CreateClusterMedallion(hud, index, clusterIcons[i], clusterColors[i]);
                 var rect = button.GetComponent<RectTransform>();
                 UiFactory.Anchor(rect, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f));
-                rect.anchoredPosition = new Vector2(-16f, -282f - i * 102f);
+                rect.anchoredPosition = new Vector2(-16f, -282f - i * 132f);
                 railButtons[index] = button;
             }
 
@@ -427,7 +454,7 @@ namespace DominoRush.Core.UI
             pushGlow = UiFactory.Halo(hud, "PushGlow", new Color(1f, 0.84f, 0.38f, 0.45f));
             UiFactory.Anchor(pushGlow.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f));
             pushGlow.rectTransform.sizeDelta = new Vector2(1040f, 420f);
-            pushGlow.rectTransform.anchoredPosition = new Vector2(-70f, 40f);
+            pushGlow.rectTransform.anchoredPosition = new Vector2(0f, 40f);
             pushGlow.gameObject.SetActive(false);
 
             var lanes = new[] { LaneIds.Fortune, LaneIds.Relics, LaneIds.Guard };
@@ -453,12 +480,12 @@ namespace DominoRush.Core.UI
             pushesValue = CreateTopChip(hud, "ChipPushes", "push", 1, hc ? null : "chip_ivory", 44f, 23, hc ? UiTheme.Text : UiTheme.Text, 8f, out var pushChip);
             UiFactory.Anchor(pushChip, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f));
             pushChip.sizeDelta = new Vector2(268f, 54f);
-            pushChip.anchoredPosition = new Vector2(-70f, 258f);
+            pushChip.anchoredPosition = new Vector2(-150f, 258f);
 
-            chargeLabel = UiFactory.Label(hud, "ChargeLabel", "Charged in 5", 22, hc ? Color.white : UiTheme.GoldHiV3, TextAnchor.MiddleLeft, true, true);
+            chargeLabel = UiFactory.Label(hud, "ChargeLabel", "Charged in 5", 25, hc ? Color.white : UiTheme.GoldHiV3, TextAnchor.MiddleLeft, true, true);
             UiFactory.Anchor(chargeLabel.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 0.5f));
             chargeLabel.rectTransform.sizeDelta = new Vector2(300f, 50f);
-            chargeLabel.rectTransform.anchoredPosition = new Vector2(86f, 285f);
+            chargeLabel.rectTransform.anchoredPosition = new Vector2(6f, 285f);
 
             chargeSegments = new Image[5];
             for (var i = 0; i < chargeSegments.Length; i++)
@@ -467,22 +494,23 @@ namespace DominoRush.Core.UI
                 var seg = UiFactory.Panel(hud, "ChargeSeg" + i, inactive, 8);
                 UiFactory.Anchor(seg.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f));
                 seg.rectTransform.sizeDelta = new Vector2(40f, 20f);
-                seg.rectTransform.anchoredPosition = new Vector2(-150f + i * 46f, 212f);
+                seg.rectTransform.anchoredPosition = new Vector2(-92f + i * 46f, 212f);
                 seg.raycastTarget = false;
                 seg.gameObject.AddComponent<Shadow>().effectColor = new Color(0f, 0f, 0f, 0.35f);
                 seg.GetComponent<Shadow>().effectDistance = new Vector2(0f, -2f);
                 chargeSegments[i] = seg;
             }
 
-            pushButton = UiFactory.Button(hud, "PushButton", "PUSH", hc ? UiTheme.ButtonPrimary : UiTheme.GreenV3, UiTheme.PrimaryText, () => game.RequestPush(), 50, true);
+            pushButton = UiFactory.Button(hud, "PushButton", "PUSH", hc ? UiTheme.ButtonPrimary : UiTheme.GreenV3, UiTheme.PrimaryText, () => game.RequestPush(), 58, true);
             UiFactory.Anchor(pushButton.GetComponent<RectTransform>(), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f));
-            pushButton.GetComponent<RectTransform>().sizeDelta = new Vector2(640f, 150f);
-            pushButton.GetComponent<RectTransform>().anchoredPosition = new Vector2(-70f, 60f);
+            pushButton.GetComponent<RectTransform>().sizeDelta = new Vector2(760f, 158f);
+            pushButton.GetComponent<RectTransform>().anchoredPosition = new Vector2(0f, 44f);
 
-            skipButton = UiFactory.Button(hud, "SkipButton", "SKIP", hc ? UiTheme.Accent : UiTheme.RoseV3, hc ? UiTheme.AccentText : Color.white, () => game.RequestSkip(), 28);
-            UiFactory.Anchor(skipButton.GetComponent<RectTransform>(), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f));
-            skipButton.GetComponent<RectTransform>().sizeDelta = new Vector2(190f, 120f);
-            skipButton.GetComponent<RectTransform>().anchoredPosition = new Vector2(372f, 90f);
+            skipButton = UiFactory.Button(hud, "SkipButton", "SKIP", hc ? UiTheme.Accent : UiTheme.RoseV3, hc ? UiTheme.AccentText : Color.white, () => game.RequestSkip(), 26);
+            // Anchored to the right edge so it stays on screen on tall, narrow phones.
+            UiFactory.Anchor(skipButton.GetComponent<RectTransform>(), new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(1f, 0f));
+            skipButton.GetComponent<RectTransform>().sizeDelta = new Vector2(180f, 78f);
+            skipButton.GetComponent<RectTransform>().anchoredPosition = new Vector2(-30f, 207f);
             skipButton.gameObject.SetActive(false);
 
             // Rocco hint bubble.
@@ -490,11 +518,11 @@ namespace DominoRush.Core.UI
             var hintRect = hintBubble.rectTransform;
             UiFactory.Anchor(hintRect, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0f));
             hintRect.offsetMin = new Vector2(24f, 474f);
-            hintRect.offsetMax = new Vector2(-24f, 566f);
+            hintRect.offsetMax = new Vector2(-24f, 584f);
             var roccoBadge = UiFactory.Medallion(hintRect, "RoccoBadge", "rocco", UiTheme.Amber, 64f);
             UiFactory.Anchor(roccoBadge.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f));
             roccoBadge.rectTransform.anchoredPosition = new Vector2(20f, 2f);
-            hintText = UiFactory.Label(hintRect, "Hint", "Rocco: Pick a lane and tap PUSH to topple the dominoes!", 22, UiTheme.Text, TextAnchor.MiddleLeft, true, false);
+            hintText = UiFactory.Label(hintRect, "Hint", "Rocco: Pick a lane and tap PUSH to topple the dominoes!", 25, UiTheme.Text, TextAnchor.MiddleLeft, true, false);
             UiFactory.Anchor(hintText.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 1f), new Vector2(0f, 0.5f));
             hintText.rectTransform.offsetMin = new Vector2(96f, 12f);
             hintText.rectTransform.offsetMax = new Vector2(-30f, -6f);
@@ -540,7 +568,7 @@ namespace DominoRush.Core.UI
 
         private void UpdatePerformanceOverlay()
         {
-            if (Input.GetKeyDown(KeyCode.F3))
+            if (Debug.isDebugBuild && Input.GetKeyDown(KeyCode.F3))
             {
                 perfVisible = !perfVisible;
                 perfBack.gameObject.SetActive(perfVisible);
@@ -569,8 +597,14 @@ namespace DominoRush.Core.UI
         private Button CreateClusterMedallion(Transform parent, int index, string iconKind, Color fill)
         {
             var hc = AccessibilitySettings.HighContrast;
-            var button = UiFactory.IconMedallionButton(parent, "Rail" + railNames[index], iconKind, hc ? new Color(0.18f, 0.18f, 0.18f) : fill, () => OnRail(index), 92f);
+            var button = UiFactory.IconMedallionButton(parent, "Rail" + railNames[index], iconKind, hc ? new Color(0.18f, 0.18f, 0.18f) : UiTheme.CreamHi, () => OnRail(index), 100f);
             var rect = button.GetComponent<RectTransform>();
+            // Name under each side button: an icon alone does not say what it opens.
+            var caption = UiFactory.Label(rect, "Caption", railNames[index], 19, Color.white, TextAnchor.MiddleCenter, true, true);
+            UiFactory.Anchor(caption.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 1f));
+            caption.rectTransform.sizeDelta = new Vector2(150f, 28f);
+            caption.rectTransform.anchoredPosition = new Vector2(0f, 2f);
+            caption.horizontalOverflow = HorizontalWrapMode.Overflow;
             var badgeBack = UiFactory.Panel(rect, "BadgeBack", hc ? UiTheme.Accent : UiTheme.Red, 18);
             badgeBack.sprite = ProceduralTextures.Circle();
             badgeBack.raycastTarget = false;
@@ -607,19 +641,19 @@ namespace DominoRush.Core.UI
             UiFactory.AddOverlay(fillRect, "Gloss", ProceduralTextures.GlossArc(26), new Color(1f, 1f, 1f, hc ? 0f : 0.16f));
             UiFactory.AddOverlay(fillRect, "Bevel", ProceduralTextures.RoundedRectStroked(26, 2), new Color(1f, 1f, 1f, hc ? 0f : 0.2f));
 
-            var icon = UiFactory.RichIcon(rect, "LaneIcon", iconKind, 58f);
+            var icon = UiFactory.RichIcon(rect, "LaneIcon", iconKind, 78f);
             UiFactory.Anchor(icon.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f));
             icon.rectTransform.anchoredPosition = new Vector2(12f, 0f);
 
-            var titleLabel = UiFactory.Label(rect, "Title", title, 27, hc ? UiTheme.Text : UiTheme.TextOnDark, TextAnchor.MiddleLeft, true, !hc);
+            var titleLabel = UiFactory.Label(rect, "Title", title, 31, hc ? UiTheme.Text : UiTheme.TextOnDark, TextAnchor.MiddleLeft, true, !hc);
             UiFactory.Anchor(titleLabel.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 1f), new Vector2(0f, 0.5f));
-            titleLabel.rectTransform.offsetMin = new Vector2(78f, 56f);
+            titleLabel.rectTransform.offsetMin = new Vector2(100f, 56f);
             titleLabel.rectTransform.offsetMax = new Vector2(-8f, -10f);
             laneLabels[index] = titleLabel;
 
-            var subtitleLabel = UiFactory.Label(rect, "Subtitle", subtitle, 19, hc ? UiTheme.Muted : UiTheme.MutedOnDark, TextAnchor.MiddleLeft, false, false);
+            var subtitleLabel = UiFactory.Label(rect, "Subtitle", subtitle, 23, hc ? UiTheme.Muted : UiTheme.MutedOnDark, TextAnchor.MiddleLeft, false, false);
             UiFactory.Anchor(subtitleLabel.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 1f), new Vector2(0f, 0.5f));
-            subtitleLabel.rectTransform.offsetMin = new Vector2(78f, 12f);
+            subtitleLabel.rectTransform.offsetMin = new Vector2(100f, 12f);
             subtitleLabel.rectTransform.offsetMax = new Vector2(-8f, -72f);
             laneSubtitles[index] = subtitleLabel;
 
@@ -715,8 +749,8 @@ namespace DominoRush.Core.UI
             for (var i = 0; i < game.World.landmarks.Count; i++)
             {
                 var index = i;
-                var button = UiFactory.Button(worldLayer, "LandmarkButton" + i, "", UiTheme.Card, UiTheme.Text, () => game.RequestUpgradeLandmark(index), 23, false, true);
-                button.GetComponent<RectTransform>().sizeDelta = new Vector2(212f, 88f);
+                var button = UiFactory.Button(worldLayer, "LandmarkButton" + i, "", UiTheme.Card, UiTheme.Text, () => game.RequestUpgradeLandmark(index), 25, false, true);
+                button.GetComponent<RectTransform>().sizeDelta = new Vector2(228f, 94f);
                 landmarkButtons.Add(button);
                 landmarkLabels.Add(button.GetComponentInChildren<Text>());
             }
@@ -800,7 +834,9 @@ namespace DominoRush.Core.UI
             if (Input.GetKeyDown(KeyCode.Escape))
             {
                 if (openSheet != null) CloseSheet();
+                else if (offerRoot != null) { Destroy(offerRoot.gameObject); offerRoot = null; }
                 else if (game.PromptKind != null) DismissPrompt();
+                else SendAppToBackground();
             }
 
             if (openSheet != null) return;
@@ -880,6 +916,7 @@ namespace DominoRush.Core.UI
                     var canSkip = game.Director != null && game.Director.CanSkip;
                     UiFactory.SetButtonLabel(pushButton, "RESOLVING...");
                     UiFactory.SetButtonInteractable(pushButton, false);
+                    if (!AccessibilitySettings.HighContrast) UiFactory.SetButtonLabelColor(pushButton, UiTheme.GoldHiV3);
                     skipButton.gameObject.SetActive(canSkip);
                 }
                 else
@@ -921,7 +958,12 @@ namespace DominoRush.Core.UI
                         }
                     }
 
-                    if (laneLabels[i] != null) laneLabels[i].color = selected ? UiTheme.Text : (hcLane ? UiTheme.Text : UiTheme.TextOnDark);
+                    if (laneLabels[i] != null)
+                    {
+                        laneLabels[i].color = selected ? UiTheme.Text : (hcLane ? UiTheme.Text : UiTheme.TextOnDark);
+                        // The dark drop shadow is for light text only: on the selected card's dark text it smears.
+                        laneLabels[i].SetShadow(!selected && laneLabels[i].color.grayscale > 0.55f, false);
+                    }
                     if (laneSubtitles[i] != null) laneSubtitles[i].color = selected ? UiTheme.Muted : (hcLane ? UiTheme.Muted : UiTheme.MutedOnDark);
                     if (laneOutlines[i] != null && laneOutlines[i].gameObject.activeSelf != selected) laneOutlines[i].gameObject.SetActive(selected);
                     if (laneHalos[i] != null && laneHalos[i].gameObject.activeSelf != selected) laneHalos[i].gameObject.SetActive(selected);
@@ -1101,8 +1143,20 @@ namespace DominoRush.Core.UI
                 placed[i] = true;
                 var isVisible = openSheet == null && !game.Busy;
                 if (landmarkButtons[i].gameObject.activeSelf != isVisible) landmarkButtons[i].gameObject.SetActive(isVisible);
-                UiFactory.SetButtonInteractable(landmarkButtons[i], actionable, 1f);
-                UiFactory.SetButtonLabelColor(landmarkButtons[i], actionable ? UiTheme.Text : UiTheme.Muted);
+                if (AccessibilitySettings.HighContrast)
+                {
+                    UiFactory.SetButtonInteractable(landmarkButtons[i], actionable, 1f);
+                    UiFactory.SetButtonLabelColor(landmarkButtons[i], actionable ? UiTheme.Text : UiTheme.Muted);
+                }
+                else
+                {
+                    // Affordable landmarks are gold calls to action; the rest sit back as quiet velvet tags.
+                    // Colours are set once here (not through SetButtonInteractable) so an idle HUD does not redraw every frame.
+                    landmarkButtons[i].interactable = actionable;
+                    var pill = landmarkButtons[i].targetGraphic as Image;
+                    if (pill != null) pill.color = actionable ? UiTheme.GoldV3 : new Color(0.16f, 0.08f, 0.33f, 0.86f);
+                    UiFactory.SetButtonLabelColor(landmarkButtons[i], actionable ? UiTheme.InkV3 : UiTheme.GoldHiV3);
+                }
             }
 
             var order = new List<int>(count);
@@ -1114,16 +1168,17 @@ namespace DominoRush.Core.UI
                 for (var b = 0; b < a; b++)
                 {
                     var other = positions[order[b]];
-                    if (Mathf.Abs(positions[idx].x - other.x) < 200f && Mathf.Abs(positions[idx].y - other.y) < 92f)
+                    if (Mathf.Abs(positions[idx].x - other.x) < 216f && Mathf.Abs(positions[idx].y - other.y) < 98f)
                     {
-                        positions[idx].y = other.y - 92f;
+                        positions[idx].y = other.y - 98f;
+                        b = -1; // moved: check again against every pill above (only ever moves down, so this ends)
                     }
                 }
             }
             for (var i = 0; i < order.Count; i++)
             {
                 var idx = order[i];
-                positions[idx].y = Mathf.Clamp(positions[idx].y, -250f, 460f);
+                positions[idx].y = Mathf.Clamp(positions[idx].y, -250f, 530f); // 530 = the 460 cap plus the 70 lift applied above
                 landmarkButtons[idx].GetComponent<RectTransform>().anchoredPosition = positions[idx];
             }
         }
@@ -1132,6 +1187,7 @@ namespace DominoRush.Core.UI
 
         private void UpdateOverlays()
         {
+            UpdateStoke();
             var session = game.Session;
             // Target prompt.
             if (game.PromptKind != null && game.PromptResult != null && !game.Busy && session.HasPendingToken && openSheet == null && !promptDismissed)
@@ -1144,7 +1200,7 @@ namespace DominoRush.Core.UI
             }
             else if (!session.HasPendingToken || game.PromptKind == null)
             {
-                if (targetRoot != null)
+                if (targetRoot != null && !stokePreview)
                 {
                     Destroy(targetRoot.gameObject);
                     targetRoot = null;
@@ -1154,7 +1210,7 @@ namespace DominoRush.Core.UI
             }
 
             // FTUE bubble.
-            var showFtue = game.ShowFtueOverlay && !game.Busy && game.PromptKind == null && openSheet == null && !game.ShowInviteTeaser;
+            var showFtue = game.ShowFtueOverlay && !game.Busy && game.PromptKind == null && openSheet == null && !game.ShowInviteTeaser && offerRoot == null; // a tip must not draw over the offer modal
             if (showFtue)
             {
                 if (ftueRoot == null || lastFtueKey != game.FtueStageKey)
@@ -1173,7 +1229,7 @@ namespace DominoRush.Core.UI
             // Value moment / invite teaser.
             var showInvite = game.ShowInviteTeaser && !inviteDismissed && !game.Busy && openSheet == null && game.PromptKind == null;
             if (showInvite && inviteRoot == null) BuildInviteModal();
-            if (!showInvite && inviteRoot != null)
+            if (!showInvite && !invitePreview && inviteRoot != null)
             {
                 Destroy(inviteRoot.gameObject);
                 inviteRoot = null;
@@ -1250,21 +1306,22 @@ namespace DominoRush.Core.UI
             var inviteBadge = UiFactory.Badge(panel, "RoccoBadge", "rocco", hc ? new Color(0.24f, 0.24f, 0.24f) : UiTheme.Purple, Color.white, 76f, UiTheme.PanelFrame);
             UiFactory.Anchor(inviteBadge.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f));
             inviteBadge.rectTransform.anchoredPosition = new Vector2(32f, -18f);
-            var title = UiFactory.Label(panel.transform, "Title", "FIRST SESSION COMPLETE", 36, UiTheme.Text, TextAnchor.MiddleLeft, true, false);
+            var title = UiFactory.Label(panel.transform, "Title", "FIRST SESSION COMPLETE", 40, UiTheme.Text, TextAnchor.MiddleLeft, true, false);
             UiFactory.Anchor(title.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f));
             title.rectTransform.offsetMin = new Vector2(124f, -100f);
             title.rectTransform.offsetMax = new Vector2(-24f, -20f);
-            var body = UiFactory.Label(panel.transform, "Body", "You pushed, built, picked a Sparring raid target and found a relic.\n\nGuild Preview, League Preview and Sparring rivals are labeled previews until the Phase C backend. Friends invite and notifications come after this value moment.", 28, UiTheme.Text, TextAnchor.UpperCenter);
+            var body = UiFactory.Label(panel.transform, "Body", "You pushed, built, raided a Sparring rival and found a relic. Great start!\n\nGuilds, leagues and rivals are previews for now. Friend invites and notifications arrive in a later update.", 30, UiTheme.Text, TextAnchor.UpperCenter);
             UiFactory.Anchor(body.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 1f), new Vector2(0.5f, 0.5f));
             body.rectTransform.offsetMin = new Vector2(36f, 170f);
             body.rectTransform.offsetMax = new Vector2(-36f, -110f);
             var ok = UiFactory.Button(panel.transform, "Continue", "CONTINUE", UiTheme.ButtonPrimary, UiTheme.PrimaryText, () =>
             {
                 inviteDismissed = true;
+                invitePreview = false;
                 game.DismissFtueOverlay();
                 Destroy(root.gameObject);
                 inviteRoot = null;
-            }, 32, true);
+            }, 38, true);
             UiFactory.Anchor(ok.GetComponent<RectTransform>(), new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0f));
             ok.GetComponent<RectTransform>().offsetMin = new Vector2(40f, 36f);
             ok.GetComponent<RectTransform>().offsetMax = new Vector2(-40f, 148f);
@@ -1282,18 +1339,36 @@ namespace DominoRush.Core.UI
             var panelFill = UiFactory.FramedPanel(root, "Panel", UiTheme.Panel, UiTheme.PanelFrame, 36, 8);
             var panel = (RectTransform)panelFill.transform.parent;
             UiFactory.Anchor(panel, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f));
-            panel.sizeDelta = new Vector2(860f, 560f);
+            panel.sizeDelta = new Vector2(860f, 660f);
             var offerBadge = UiFactory.Badge(panel, "RoccoBadge", "rocco", hc ? new Color(0.24f, 0.24f, 0.24f) : UiTheme.Orange, Color.white, 76f, UiTheme.PanelFrame);
             UiFactory.Anchor(offerBadge.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f));
             offerBadge.rectTransform.anchoredPosition = new Vector2(32f, -18f);
-            var title = UiFactory.Label(panel.transform, "Title", "FIRST RAID COMPLETE!", 36, UiTheme.Text, TextAnchor.MiddleLeft, true, false);
+            var title = UiFactory.Label(panel.transform, "Title", "FIRST RAID COMPLETE!", 40, UiTheme.Text, TextAnchor.MiddleLeft, true, false);
             UiFactory.Anchor(title.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f));
             title.rectTransform.offsetMin = new Vector2(124f, -100f);
             title.rectTransform.offsetMax = new Vector2(-24f, -20f);
-            var body = UiFactory.Label(panel.transform, "Body", "The Starter Pack is now available (simulated, deterministic): 1,500 coins + 3 relic cards + 1 shield.\nNo paid random pulls, no countdowns and no wagers.", 28, UiTheme.Text, TextAnchor.UpperCenter);
+            var body = UiFactory.Label(panel.transform, "Body", "Your Starter Pack is ready!\nPreview only: no real money is charged, and there are no random pulls.", 30, UiTheme.Text, TextAnchor.UpperCenter);
             UiFactory.Anchor(body.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 1f), new Vector2(0.5f, 0.5f));
-            body.rectTransform.offsetMin = new Vector2(36f, 170f);
+            body.rectTransform.offsetMin = new Vector2(36f, 330f);
             body.rectTransform.offsetMax = new Vector2(-36f, -110f);
+            // What is in the pack, shown as icons with amounts.
+            var packKinds = new[] { "coin", "card", "shield" };
+            var packAmounts = new[] { "1,500", "x3", "x1" };
+            foreach (var sku in game.Config.shop.skus)
+            {
+                if (sku.id == "starter-pack") packAmounts = new[] { sku.coins.ToString("N0", CultureInfo.InvariantCulture), "x" + sku.cards, "x" + sku.shields };
+            }
+
+            for (var i = 0; i < packKinds.Length; i++)
+            {
+                var packIcon = UiFactory.RichIcon(panel.transform, "Pack" + i, packKinds[i], 92f);
+                UiFactory.Anchor(packIcon.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f));
+                packIcon.rectTransform.anchoredPosition = new Vector2((i - 1) * 230f, 222f);
+                var packLabel = UiFactory.Label(panel.transform, "PackAmount" + i, packAmounts[i], 32, UiTheme.Text, TextAnchor.MiddleCenter, true, false);
+                UiFactory.Anchor(packLabel.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f));
+                packLabel.rectTransform.sizeDelta = new Vector2(220f, 44f);
+                packLabel.rectTransform.anchoredPosition = new Vector2((i - 1) * 230f, 172f);
+            }
             var view = UiFactory.Button(panel.transform, "ViewShop", "VIEW OFFER", UiTheme.ButtonPrimary, UiTheme.PrimaryText, () =>
             {
                 Destroy(root.gameObject);
@@ -1340,11 +1415,96 @@ namespace DominoRush.Core.UI
 
         private static float AddTagChip(Transform parent, string text, Color fill, Color textColor, float rightX)
         {
-            var width = Mathf.Max(74f, 26f + text.Length * 10.5f);
-            var rect = AddPill(parent, "Tag", text, fill, textColor, 16, width, 30f);
+            var width = Mathf.Max(84f, 30f + text.Length * 12.5f);
+            var rect = AddPill(parent, "Tag", text, fill, textColor, 19, width, 34f);
             UiFactory.Anchor(rect, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f));
             rect.anchoredPosition = new Vector2(rightX, -6f);
             return rightX - width - 6f;
+        }
+
+        private RectTransform stokeMarker;
+        private string stokeTargetId;
+        private int stokeTargetMs;
+        private float stokeStart;
+        private bool stokePreview; // screenshot tool only
+
+        // Raid timing strike: replaces the target list inside the same prompt root, so every existing close path cleans it up.
+        private void BuildStokePanel(string targetId)
+        {
+            if (targetRoot != null) Destroy(targetRoot.gameObject);
+            var root = UiFactory.CreateRect("StokeSheet", sheetLayer);
+            UiFactory.Anchor(root, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0f));
+            root.offsetMin = new Vector2(24f, 420f);
+            root.offsetMax = new Vector2(-24f, 1000f);
+            targetRoot = root;
+            var panelFill = UiFactory.FramedPanel(root, "Panel", UiTheme.Panel, UiTheme.PanelFrame, 36, 8);
+            var panel = (RectTransform)panelFill.transform.parent;
+            UiFactory.Stretch(panel);
+            var title = UiFactory.TitleLabel(panel, "Title", "TIME YOUR STRIKE", 44, UiTheme.Text);
+            UiFactory.Anchor(title.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f));
+            title.rectTransform.offsetMin = new Vector2(24f, -100f);
+            title.rectTransform.offsetMax = new Vector2(-24f, -24f);
+            var sub = UiFactory.Label(panel, "Sub", "Stop the marker in the gold zone.\nPerfect x2  \u2022  Great x1.5  \u2022  Good x1.2", 26, UiTheme.Muted, TextAnchor.MiddleCenter, true);
+            UiFactory.Anchor(sub.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f));
+            sub.rectTransform.offsetMin = new Vector2(24f, -200f);
+            sub.rectTransform.offsetMax = new Vector2(-24f, -104f);
+
+            stokeTargetId = targetId;
+            stokeTargetMs = StokeMath.TargetMs(game.Session.RaidsLaunched);
+            var track = UiFactory.CreateRect("Track", panel);
+            UiFactory.Anchor(track, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f));
+            track.offsetMin = new Vector2(48f, -320f);
+            track.offsetMax = new Vector2(-48f, -236f);
+            track.gameObject.AddComponent<Image>().color = new Color(0.12f, 0.06f, 0.24f, 1f);
+            track.gameObject.AddComponent<RectMask2D>();
+            StokeZone(track, 500, new Color(0.25f, 0.55f, 0.95f, 1f));
+            StokeZone(track, 250, new Color(0.2f, 0.78f, 0.45f, 1f));
+            StokeZone(track, 80, UiTheme.GoldV3);
+            stokeMarker = UiFactory.CreateRect("Marker", track);
+            stokeMarker.anchorMin = new Vector2(0f, 0f);
+            stokeMarker.anchorMax = new Vector2(0f, 1f);
+            stokeMarker.sizeDelta = new Vector2(12f, 0f);
+            stokeMarker.gameObject.AddComponent<Image>().color = Color.white;
+
+            var strike = UiFactory.Button(panel, "Strike", "STRIKE!", UiTheme.ButtonPrimary, UiTheme.PrimaryText, FinishStoke, 44, true);
+            UiFactory.Anchor(strike.GetComponent<RectTransform>(), new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0f));
+            strike.GetComponent<RectTransform>().offsetMin = new Vector2(60f, 36f);
+            strike.GetComponent<RectTransform>().offsetMax = new Vector2(-60f, 196f);
+            stokeStart = Time.unscaledTime;
+        }
+
+        private void StokeZone(RectTransform track, int halfMs, Color color)
+        {
+            var zone = UiFactory.CreateRect("Zone" + halfMs, track);
+            zone.anchorMin = new Vector2(Mathf.Clamp01((stokeTargetMs - halfMs) / (float)StokeMath.BarMs), 0f);
+            zone.anchorMax = new Vector2(Mathf.Clamp01((stokeTargetMs + halfMs) / (float)StokeMath.BarMs), 1f);
+            zone.offsetMin = Vector2.zero;
+            zone.offsetMax = Vector2.zero;
+            var image = zone.gameObject.AddComponent<Image>();
+            image.color = color;
+            image.raycastTarget = false;
+        }
+
+        private void UpdateStoke()
+        {
+            if (stokeMarker == null) return;
+            if (stokePreview) stokeStart = Time.unscaledTime - 0.7f;
+            var elapsed = (Time.unscaledTime - stokeStart) * 1000f;
+            var x = Mathf.Clamp01(elapsed / StokeMath.BarMs);
+            stokeMarker.anchorMin = new Vector2(x, 0f);
+            stokeMarker.anchorMax = new Vector2(x, 1f);
+            if (elapsed > StokeMath.BarMs) FinishStoke(); // ran out: a miss, the raid still lands
+        }
+
+        private void FinishStoke()
+        {
+            if (stokeMarker == null) return;
+            var elapsed = Mathf.RoundToInt((Time.unscaledTime - stokeStart) * 1000f);
+            stokeMarker = null;
+            game.ResolvePendingTarget(stokeTargetId, StokeMath.BonusBp(stokeTargetMs, elapsed));
+            if (targetRoot != null) { Destroy(targetRoot.gameObject); targetRoot = null; }
+            promptDismissed = false;
+            pendingPromptKind = null;
         }
 
         private void BuildTargetSheet()
@@ -1353,18 +1513,18 @@ namespace DominoRush.Core.UI
             var root = UiFactory.CreateRect("TargetSheet", sheetLayer);
             UiFactory.Anchor(root, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0f));
             root.offsetMin = new Vector2(24f, 280f);
-            root.offsetMax = new Vector2(-24f, 1000f);
+            root.offsetMax = new Vector2(-24f, 1140f); // tall enough that the third target clears the buttons
             targetRoot = root;
             var hc = AccessibilitySettings.HighContrast;
             var panelFill = UiFactory.FramedPanel(root, "Panel", UiTheme.Panel, UiTheme.PanelFrame, 36, 8);
             var panel = (RectTransform)panelFill.transform.parent;
             UiFactory.Stretch(panel);
             var kind = game.PromptKind;
-            var title = UiFactory.Label(panel.transform, "Title", kind == "raid" ? "PICK A RAID TARGET" : "PICK A WRECK TARGET", 36, UiTheme.Text, TextAnchor.MiddleCenter, true, false);
+            var title = UiFactory.Label(panel.transform, "Title", kind == "raid" ? "PICK A RAID TARGET" : "PICK A WRECK TARGET", 40, UiTheme.Text, TextAnchor.MiddleCenter, true, false);
             UiFactory.Anchor(title.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f));
             title.rectTransform.offsetMin = new Vector2(24f, -80f);
             title.rectTransform.offsetMax = new Vector2(-24f, -12f);
-            var sub = UiFactory.Label(panel.transform, "Sub", "Choose one of 3 labeled Sparring rivals. Push without choosing and the highlighted target resolves automatically.", 24, UiTheme.Muted, TextAnchor.MiddleCenter);
+            var sub = UiFactory.Label(panel.transform, "Sub", "Choose one of 3 Sparring rivals. If you push without choosing, the highlighted one is used.", 25, UiTheme.Muted, TextAnchor.MiddleCenter);
             UiFactory.Anchor(sub.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f));
             sub.rectTransform.offsetMin = new Vector2(24f, -140f);
             sub.rectTransform.offsetMax = new Vector2(-24f, -76f);
@@ -1383,11 +1543,16 @@ namespace DominoRush.Core.UI
                     target.recommended ? UiTheme.PrimaryText : Color.white,
                     () =>
                     {
+                        // Raids get a timing strike; reduced motion skips it (no moving target to chase).
+                        if (kind == "raid" && !AccessibilitySettings.ReducedMotion) { BuildStokePanel(id); return; }
                         game.ResolvePendingTarget(id);
                         if (targetRoot != null) { Destroy(targetRoot.gameObject); targetRoot = null; }
                         promptDismissed = false;
                         pendingPromptKind = null;
-                    }, 26, target.recommended);
+                    }, 29, target.recommended);
+                var targetIcon = UiFactory.RichIcon(button.transform, "TargetIcon", kind == "raid" ? "coin" : "shield", 84f);
+                UiFactory.Anchor(targetIcon.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f));
+                targetIcon.rectTransform.anchoredPosition = new Vector2(28f, 0f);
                 UiFactory.Anchor(button.GetComponent<RectTransform>(), new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f));
                 button.GetComponent<RectTransform>().offsetMin = new Vector2(26f, -y - 156f);
                 button.GetComponent<RectTransform>().offsetMax = new Vector2(-26f, -y);
@@ -1461,7 +1626,7 @@ namespace DominoRush.Core.UI
             UiFactory.Anchor(titleBadge.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f));
             titleBadge.rectTransform.anchoredPosition = new Vector2(18f, -14f);
 
-            var subtitle = UiFactory.Label(panel.transform, "Subtitle", SheetSubtitle(name), 21, UiTheme.Muted, TextAnchor.MiddleCenter, true, false);
+            var subtitle = UiFactory.Label(panel.transform, "Subtitle", SheetSubtitle(name), 25, UiTheme.Muted, TextAnchor.MiddleCenter, true, false);
             UiFactory.Anchor(subtitle.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f));
             subtitle.rectTransform.offsetMin = new Vector2(120f, -142f);
             subtitle.rectTransform.offsetMax = new Vector2(-120f, -104f);
@@ -1481,7 +1646,7 @@ namespace DominoRush.Core.UI
             contentArea.offsetMax = new Vector2(-20f, -152f);
 
             RectTransform scrollContent;
-            UiFactory.Scroll(contentArea, "Scroll", out scrollContent);
+            UiFactory.Scroll(contentArea, "Scroll", out scrollContent, 16f, true);
             BuildSheetBody(name, scrollContent);
 
             if (!hc)
@@ -1492,7 +1657,7 @@ namespace DominoRush.Core.UI
                 topFade.offsetMax = new Vector2(-14f, 0f);
                 var topFadeImg = topFade.gameObject.AddComponent<Image>();
                 topFadeImg.sprite = ProceduralTextures.FadeDown();
-                topFadeImg.color = new Color(1f, 0.965f, 0.898f, 0.96f);
+                topFadeImg.color = new Color(0.165f, 0.082f, 0.33f, 0.96f);
                 topFadeImg.raycastTarget = false;
                 var bottomFade = UiFactory.CreateRect("BottomFade", contentArea);
                 UiFactory.Anchor(bottomFade, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0f));
@@ -1500,7 +1665,7 @@ namespace DominoRush.Core.UI
                 bottomFade.offsetMax = new Vector2(-14f, 36f);
                 var bottomFadeImg = bottomFade.gameObject.AddComponent<Image>();
                 bottomFadeImg.sprite = ProceduralTextures.FadeUp();
-                bottomFadeImg.color = new Color(1f, 0.965f, 0.898f, 0.96f);
+                bottomFadeImg.color = new Color(0.165f, 0.082f, 0.33f, 0.96f);
                 bottomFadeImg.raycastTarget = false;
             }
 
@@ -1561,7 +1726,7 @@ namespace DominoRush.Core.UI
                 case "quests": return "QUESTS";
                 case "events": return "EVENTS";
                 case "pass": return "TUMBLE PASS";
-                case "shop": return "SHOP (SIMULATED)";
+                case "shop": return "SHOP";
                 case "guild": return "GUILD PREVIEW";
                 case "league": return "LEAGUE PREVIEW";
                 case "how": return "HOW REWARDS WORK";
@@ -1574,6 +1739,13 @@ namespace DominoRush.Core.UI
         }
 
         private void BuildSheetBody(string name, RectTransform content)
+        {
+            UiTheme.OnDark = true;
+            try { BuildSheetRows(name, content); }
+            finally { UiTheme.OnDark = false; }
+        }
+
+        private void BuildSheetRows(string name, RectTransform content)
         {
             switch (name)
             {
@@ -1589,7 +1761,7 @@ namespace DominoRush.Core.UI
                 case "how": BuildHowSheet(content); break;
                 case "settings": BuildSettingsSheet(content); break;
                 case "world": BuildWorldSheet(content); break;
-                case "dev": BuildDevSheet(content); break;
+                case "dev": if (Debug.isDebugBuild) BuildDevSheet(content); break;
                 case "awards": BuildAwardsSheet(content); break;
             }
         }
@@ -1605,10 +1777,15 @@ namespace DominoRush.Core.UI
         private void AddHeroCard(RectTransform content, string iconKind, string title, string subtitle, float height)
         {
             var hc = AccessibilitySettings.HighContrast;
-            var fill = UiFactory.Card(content, "HeroCard", 28);
+            // The hero card wears the sheet's own colour, so each menu has an identity at a glance.
+            string heroBadgeIcon;
+            Color heroColor;
+            SheetBadge(openSheet, out heroBadgeIcon, out heroColor);
+            var heroText = hc ? UiTheme.Text : Color.white;
+            var fill = hc ? UiFactory.Card(content, "HeroCard", 28) : UiFactory.Card(content, "HeroCard", 28, heroColor, Color.Lerp(heroColor, Color.black, 0.5f));
             var hero = (RectTransform)fill.transform.parent;
             UiFactory.PreferredHeight(hero.gameObject, height);
-            fill.color = new Color(1f, 1f, 1f, 0.001f);
+            if (hc) fill.color = new Color(1f, 1f, 1f, 0.001f);
             var haloRect = UiFactory.CreateRect("Halo", hero);
             UiFactory.Stretch(haloRect);
             haloRect.offsetMin = new Vector2(8f, 8f);
@@ -1620,13 +1797,13 @@ namespace DominoRush.Core.UI
             var medal = UiFactory.Medallion(hero, "HeroIcon", iconKind, UiTheme.Amber, 112f);
             UiFactory.Anchor(medal.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f));
             medal.rectTransform.anchoredPosition = new Vector2(24f, 0f);
-            var titleLabel = UiFactory.Label(hero, "HeroTitle", title, 34, UiTheme.Text, TextAnchor.MiddleLeft, true, false);
+            var titleLabel = UiFactory.Label(hero, "HeroTitle", title, 34, heroText, TextAnchor.MiddleLeft, true, true);
             UiFactory.Anchor(titleLabel.rectTransform, new Vector2(0f, 0.5f), new Vector2(1f, 1f), new Vector2(0f, 0.5f));
             titleLabel.rectTransform.offsetMin = new Vector2(158f, -6f);
             titleLabel.rectTransform.offsetMax = new Vector2(-24f, -14f);
             titleLabel.horizontalOverflow = HorizontalWrapMode.Wrap;
             titleLabel.verticalOverflow = VerticalWrapMode.Truncate;
-            var subLabel = UiFactory.Label(hero, "HeroSub", subtitle, 22, UiTheme.Muted, TextAnchor.UpperLeft, true, false);
+            var subLabel = UiFactory.Label(hero, "HeroSub", subtitle, 24, hc ? UiTheme.Muted : new Color(1f, 1f, 1f, 0.9f), TextAnchor.UpperLeft, true, false);
             UiFactory.Anchor(subLabel.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0.5f), new Vector2(0f, 0.5f));
             subLabel.rectTransform.offsetMin = new Vector2(158f, 10f);
             subLabel.rectTransform.offsetMax = new Vector2(-24f, 4f);
@@ -1664,16 +1841,16 @@ namespace DominoRush.Core.UI
         {
             var session = game.Session;
             var totalAwards = session.AchievementViews().Count;
-            AddHubRow(content, 162f,
+            AddHubRow(content, 368f,
                 "RAID TARGETS", "Sparring rivals ready", "raid", UiTheme.CoralV3, 0, () => OnRail(0),
                 "WORLD MAP", "Build and repair landmarks", "world", UiTheme.Jade, 0, () => OnRail(11));
-            AddHubRow(content, 162f,
+            AddHubRow(content, 368f,
                 "GUILD", "Guild chest level " + session.Guild.ChestLevel, "guild", UiTheme.Amber, session.Guild.CanRequest || session.Guild.CanGift ? 1 : 0, () => OnRail(6),
                 "LEAGUE", "Weekly bracket preview", "league", UiTheme.GoldV3, session.League.ClaimedThisWeek ? 0 : 1, () => OnRail(7));
-            AddHubRow(content, 162f,
+            AddHubRow(content, 368f,
                 "AWARDS", "Ready " + session.ReadyAchievementCount() + " of " + totalAwards, "trophy", UiTheme.PlumV3, session.ReadyAchievementCount(), () => OnRail(10),
                 "HOW REWARDS WORK", "Odds, pity, caps and fair play", "how", UiTheme.Azure, 0, () => OpenSheet("how"));
-            AddHubRow(content, 176f,
+            AddHubRow(content, 368f,
                 "BUILD & TOPPLE", "Level select, codex, sandbox", "push", UiTheme.OrangeV3, 0, () => OnRail(8),
                 "SETTINGS", "Accessibility, audio and privacy", "settings", UiTheme.Slate, 0, () => OnRail(9));
         }
@@ -1691,7 +1868,9 @@ namespace DominoRush.Core.UI
         private void AddHubTile(RectTransform row, bool left, string title, string subtitle, string iconKind, Color color, int badge, Action onClick)
         {
             var hc = AccessibilitySettings.HighContrast;
-            var fill = UiFactory.Card(row, "HubTile", 28);
+            // Each destination owns a colour: saturated glossy tiles read faster than eight identical cream cards.
+            var tileText = hc ? UiTheme.Text : (color.grayscale > 0.62f ? UiTheme.InkV3 : Color.white);
+            var fill = hc ? UiFactory.Card(row, "HubTile", 28) : UiFactory.Card(row, "HubTile", 28, color, Color.Lerp(color, Color.black, 0.5f));
             var tile = (RectTransform)fill.transform.parent;
             tile.anchorMin = new Vector2(left ? 0f : 0.5f, 0f);
             tile.anchorMax = new Vector2(left ? 0.5f : 1f, 1f);
@@ -1714,21 +1893,22 @@ namespace DominoRush.Core.UI
                 onClick();
             });
 
-            var medal = UiFactory.Medallion(tile, "Icon", iconKind, hc ? UiTheme.Accent : color, 88f);
-            UiFactory.Anchor(medal.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f));
-            medal.rectTransform.anchoredPosition = new Vector2(16f, 0f);
+            var medal = UiFactory.Medallion(tile, "Icon", iconKind, hc ? UiTheme.Accent : color, 168f);
+            // Big icon on top, name and one-line hint below: the tiles fill the whole sheet.
+            UiFactory.Anchor(medal.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f));
+            medal.rectTransform.anchoredPosition = new Vector2(0f, -30f);
 
-            var titleLabel = UiFactory.Label(tile, "Title", title, 26, UiTheme.Text, TextAnchor.MiddleLeft, true, false);
-            UiFactory.Anchor(titleLabel.rectTransform, new Vector2(0f, 0.5f), new Vector2(1f, 1f), new Vector2(0f, 0.5f));
-            titleLabel.rectTransform.offsetMin = new Vector2(116f, -4f);
-            titleLabel.rectTransform.offsetMax = new Vector2(-14f, -8f);
+            var titleLabel = UiFactory.Label(tile, "Title", title, 34, tileText, TextAnchor.MiddleCenter, true, true);
+            UiFactory.Anchor(titleLabel.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0f));
+            titleLabel.rectTransform.offsetMin = new Vector2(12f, 88f);
+            titleLabel.rectTransform.offsetMax = new Vector2(-12f, 152f);
             titleLabel.horizontalOverflow = HorizontalWrapMode.Wrap;
             titleLabel.verticalOverflow = VerticalWrapMode.Truncate;
 
-            var subLabel = UiFactory.Label(tile, "Subtitle", subtitle, 19, UiTheme.Muted, TextAnchor.UpperLeft, false, false);
-            UiFactory.Anchor(subLabel.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0.5f), new Vector2(0f, 0.5f));
-            subLabel.rectTransform.offsetMin = new Vector2(116f, 6f);
-            subLabel.rectTransform.offsetMax = new Vector2(-14f, 4f);
+            var subLabel = UiFactory.Label(tile, "Subtitle", subtitle, 24, hc ? UiTheme.Muted : new Color(tileText.r, tileText.g, tileText.b, 0.88f), TextAnchor.UpperCenter, true, false);
+            UiFactory.Anchor(subLabel.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0f));
+            subLabel.rectTransform.offsetMin = new Vector2(16f, 18f);
+            subLabel.rectTransform.offsetMax = new Vector2(-16f, 88f);
             subLabel.verticalOverflow = VerticalWrapMode.Truncate;
 
             if (badge > 0)
@@ -1745,11 +1925,32 @@ namespace DominoRush.Core.UI
             }
         }
 
-        private Text RowText(RectTransform row, string text, int fontSize, float rightPadding)
+        // Coins first: they are the reward in most rows; a row with no reward gets no icon.
+        public static string RewardIconKind(string text)
         {
-            var label = UiFactory.Label(row, "Text", text, fontSize, UiTheme.Text, TextAnchor.MiddleLeft);
+            if (string.IsNullOrEmpty(text)) return null;
+            var lower = text.ToLowerInvariant();
+            if (lower.Contains("coin") || System.Text.RegularExpressions.Regex.IsMatch(lower, @"\d+c\b")) return "coin";
+            if (lower.Contains("gem")) return "gem";
+            if (lower.Contains("card")) return "card";
+            if (lower.Contains("shield")) return "shield";
+            return null;
+        }
+
+        private Text RowText(RectTransform row, string text, int fontSize, float rightPadding, string iconSource = null)
+        {
+            var label = UiFactory.Label(row, "Text", text, fontSize + 3, UiTheme.Text, TextAnchor.MiddleLeft, true, false);
             UiFactory.Anchor(label.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 1f), new Vector2(0f, 0.5f));
-            label.rectTransform.offsetMin = new Vector2(22f, 6f);
+            // A row that names a reward shows that reward's icon, so the list scans without reading.
+            var rewardKind = RewardIconKind(iconSource ?? text);
+            if (rewardKind != null)
+            {
+                var rewardIcon = UiFactory.RichIcon(row, "RewardIcon", rewardKind, 56f);
+                UiFactory.Anchor(rewardIcon.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f));
+                rewardIcon.rectTransform.anchoredPosition = new Vector2(16f, 0f);
+            }
+
+            label.rectTransform.offsetMin = new Vector2(rewardKind != null ? 86f : 22f, 6f);
             label.rectTransform.offsetMax = new Vector2(-rightPadding, -6f);
             return label;
         }
@@ -1825,7 +2026,7 @@ namespace DominoRush.Core.UI
                 var setFillImg = UiFactory.FramedPanel(content, "Set" + s, setFill, setFrame, 28, 5);
                 var setPanel = (RectTransform)setFillImg.transform.parent;
                 UiFactory.PreferredHeight(setPanel.gameObject, 512f);
-                var setTitle = UiFactory.Label(setPanel, "SetTitle", UiContent.SetName(s) + (album.IsSetComplete(s) ? "  -  COMPLETE!" : string.Empty) + "   [" + ownedCount + "/" + album.CardsPerSet + "]", 28, UiTheme.Text, TextAnchor.MiddleLeft, true, false);
+                var setTitle = UiFactory.Label(setPanel, "SetTitle", UiContent.SetName(s) + (album.IsSetComplete(s) ? "  -  COMPLETE!" : string.Empty) + "   [" + ownedCount + "/" + album.CardsPerSet + "]", 28, (AccessibilitySettings.HighContrast ? UiTheme.Text : UiTheme.InkV3), TextAnchor.MiddleLeft, true, false);
                 UiFactory.Anchor(setTitle.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f));
                 setTitle.rectTransform.offsetMin = new Vector2(22f, -58f);
                 setTitle.rectTransform.offsetMax = new Vector2(-22f, -6f);
@@ -1859,7 +2060,7 @@ namespace DominoRush.Core.UI
                     }
 
                     var cardName = UiContent.CardName(s * album.CardsPerSet + c);
-                    var label = UiFactory.Label(tile, "CardText", (owned ? "CARD " + (c + 1) + "\n" : "CARD " + (c + 1) + " - LOCKED\n") + (owned ? cardName : "Find or craft") + (owned ? string.Empty : "\n" + cardName), 21, textColor, TextAnchor.MiddleCenter, owned, false);
+                    var label = UiFactory.Label(tile, "CardText", "CARD " + (c + 1) + "\n" + cardName + (owned ? string.Empty : "\nNot found yet"), 22, textColor, TextAnchor.MiddleCenter, true, false);
                     UiFactory.Stretch(label.rectTransform);
                     label.rectTransform.offsetMin = new Vector2(10f, 4f);
                     label.rectTransform.offsetMax = new Vector2(-10f, -4f);
@@ -1909,15 +2110,15 @@ namespace DominoRush.Core.UI
             var now = session.Clock();
             var secsLeft = (int)Mathf.Max(0f, (float)(now.Date.AddDays(1) - now).TotalSeconds);
             AddHeroCard(content, "quests", "DAILY QUESTS", "Refreshes in " + FormatSeconds(secsLeft) + "  \u2022  Weekly + streak included", 154f);
-            AddInfoRow(content, "Daily quests refresh at UTC midnight. Progress is a pure reducer over committed actions; claims are idempotent.");
+            AddInfoRow(content, "New quests arrive every day at midnight (UTC). Finish them to earn coins, cards and shields.");
             for (var i = 0; i < slots.Count; i++)
             {
                 var slot = slots[i];
                 var index = i;
                 var row = AddRow(content, 122f);
                 var reward = RewardText(slot.coins, slot.cards, slot.shields, slot.pushes);
-                var text = RowText(row, MetricName(slot.metric) + " " + slot.progress + "/" + slot.target + "  ->  " + reward + (slot.claimed ? "  [CLAIMED]" : string.Empty), 24, 352f);
-                text.rectTransform.offsetMin = new Vector2(22f, 16f);
+                var text = RowText(row, MetricName(slot.metric) + " " + slot.progress + "/" + slot.target + "  \u2022  " + reward + (slot.claimed ? "  (claimed)" : string.Empty), 24, 352f);
+                text.rectTransform.offsetMin = new Vector2(text.rectTransform.offsetMin.x, 16f);
                 text.verticalOverflow = VerticalWrapMode.Truncate;
                 AddRowRing(row, slot.target > 0 ? slot.progress / (float)slot.target : 0f, slot.ready ? (hc ? UiTheme.Accent : UiTheme.Green) : (hc ? new Color(0.5f, 0.5f, 0.5f) : UiTheme.Jade));
                 var button = RowButton(row, slot.claimed ? "CLAIMED" : (slot.ready ? "CLAIM" : "IN PROGRESS"), () =>
@@ -1934,8 +2135,8 @@ namespace DominoRush.Core.UI
             if (weekly != null)
             {
                 var row = AddRow(content, 122f);
-                var text = RowText(row, "Weekly: " + MetricName(weekly.metric) + " " + weekly.progress + "/" + weekly.target + "  ->  " + RewardText(weekly.coins, weekly.cards, weekly.shields, weekly.pushes), 24, 352f);
-                text.rectTransform.offsetMin = new Vector2(22f, 16f);
+                var text = RowText(row, "Weekly: " + MetricName(weekly.metric) + " " + weekly.progress + "/" + weekly.target + "  \u2022  " + RewardText(weekly.coins, weekly.cards, weekly.shields, weekly.pushes), 24, 352f);
+                text.rectTransform.offsetMin = new Vector2(text.rectTransform.offsetMin.x, 16f);
                 text.verticalOverflow = VerticalWrapMode.Truncate;
                 AddRowRing(row, weekly.target > 0 ? weekly.progress / (float)weekly.target : 0f, weekly.ready ? (hc ? UiTheme.Accent : UiTheme.Green) : (hc ? new Color(0.5f, 0.5f, 0.5f) : UiTheme.Jade));
                 var button = RowButton(row, weekly.claimed ? "CLAIMED" : (weekly.ready ? "CLAIM" : "IN PROGRESS"), () =>
@@ -1950,8 +2151,8 @@ namespace DominoRush.Core.UI
             var streak = session.Streak;
             var streakRow = AddRow(content, 122f);
             var streakReady = streak.CanClaim(session.Clock());
-            var streakText = RowText(streakRow, "7-day streak: next day " + streak.NextDay + "  ->  " + StreakRewardText(game.Config, streak.NextDay) + (streakReady ? string.Empty : "  (come back tomorrow)"), 24, 352f);
-            streakText.rectTransform.offsetMin = new Vector2(22f, 16f);
+            var streakText = RowText(streakRow, "7-day streak: next day " + streak.NextDay + "  \u2022  " + StreakRewardText(game.Config, streak.NextDay) + (streakReady ? string.Empty : "  (come back tomorrow)"), 24, 352f);
+            streakText.rectTransform.offsetMin = new Vector2(streakText.rectTransform.offsetMin.x, 16f);
             streakText.verticalOverflow = VerticalWrapMode.Truncate;
             AddRowRing(streakRow, Mathf.Clamp01((streak.NextDay - 1) / 7f), streakReady ? (hc ? UiTheme.Accent : UiTheme.Gold) : (hc ? new Color(0.5f, 0.5f, 0.5f) : UiTheme.Gold));
             var claimButton = RowButton(streakRow, streakReady ? "CLAIM DAY " + streak.NextDay : "TOMORROW", () =>
@@ -1997,7 +2198,7 @@ namespace DominoRush.Core.UI
         private void BuildEventsSheet(RectTransform content)
         {
             var session = game.Session;
-            AddInfoRow(content, "Event windows come from config and the injected clock. Kill switch: set enabled=false in config.");
+            AddInfoRow(content, "Limited-time events. Earn points while an event is active and claim every milestone you reach.");
             var slots = session.Events.Slots(session.Clock());
             for (var h = 0; h < slots.Count; h++)
             {
@@ -2070,7 +2271,7 @@ namespace DominoRush.Core.UI
                     var row = AddRow(content, 112f);
                     var claimed = slot.claimed[m];
                     var ready = !claimed && slot.points >= slot.milestones[m];
-                    RowText(row, "Milestone " + slot.milestones[m] + " pts  ->  " + RewardText(def.milestoneCoins[m], def.milestoneCards[m], def.milestoneShields[m], 0) + (claimed ? "  [CLAIMED]" : string.Empty), 24, 258f);
+                    RowText(row, "Milestone " + slot.milestones[m] + " pts  \u2022  " + RewardText(def.milestoneCoins[m], def.milestoneCards[m], def.milestoneShields[m], 0) + (claimed ? "  (claimed)" : string.Empty), 24, 258f);
                     var button = RowButton(row, claimed ? "CLAIMED" : (ready ? "CLAIM" : slot.points + "/" + slot.milestones[m]), () =>
                     {
                     var claim = game.Session.ClaimEventMilestone(eventIndex, milestoneIndex);
@@ -2095,17 +2296,17 @@ namespace DominoRush.Core.UI
         {
             var session = game.Session;
             var pass = session.Pass;
-            var premium = pass.PremiumUnlocked ? "UNLOCKED (mock)" : "LOCKED - mock unlock in Shop";
+            var premium = pass.PremiumUnlocked ? "Premium unlocked" : "Premium locked";
             AddHeroCard(content, "pass", "TUMBLE PASS  TIER " + pass.Tier + "/" + game.Config.pass.tiers, "XP " + pass.Xp + "  \u2022  " + premium, 162f);
-            AddInfoRow(content, "Tier " + pass.Tier + "/" + game.Config.pass.tiers + "  XP " + pass.Xp + "  Premium: " + premium + ". Claim all available tiers; claims are idempotent.");
+            AddInfoRow(content, "Earn XP to unlock tiers, then claim your rewards. Premium is a preview: no real money is charged.");
             if (!pass.PremiumUnlocked)
             {
                 var row = AddRow(content, 116f);
-                RowText(row, "Mock premium pass (" + game.Config.pass.premiumPriceLabel + ")", 26, 290f);
-                RowButton(row, "MOCK UNLOCK", () =>
+                RowText(row, "Premium pass (preview, free)", 26, 290f);
+                RowButton(row, "UNLOCK", () =>
                 {
                     var result = game.Session.PurchaseSku("pass-premium");
-                    ShowBanner(result.ok ? "Tumble Pass Premium unlocked (simulated)." : "Could not unlock pass.");
+                    ShowBanner(result.ok ? "Tumble Pass Premium unlocked!" : "Could not unlock pass.");
                 }, 260f, true);
             }
 
@@ -2116,7 +2317,7 @@ namespace DominoRush.Core.UI
                 var freeClaimed = pass.IsFreeClaimed(tier);
                 var premiumClaimed = pass.IsPremiumClaimed(tier);
                 var row = AddRow(content, 122f);
-                var text = "Tier " + tier + (unlocked ? string.Empty : " (locked)") + "\nFree: " + pass.FreeCoins(tier) + "c" + (freeClaimed ? " [CLAIMED]" : string.Empty) + "   Premium: " + pass.PremiumCoins(tier) + "c" + (tier % game.Config.pass.premiumEveryTiers == 0 ? " + card" : string.Empty) + (premiumClaimed ? " [CLAIMED]" : string.Empty);
+                var text = "Tier " + tier + (unlocked ? string.Empty : " (locked)") + "\nFree: " + pass.FreeCoins(tier) + "c" + (freeClaimed ? " (claimed)" : string.Empty) + "   Premium: " + pass.PremiumCoins(tier) + "c" + (tier % game.Config.pass.premiumEveryTiers == 0 ? " + card" : string.Empty) + (premiumClaimed ? " (claimed)" : string.Empty);
                 RowText(row, text, 23, 270f);
                 var free = RowButton(row, freeClaimed ? "FREE OK" : "FREE", () =>
                 {
@@ -2146,20 +2347,20 @@ namespace DominoRush.Core.UI
         {
             var session = game.Session;
             var hc = AccessibilitySettings.HighContrast;
-            AddHeroCard(content, "chest", session.Shop.IsOwned("starter-pack") ? "FEATURED: ROYAL CHEST" : "FEATURED: STARTER PACK", "1,500 coins + 3 relic cards + 1 shield  \u2022  simulated only", 162f);
-            AddInfoRow(content, "Deterministic sandbox SKUs (simulated purchases, no real money). No paid random pulls. Daily gem spend cap " + game.Config.shop.dailySpendCapGems + "; spent today " + session.Shop.SpendTodayGems + ". Gems: " + session.Gems + ".");
+            AddHeroCard(content, "chest", session.Shop.IsOwned("starter-pack") ? "FEATURED: ROYAL CHEST" : "FEATURED: STARTER PACK", "1,500 coins + 3 relic cards + 1 shield", 162f);
+            AddInfoRow(content, "Preview shop: purchases are simulated and no real money is charged. Every pack shows exactly what is inside. Daily gem spend cap " + game.Config.shop.dailySpendCapGems + "; spent today " + session.Shop.SpendTodayGems + ". Gems: " + session.Gems + ".");
             foreach (var sku in game.Config.shop.skus)
             {
                 if (sku == null) continue;
                 var id = sku.id;
                 var row = AddRow(content, 158f);
                 var contents = RewardText(sku.coins, sku.cards, sku.shields, sku.pushes);
-                if (!string.IsNullOrEmpty(sku.cosmetic)) contents = "Cosmetic: " + sku.cosmetic;
+                if (!string.IsNullOrEmpty(sku.cosmetic)) contents = "Cosmetic";
                 if (sku.unlocksPass) contents = "Premium pass track";
-                var status = session.Shop.IsOwned(sku.id) ? " [OWNED]" : (!session.Shop.IsAvailable(sku, session.FirstSocialWin) ? (sku.requiresFirstSocialWin ? " [AFTER FIRST SOCIAL WIN]" : " [LOCKED]") : string.Empty);
+                var status = session.Shop.IsOwned(sku.id) ? " (owned)" : (!session.Shop.IsAvailable(sku, session.FirstSocialWin) ? (sku.requiresFirstSocialWin ? " (after your first raid)" : " (locked)") : string.Empty);
                 var badge = UiContent.ShopBadge(sku.id);
                 var shopLabel = sku.name + status + "\n" + contents + "  -  " + sku.priceLabel;
-                RowText(row, shopLabel, 23, 268f);
+                RowText(row, shopLabel, 23, 268f, contents); // icon shows what you get, not the price
                 if (!string.IsNullOrEmpty(badge))
                 {
                     Color ribbonFill;
@@ -2168,8 +2369,8 @@ namespace DominoRush.Core.UI
                     else if (sku.id == "pass-premium") ribbonFill = hc ? UiTheme.Accent : UiTheme.Purple;
                     else ribbonFill = hc ? UiTheme.Accent : UiTheme.Teal;
                     Color ribbonText = hc ? Color.black : Color.white;
-                    var ribbonWidth = Mathf.Max(92f, 28f + badge.Length * 9.5f);
-                    var ribbon = AddPill(row, "Ribbon", badge, ribbonFill, ribbonText, 15, ribbonWidth, 28f);
+                    var ribbonWidth = Mathf.Max(104f, 32f + badge.Length * 12f);
+                    var ribbon = AddPill(row, "Ribbon", badge, ribbonFill, ribbonText, 19, ribbonWidth, 34f);
                     UiFactory.Anchor(ribbon, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f));
                     ribbon.anchoredPosition = new Vector2(-10f, -3f);
                 }
@@ -2202,7 +2403,7 @@ namespace DominoRush.Core.UI
         {
             var session = game.Session;
             AddHeroCard(content, "guild", "GUILD CHEST  Lv " + session.Guild.ChestLevel, "Guild XP " + session.Guild.GuildXp + "  \u2022  Preview roster", 162f);
-            AddInfoRow(content, "Guild Preview: " + game.Config.guild.size + "-member mock roster. Request one card or gift " + game.Config.guild.requestCoins + " coins once per day. Guild chest level " + session.Guild.ChestLevel + " (XP " + session.Guild.GuildXp + "). Quick chat is limited to three canned phrases.");
+            AddInfoRow(content, "Your guild has " + game.Config.guild.size + " members (preview). Once a day you can request a card and gift " + game.Config.guild.requestCoins + " coins. Helping each other fills the guild chest.");
             var requestRow = AddRow(content, 112f);
             RowText(requestRow, "Request a relic card from the guild (1/day)", 26, 268f);
             var request = RowButton(requestRow, session.Guild.CanRequest ? "REQUEST" : "DONE", () =>
@@ -2239,7 +2440,7 @@ namespace DominoRush.Core.UI
             var rank = session.League.Rank;
             var tier = session.League.TierIndex();
             AddHeroCard(content, "league", "LEAGUE PREVIEW  #" + rank, session.League.Crowns + " crowns  \u2022  Tier reward " + game.Config.league.tierCoins[tier] + "c", 162f);
-            AddInfoRow(content, "League Preview: " + game.Config.league.size + "-player weekly bracket. Crowns come from landmark upgrades, raids/wrecks and event milestones. Your rank: #" + rank + " with " + session.League.Crowns + " crowns. Weekly reward tier: " + game.Config.league.tierCoins[tier] + " coins.");
+            AddInfoRow(content, "Compete with " + (game.Config.league.size - 1) + " rivals every week (preview). Earn crowns by upgrading landmarks, raiding and reaching event milestones. You are #" + rank + " with " + session.League.Crowns + " crowns.");
             var row = AddRow(content, 116f);
             RowText(row, "Claim this week's league reward (" + game.Config.league.tierCoins[tier] + " coins)", 26, 268f);
             var claim = RowButton(row, session.League.ClaimedThisWeek ? "CLAIMED" : "CLAIM", () =>
@@ -2252,7 +2453,7 @@ namespace DominoRush.Core.UI
             for (var i = 0; i < 10; i++)
             {
                 var rowEntry = AddRow(content, 76f);
-                RowText(rowEntry, "#" + (i + 1) + (rank == i + 1 ? "  YOU" : "  League Preview Rival " + (i + 1)), 24, 24f);
+                RowText(rowEntry, "#" + (i + 1) + (rank == i + 1 ? "  YOU" : "  Rival " + (i + 1)), 24, 24f);
             }
         }
 
@@ -2299,7 +2500,8 @@ namespace DominoRush.Core.UI
             AddToggleRow(content, "Reduced motion", AccessibilitySettings.ReducedMotion, () => AccessibilitySettings.ReducedMotion = !AccessibilitySettings.ReducedMotion);
             AddToggleRow(content, "High contrast", AccessibilitySettings.HighContrast, () => AccessibilitySettings.HighContrast = !AccessibilitySettings.HighContrast);
             AddToggleRow(content, "Haptics", AccessibilitySettings.HapticsEnabled, () => AccessibilitySettings.HapticsEnabled = !AccessibilitySettings.HapticsEnabled);
-            AddStepperRow(content, "Text size", (AccessibilitySettings.TextSizeStep + 1f) / 3f, v => AccessibilitySettings.TextSizeStep = Mathf.Clamp(Mathf.RoundToInt(v * 3f) - 1, 0, 2));
+            AddStepperRow(content, "Text size", (AccessibilitySettings.TextSizeStep + 1f) / 3f, v => AccessibilitySettings.TextSizeStep = Mathf.Clamp(Mathf.RoundToInt(v * 3f) - 1, 0, 2),
+                new[] { "Small", "Normal", "Large" }[Mathf.Clamp(AccessibilitySettings.TextSizeStep, 0, 2)]); // "67%" read as a fault
             AddSectionRow(content, "AUDIO");
             AddToggleRow(content, "Audio", AccessibilitySettings.AudioEnabled, () => AccessibilitySettings.AudioEnabled = !AccessibilitySettings.AudioEnabled);
             AddStepperRow(content, "Master volume", AccessibilitySettings.MasterVolume, v => AccessibilitySettings.MasterVolume = v);
@@ -2314,7 +2516,11 @@ namespace DominoRush.Core.UI
             var howRow = AddRow(content, 116f);
             RowText(howRow, "How rewards work (odds, pity, caps, fair-play rules)", 24, 290f);
             RowButton(howRow, "OPEN HOW", () => OpenSheet("how"), 260f, false);
-            AddSectionRow(content, "DEVELOPER");
+            // Dev tools (free gems, state overlay) ship only in development builds.
+            var devTools = Debug.isDebugBuild;
+            AddSectionRow(content, devTools ? "DEVELOPER" : "DATA");
+            if (devTools)
+            {
             var devRow = AddRow(content, 116f);
             RowText(devRow, "DEV overlay: state snapshot, perf overlay (F3), incoming wreck, daily cycle", 24, 290f);
             RowButton(devRow, "OPEN DEV", () =>
@@ -2328,10 +2534,20 @@ namespace DominoRush.Core.UI
                 game.Session.AddGems(100);
                 ShowBanner("DEV: +100 gems");
             }, 240f, false);
+            }
+
             var resetRow = AddRow(content, 116f);
             RowText(resetRow, "Reset save (deletes profile and restarts fresh)", 24, 268f);
             RowButton(resetRow, "RESET SAVE", () =>
             {
+                if (!resetArmed)
+                {
+                    resetArmed = true; // one stray tap must not wipe a profile
+                    ShowBanner("Tap RESET SAVE again to delete all progress.");
+                    return;
+                }
+
+                resetArmed = false;
                 game.RequestReset();
                 CloseSheet();
                 ShowBanner("Save reset: fresh profile started.");
@@ -2342,7 +2558,7 @@ namespace DominoRush.Core.UI
         {
             var rect = UiFactory.CreateRect("Section", content);
             UiFactory.PreferredHeight(rect.gameObject, 62f);
-            var label = UiFactory.Label(rect, "Text", UiFactory.Spaced(title), 19, UiTheme.Muted, TextAnchor.MiddleLeft, true, false);
+            var label = UiFactory.Label(rect, "Text", UiFactory.Spaced(title), 22, AccessibilitySettings.HighContrast ? UiTheme.Muted : UiTheme.GoldHiV3, TextAnchor.MiddleLeft, true, false);
             UiFactory.Anchor(label.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 1f), new Vector2(0f, 0.5f));
             label.rectTransform.offsetMin = new Vector2(8f, 16f);
             label.rectTransform.offsetMax = new Vector2(-8f, -6f);
@@ -2399,7 +2615,7 @@ namespace DominoRush.Core.UI
         {
             var session = game.Session;
             var views = session.AchievementViews();
-            AddInfoRow(content, "Awards track your journey across every system. Progress is derived from your committed actions and each claim is idempotent.");
+            AddInfoRow(content, "Awards celebrate your journey. Reach a milestone, then claim its reward.");
             var ready = 0;
             foreach (var view in views) if (view.ready) ready++;
             AddInfoRow(content, "Claimed " + session.Achievements.ClaimedCount + "/" + views.Count + "  -  " + ready + " ready to claim.");
@@ -2408,7 +2624,7 @@ namespace DominoRush.Core.UI
                 var id = view.id;
                 var row = AddRow(content, 126f);
                 var reward = RewardText(view.coins, view.cards, view.shields, view.pushes);
-                RowText(row, view.name + (view.claimed ? "  [CLAIMED]" : string.Empty) + "\n" + view.description + "   " + view.progress + "/" + view.target + "  ->  " + reward, 23, 256f);
+                RowText(row, view.name + (view.claimed ? "  (claimed)" : string.Empty) + "\n" + view.description + "   " + view.progress + "/" + view.target + "  \u2022  " + reward, 23, 256f);
                 var button = RowButton(row, view.claimed ? "CLAIMED" : (view.ready ? "CLAIM" : view.progress + "/" + view.target), () =>
                 {
                     var claim = game.Session.ClaimAchievement(id);
@@ -2431,7 +2647,7 @@ namespace DominoRush.Core.UI
         {
             var row = AddRow(content, 112f);
             RowText(row, label, 26, 330f);
-            var state = UiFactory.Label(row, "State", current ? "ON" : "OFF", 22, current ? UiTheme.Success : UiTheme.Muted, TextAnchor.MiddleRight, true, false);
+            var state = UiFactory.Label(row, "State", current ? "ON" : "OFF", 22, current ? new Color(0.55f, 1f, 0.6f) : UiTheme.Muted, TextAnchor.MiddleRight, true, false);
             UiFactory.Anchor(state.rectTransform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f));
             state.rectTransform.sizeDelta = new Vector2(120f, 60f);
             state.rectTransform.anchoredPosition = new Vector2(-160f, 0f);
@@ -2446,11 +2662,11 @@ namespace DominoRush.Core.UI
             control.GetComponent<RectTransform>().anchoredPosition = new Vector2(-16f, 0f);
         }
 
-        private void AddStepperRow(RectTransform content, string label, float current, Action<float> set)
+        private void AddStepperRow(RectTransform content, string label, float current, Action<float> set, string valueText = null)
         {
             var hc = AccessibilitySettings.HighContrast;
             var row = AddRow(content, 112f);
-            var valueLabel = UiFactory.Label(row, "StepperValue", label + "  " + Mathf.RoundToInt(current * 100f) + "%", 25, UiTheme.Text, TextAnchor.MiddleLeft, true, false);
+            var valueLabel = UiFactory.Label(row, "StepperValue", label + "  " + (valueText ?? Mathf.RoundToInt(current * 100f) + "%"), 25, UiTheme.Text, TextAnchor.MiddleLeft, true, false);
             UiFactory.Anchor(valueLabel.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 1f), new Vector2(0f, 0.5f));
             valueLabel.rectTransform.offsetMin = new Vector2(22f, 6f);
             valueLabel.rectTransform.offsetMax = new Vector2(-250f, -6f);
@@ -2465,7 +2681,7 @@ namespace DominoRush.Core.UI
             UiFactory.Anchor(minus.GetComponent<RectTransform>(), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f));
             minus.GetComponent<RectTransform>().sizeDelta = new Vector2(84f, 84f);
             minus.GetComponent<RectTransform>().anchoredPosition = new Vector2(-112f, 0f);
-            var minusLabel = UiFactory.Label(minus.transform, "Glyph", "-", 44, UiTheme.Text, TextAnchor.MiddleCenter, true, false);
+            var minusLabel = UiFactory.Label(minus.transform, "Glyph", "-", 44, (AccessibilitySettings.HighContrast ? UiTheme.Text : UiTheme.InkV3), TextAnchor.MiddleCenter, true, false);
             UiFactory.Stretch(minusLabel.rectTransform);
             var plus = UiFactory.CircleButton(row, "Plus", hc ? UiTheme.PanelAlt : UiTheme.CreamV3, hc ? UiTheme.PanelFrame : UiTheme.Gold, () =>
             {
@@ -2477,7 +2693,7 @@ namespace DominoRush.Core.UI
             UiFactory.Anchor(plus.GetComponent<RectTransform>(), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f));
             plus.GetComponent<RectTransform>().sizeDelta = new Vector2(84f, 84f);
             plus.GetComponent<RectTransform>().anchoredPosition = new Vector2(-16f, 0f);
-            var plusLabel = UiFactory.Label(plus.transform, "Glyph", "+", 42, UiTheme.Text, TextAnchor.MiddleCenter, true, false);
+            var plusLabel = UiFactory.Label(plus.transform, "Glyph", "+", 42, (AccessibilitySettings.HighContrast ? UiTheme.Text : UiTheme.InkV3), TextAnchor.MiddleCenter, true, false);
             UiFactory.Stretch(plusLabel.rectTransform);
         }
 
@@ -2485,7 +2701,7 @@ namespace DominoRush.Core.UI
         {
             var fill = UiFactory.FramedPanel(content, "Info", UiTheme.InfoFill, UiTheme.InfoBorder, 20, 2);
             var row = (RectTransform)fill.transform.parent;
-            var label = UiFactory.Label(row, "Text", text, 23, UiTheme.Text, TextAnchor.UpperLeft);
+            var label = UiFactory.Label(row, "Text", text, 24, AccessibilitySettings.HighContrast ? UiTheme.Text : UiTheme.InkSoft, TextAnchor.UpperLeft, true);
             UiFactory.Stretch(label.rectTransform);
             label.rectTransform.offsetMin = new Vector2(22f, 12f);
             label.rectTransform.offsetMax = new Vector2(-22f, -12f);

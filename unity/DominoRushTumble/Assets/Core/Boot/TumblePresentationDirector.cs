@@ -72,6 +72,7 @@ namespace DominoRush.Core.Boot
         public void Play(TumbleResult result, Action<TumbleResult> onComplete)
         {
             if (activeRoutine != null) StopCoroutine(activeRoutine);
+            EndHitStop();
             ResetDominoes();
             elapsed = 0f;
             skipRequested = false;
@@ -125,6 +126,8 @@ namespace DominoRush.Core.Boot
             }
 
             chainStartTime = -1f;
+            EndHitStop();
+            if (cameraRig != null) cameraRig.SetFollow(0f);
             if (cardLife > 0f) cardLife = 0f;
             if (world != null && world.cardVisual != null) world.cardVisual.SetActive(false);
             ClearRivalHighlights();
@@ -182,6 +185,12 @@ namespace DominoRush.Core.Boot
                         elapsed -= 0.08f;
                         if (cameraRig != null) cameraRig.Shake(result.outcome == TumbleOutcomes.Jackpot ? 0.26f : 0.2f, 0.36f);
                         TriggerRoccoBigMoment(result);
+                        if (!skipping)
+                        {
+                            EndHitStop();
+                            var jackpot = result.outcome == TumbleOutcomes.Jackpot;
+                            hitStopRoutine = StartCoroutine(HitStop(jackpot ? 0.09f : 0.06f, jackpot ? 0.3f : 0.55f, jackpot ? 0.55f : 0.3f));
+                        }
                     }
 
                     if (audioDirector != null) audioDirector.Haptic(result.outcome == TumbleOutcomes.Jackpot ? HapticStrength.Heavy : HapticStrength.Medium);
@@ -244,6 +253,7 @@ namespace DominoRush.Core.Boot
                     if (fx != null) fx.RivalPrompt(RivalPosition(result.rewards != null ? result.rewards.wreckTargetId : null), true);
                     break;
                 case "settled":
+                    if (cameraRig != null) cameraRig.SetFollow(0f);
                     if (cameraRig != null) cameraRig.SetShot(CameraShot.Home);
                     break;
             }
@@ -452,19 +462,65 @@ namespace DominoRush.Core.Boot
             var stagger = travel / chainStones;
             for (var i = 0; i < chainStones && i < world.dominoes.Count; i++)
             {
-                var local = Mathf.Clamp01((chainElapsed - (i * stagger)) / stepTime);
-                if (local <= 0f) continue;
+                var u = (chainElapsed - (i * stagger)) / stepTime;
+                if (u <= 0f) continue;
+                var local = reduced ? Mathf.Clamp01(u) : FallCurve(u);
                 var stone = world.dominoes[i];
                 if (stone == null || stone.pivot == null) continue;
                 stone.pivot.rotation = Quaternion.Slerp(stone.restRotation, stone.toppleRotation, local);
                 if (!clackPlayed[i])
                 {
                     clackPlayed[i] = true;
+                    if (cameraRig != null && !skipping) { cameraRig.SetFollow(stone.pivot.position.z - world.dominoes[0].pivot.position.z); cameraRig.SetFollowStone(i); }
+                    if (vfx != null && !skipping && !reduced && (i + 1) % 8 == 0 && i + 1 < chainStones)
+                    {
+                        // Running count every eighth stone: the chain feels like it is building to something.
+                        var at = stone.pivot.position + (Vector3.up * 1.7f);
+                        vfx.FloatingText((i + 1) + " CHAIN!", at, VfxPools.Gold, 0.8f + (0.06f * ((i + 1) / 8)));
+                        vfx.SparkleBurst(at, VfxPools.Gold, 8, 2.4f);
+                    }
                     if (audioDirector != null) audioDirector.PlayClack(i, chainMaterial);
                     if (vfx != null && !skipping) vfx.DominoDust(stone.pivot.position, chainMaterial);
                 }
             }
         }
+
+        // Gravity-style fall (slow start, fast hit), then a short damped rebound off the next stone.
+        private static float FallCurve(float u)
+        {
+            if (u < 1f) return u * u;
+            var after = u - 1f;
+            return 1f - (0.1f * Mathf.Exp(-after * 2.2f) * Mathf.Abs(Mathf.Sin(after * 4.2f)));
+        }
+
+        // Freezes the frame on the big hit so it reads as an impact, then eases back to full speed.
+        private IEnumerator HitStop(float freezeSeconds, float slowScale, float slowSeconds)
+        {
+            hitStopBase = Time.timeScale; // tests and fast modes run at other speeds: return to theirs, not to 1
+            Time.timeScale = 0.02f;
+            yield return new WaitForSecondsRealtime(freezeSeconds);
+            var t = 0f;
+            while (t < slowSeconds)
+            {
+                t += Time.unscaledDeltaTime;
+                Time.timeScale = hitStopBase * Mathf.Lerp(slowScale, 1f, (t / slowSeconds) * (t / slowSeconds));
+                yield return null;
+            }
+
+            Time.timeScale = hitStopBase;
+            hitStopRoutine = null;
+        }
+
+        public void EndHitStop()
+        {
+            if (hitStopRoutine == null) return;
+            StopCoroutine(hitStopRoutine);
+            hitStopRoutine = null;
+            Time.timeScale = hitStopBase;
+        }
+
+        private Coroutine hitStopRoutine;
+        private float hitStopBase = 1f;
 
         public void ResetDominoes()
         {
@@ -495,6 +551,7 @@ namespace DominoRush.Core.Boot
 
         private void OnDisable()
         {
+            EndHitStop();
             if (vfx != null) vfx.ClearAll();
             roccoHop = 0f;
             roccoSpin = 0f;
@@ -571,6 +628,9 @@ namespace DominoRush.Core.Boot
                 if (coin == null) continue;
                 coin.gameObject.SetActive(true);
                 coin.position = new Vector3(UnityEngine.Random.Range(-1.2f, 1.2f), 1.4f, 4f + UnityEngine.Random.Range(-1.5f, 2.5f));
+                // First person: the fixed spawn box sits where the player stands, so a coin can fill the lens. Spawn ahead instead.
+                var lens = CameraRig.FirstPerson ? Camera.main : null;
+                if (lens != null) coin.position = lens.transform.position + (lens.transform.forward * 12f) + (lens.transform.right * UnityEngine.Random.Range(-2.6f, 2.6f)) + (Vector3.up * UnityEngine.Random.Range(-1.8f, -0.6f));
                 world.coinVelocities[i] = new Vector3(UnityEngine.Random.Range(-1.6f, 1.6f), UnityEngine.Random.Range(3.2f, 5f), UnityEngine.Random.Range(-0.6f, 1.2f));
                 world.coinLife[i] = 0.9f;
                 if (vfx != null && !skipping) vfx.CoinSpawn(coin.position);

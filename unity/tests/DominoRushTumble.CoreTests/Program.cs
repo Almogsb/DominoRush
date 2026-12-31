@@ -512,6 +512,10 @@ internal static class Program
             Check(session.Coins == before + launch.stolen, "raid coins paid once");
             Check(!session.HasPendingToken, "token consumed");
             Check(launch.stolen <= config.rivals.stealCapCoins, "steal cap holds");
+            Check(DominoRush.Features.Raid.StokeMath.BonusBp(1000, 1080) == 10000 && DominoRush.Features.Raid.StokeMath.BonusBp(1000, 1081) == 5000, "stoke perfect edge");
+            Check(DominoRush.Features.Raid.StokeMath.BonusBp(1000, 750) == 5000 && DominoRush.Features.Raid.StokeMath.BonusBp(1000, 500) == 2000 && DominoRush.Features.Raid.StokeMath.BonusBp(1000, 499) == 0, "stoke great, good, miss");
+            Check(DominoRush.Features.Raid.StokeMath.BonusBp(600, 100) == 0 && DominoRush.Features.Raid.StokeMath.BonusBp(1900, 2001) == 0, "stoke rejects instant and late taps");
+            for (var stokeRaid = 0; stokeRaid < 50; stokeRaid++) { var t = DominoRush.Features.Raid.StokeMath.TargetMs(stokeRaid); Check(t >= 500 && t < 1800, "stoke target reachable"); }
 
             var auto = new PrototypeSession(config, 3u, () => now);
             auto.Push(LaneIds.Fortune);

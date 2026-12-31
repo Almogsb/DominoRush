@@ -3,7 +3,10 @@ using System.Collections.Generic;
 using DominoRush.Core.Accessibility;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using TMPro;
+using UnityEngine.TextCore.LowLevel;
 using UnityEngine.UI;
+using Text = DominoRush.Core.UI.UiLabel;
 
 namespace DominoRush.Core.UI
 {
@@ -20,8 +23,8 @@ namespace DominoRush.Core.UI
             loaded = true;
             legacy = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             display = Resources.Load<Font>("Fonts/LilitaOne-Regular");
-            body = Resources.Load<Font>("Fonts/Sniglet-ExtraBold");
-            if (body == null) body = Resources.Load<Font>("Fonts/Sniglet-Regular");
+            body = Resources.Load<Font>("Fonts/Sniglet-Regular"); // ExtraBold clogs at body sizes on phones
+            if (body == null) body = Resources.Load<Font>("Fonts/Sniglet-ExtraBold");
             if (display == null) display = legacy;
             if (body == null) body = legacy;
         }
@@ -35,6 +38,78 @@ namespace DominoRush.Core.UI
         {
             Ensure();
             return font == null || font == legacy;
+        }
+
+        private static readonly Dictionary<Font, TMP_FontAsset> tmpAssets = new Dictionary<Font, TMP_FontAsset>();
+        private static readonly Dictionary<string, Material> tmpMaterials = new Dictionary<string, Material>();
+
+        // SDF font asset built from the bundled TTF on first use (dynamic atlas: glyphs are added as they appear).
+        public static TMP_FontAsset Tmp(Font font)
+        {
+            Ensure();
+            TMP_FontAsset asset;
+            if (font != null && tmpAssets.TryGetValue(font, out asset) && asset != null) return asset;
+            var fallback = TMP_Settings.defaultFontAsset;
+            asset = font != null && font != legacy ? TMP_FontAsset.CreateFontAsset(font, 90, 12, GlyphRenderMode.SDFAA, 2048, 2048, AtlasPopulationMode.Dynamic, true) : null;
+            if (asset == null) asset = fallback;
+            else
+            {
+                asset.name = font.name + " SDF";
+                if (fallback != null)
+                {
+                    asset.material.shader = fallback.material.shader; // the one TMP shader guaranteed to be in a player build
+                    asset.fallbackFontAssetTable = new List<TMP_FontAsset> { fallback };
+                }
+            }
+
+            if (font != null) tmpAssets[font] = asset;
+            return asset;
+        }
+
+        public static Material LabelMaterial(TMP_FontAsset asset, bool shadow, bool outline)
+        {
+            if (asset == null) return null;
+            if (!shadow && !outline) return asset.material;
+            var key = asset.name + (shadow ? "+s" : string.Empty) + (outline ? "+o" : string.Empty);
+            Material material;
+            if (tmpMaterials.TryGetValue(key, out material) && material != null) return material;
+            material = new Material(asset.material) { name = key };
+            if (shadow)
+            {
+                material.EnableKeyword("UNDERLAY_ON");
+                material.SetColor("_UnderlayColor", new Color(0.10f, 0.05f, 0.14f, 0.7f));
+                material.SetFloat("_UnderlayOffsetX", 0f);
+                material.SetFloat("_UnderlayOffsetY", -0.5f);
+                material.SetFloat("_UnderlayDilate", 0.15f);
+                material.SetFloat("_UnderlaySoftness", 0.12f);
+            }
+
+            if (outline)
+            {
+                material.EnableKeyword("OUTLINE_ON");
+                material.SetColor("_OutlineColor", new Color(0.10f, 0.04f, 0.13f, 1f));
+                material.SetFloat("_OutlineWidth", 0.14f);
+                material.SetFloat("_FaceDilate", 0.1f);
+            }
+
+            tmpMaterials[key] = material;
+            return material;
+        }
+
+        public static TextAlignmentOptions Align(TextAnchor anchor)
+        {
+            switch (anchor)
+            {
+                case TextAnchor.UpperLeft: return TextAlignmentOptions.TopLeft;
+                case TextAnchor.UpperCenter: return TextAlignmentOptions.Top;
+                case TextAnchor.UpperRight: return TextAlignmentOptions.TopRight;
+                case TextAnchor.MiddleLeft: return TextAlignmentOptions.Left;
+                case TextAnchor.MiddleRight: return TextAlignmentOptions.Right;
+                case TextAnchor.LowerLeft: return TextAlignmentOptions.BottomLeft;
+                case TextAnchor.LowerCenter: return TextAlignmentOptions.Bottom;
+                case TextAnchor.LowerRight: return TextAlignmentOptions.BottomRight;
+                default: return TextAlignmentOptions.Center;
+            }
         }
 
         public static Font ForLabel(int baseSize, bool bold)
@@ -283,7 +358,7 @@ namespace DominoRush.Core.UI
         public static Image Card(Transform parent, string name, int radius = 24, Color? fill = null, Color? border = null)
         {
             var hc = AccessibilitySettings.HighContrast;
-            if (!hc && UiSkin.Has("card") && (fill == null || Mathf.Abs(fill.Value.r - UiTheme.Card.r) < 0.02f))
+            if (!hc && !UiTheme.OnDark && UiSkin.Has("card") && (fill == null || (Mathf.Abs(fill.Value.r - UiTheme.Card.r) < 0.02f && Mathf.Abs(fill.Value.g - UiTheme.Card.g) < 0.02f && Mathf.Abs(fill.Value.b - UiTheme.Card.b) < 0.02f))) // red alone also matched orange and gold fills
             {
                 var cardSkinRoot = CreateRect(name, parent);
                 var cardSkinRootImage = cardSkinRoot.gameObject.AddComponent<Image>();
@@ -307,8 +382,9 @@ namespace DominoRush.Core.UI
             var innerRadius = Mathf.Max(4, radius - 2);
             var fillRect = CreateRect("Fill", outer.transform);
             Stretch(fillRect);
-            fillRect.offsetMin = new Vector2(2f, 2f);
-            fillRect.offsetMax = new Vector2(-2f, -2f);
+            var rim = UiTheme.OnDark && !hc ? 4f : 2f; // a readable gold rim on the blue menu cards
+            fillRect.offsetMin = new Vector2(rim, rim);
+            fillRect.offsetMax = new Vector2(-rim, -rim);
             var inner = fillRect.gameObject.AddComponent<Image>();
             inner.sprite = ProceduralTextures.RoundedRect(innerRadius);
             inner.type = Image.Type.Sliced;
@@ -636,7 +712,7 @@ namespace DominoRush.Core.UI
             var button = CircleButton(parent, name, fill, AccessibilitySettings.HighContrast ? UiTheme.PanelFrame : UiTheme.Gold, onClick);
             var rect = button.GetComponent<RectTransform>();
             rect.sizeDelta = new Vector2(size, size);
-            var icon = Icon(button.transform, "Icon", iconKind, Color.white, size * 0.5f);
+            var icon = Icon(button.transform, "Icon", iconKind, Color.white, size * 0.62f);
             Anchor(icon.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f));
             icon.rectTransform.anchoredPosition = Vector2.zero;
             return button;
@@ -647,38 +723,18 @@ namespace DominoRush.Core.UI
             var rect = CreateRect(name, parent);
             var label = rect.gameObject.AddComponent<Text>();
             var font = UiFonts.ForLabel(fontSize, bold);
-            label.font = font;
+            label.font = UiFonts.Tmp(font);
             label.fontSize = UiTheme.Font(fontSize);
             label.color = color;
-            label.alignment = anchor;
+            label.alignment = UiFonts.Align(anchor);
+            label.richText = false; // game strings contain "<=" and are never markup
             label.text = text ?? string.Empty;
             label.raycastTarget = false;
             label.horizontalOverflow = HorizontalWrapMode.Wrap;
             label.verticalOverflow = VerticalWrapMode.Overflow;
-            label.supportRichText = false;
-            if (UiFonts.IsDisplay(font) || !UiFonts.IsFallbackLegacy(font))
+            if (shadow && color.grayscale > 0.55f)
             {
-                label.fontStyle = FontStyle.Normal;
-            }
-            else
-            {
-                label.fontStyle = bold ? FontStyle.Bold : FontStyle.Normal;
-            }
-
-            if (shadow)
-            {
-                var drop = label.gameObject.AddComponent<Shadow>();
-                drop.effectColor = new Color(0.10f, 0.05f, 0.14f, 0.62f);
-                drop.effectDistance = new Vector2(0f, -Mathf.Max(2f, fontSize * 0.06f));
-                drop.useGraphicAlpha = true;
-                if (!AccessibilitySettings.HighContrast && UiFonts.IsDisplay(font))
-                {
-                    var outline = label.gameObject.AddComponent<Outline>();
-                    var d = Mathf.Max(1f, fontSize * 0.032f);
-                    outline.effectColor = new Color(0.10f, 0.04f, 0.13f, 0.82f);
-                    outline.effectDistance = new Vector2(d, -d);
-                    outline.useGraphicAlpha = true;
-                }
+                label.SetShadow(true, !AccessibilitySettings.HighContrast && UiFonts.IsDisplay(font));
             }
 
             return label;
@@ -722,15 +778,6 @@ namespace DominoRush.Core.UI
                 text.rectTransform.offsetMin = new Vector2(20f, 6f);
                 text.rectTransform.offsetMax = new Vector2(-20f, -10f);
                 text.verticalOverflow = VerticalWrapMode.Truncate;
-                if (!hc)
-                {
-                    var outline = text.gameObject.AddComponent<Outline>();
-                    outline.effectColor = new Color(0.10f, 0.04f, 0.13f, 0.74f);
-                    var d = Mathf.Max(1.4f, fontSize * 0.055f);
-                    outline.effectDistance = new Vector2(d, -d);
-                    outline.useGraphicAlpha = true;
-                }
-
                 var skinButton = rect.gameObject.AddComponent<Button>();
                 skinButton.targetGraphic = image;
                 skinButton.colors = PressColors();
@@ -791,15 +838,6 @@ namespace DominoRush.Core.UI
             text2.rectTransform.offsetMin = new Vector2(16f, 6f);
             text2.rectTransform.offsetMax = new Vector2(-16f, -8f);
             text2.verticalOverflow = VerticalWrapMode.Truncate;
-            if (!hc)
-            {
-                var outline = text2.gameObject.AddComponent<Outline>();
-                outline.effectColor = new Color(0.12f, 0.05f, 0.10f, 0.62f);
-                var d = Mathf.Max(1.4f, fontSize * 0.055f);
-                outline.effectDistance = new Vector2(d, -d);
-                outline.useGraphicAlpha = true;
-            }
-
             var button = rimImage.gameObject.AddComponent<Button>();
             button.targetGraphic = fill;
             button.colors = PressColors();
@@ -937,9 +975,9 @@ namespace DominoRush.Core.UI
             if (label != null && label.text != text) label.text = text ?? string.Empty;
         }
 
-        public static ScrollRect Scroll(Transform parent, string name, out RectTransform content, float spacing = 16f)
+        public static ScrollRect Scroll(Transform parent, string name, out RectTransform content, float spacing = 16f, bool darkWell = false)
         {
-            var viewportColor = AccessibilitySettings.HighContrast ? new Color(1f, 1f, 1f, 0.06f) : new Color(0.30f, 0.18f, 0.34f, 0.06f);
+            var viewportColor = AccessibilitySettings.HighContrast ? new Color(1f, 1f, 1f, 0.06f) : (darkWell ? new Color(0.165f, 0.082f, 0.33f, 0.95f) : new Color(0.30f, 0.18f, 0.34f, 0.06f)); // dark well makes cream cards stand out
             var viewportImage = Panel(parent, name, viewportColor, 24);
             viewportImage.rectTransform.anchorMin = new Vector2(0f, 0f);
             viewportImage.rectTransform.anchorMax = new Vector2(1f, 1f);
@@ -1019,7 +1057,7 @@ namespace DominoRush.Core.UI
         {
             if (fill != null)
             {
-                var c = interactable ? baseFill : (AccessibilitySettings.HighContrast ? UiTheme.Disabled : new Color(0.92f, 0.88f, 0.92f, 0.96f));
+                var c = interactable ? baseFill : (AccessibilitySettings.HighContrast ? UiTheme.Disabled : new Color(0.60f, 0.56f, 0.66f, 0.96f));
                 c.a = interactable ? alpha * baseFill.a : alpha * 0.92f;
                 if (interactable && AccessibilitySettings.HighContrast) c = baseFill;
                 fill.color = c;
@@ -1027,7 +1065,8 @@ namespace DominoRush.Core.UI
 
             if (label != null)
             {
-                label.color = interactable ? baseLabel : UiTheme.DisabledText;
+                // Dark text on the grey disabled fill was unreadable; soft white reads and still looks inactive.
+                label.color = interactable ? baseLabel : (AccessibilitySettings.HighContrast ? UiTheme.DisabledText : new Color(1f, 1f, 1f, 0.86f));
             }
         }
     }

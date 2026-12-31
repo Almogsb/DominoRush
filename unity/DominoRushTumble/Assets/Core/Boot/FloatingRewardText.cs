@@ -12,6 +12,7 @@ namespace DominoRush.Core.Boot
         private GameObject gameObject;
         private Transform transform;
         private TextMesh textMesh;
+        private TextMesh shadowMesh;
         private Vector3 origin;
         private Color color = Color.white;
         private float age;
@@ -44,6 +45,12 @@ namespace DominoRush.Core.Boot
                 renderer.reflectionProbeUsage = ReflectionProbeUsage.Off;
             }
 
+            // Dark drop copy behind the text so pale colours stay readable over bright ground.
+            var shadowObject = Object.Instantiate(gameObject, transform);
+            shadowObject.name = "Shadow";
+            shadowObject.transform.localPosition = new Vector3(0.035f, -0.035f, 0.03f);
+            shadowMesh = shadowObject.GetComponent<TextMesh>();
+
             gameObject.SetActive(false);
         }
 
@@ -57,6 +64,12 @@ namespace DominoRush.Core.Boot
             baseScale = scale > 0.05f ? scale : 1f;
             textMesh.text = value ?? string.Empty;
             textMesh.color = color;
+            if (shadowMesh != null)
+            {
+                shadowMesh.text = textMesh.text;
+                shadowMesh.color = new Color(0.12f, 0.06f, 0.25f, color.a);
+            }
+
             transform.position = origin;
             transform.localScale = Vector3.one * baseScale;
             active = true;
@@ -96,6 +109,7 @@ namespace DominoRush.Core.Boot
             transform.localScale = Vector3.one * scale;
             var alpha = t < 0.55f ? 1f : 1f - ((t - 0.55f) / 0.45f);
             textMesh.color = new Color(color.r, color.g, color.b, color.a * Mathf.Clamp01(alpha));
+            if (shadowMesh != null) shadowMesh.color = new Color(0.12f, 0.06f, 0.25f, color.a * Mathf.Clamp01(alpha));
         }
 
         public void Hide()

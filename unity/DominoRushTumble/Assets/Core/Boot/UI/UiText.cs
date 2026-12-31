@@ -1,6 +1,7 @@
 using System.Globalization;
 using UnityEngine;
 using UnityEngine.UI;
+using Text = DominoRush.Core.UI.UiLabel;
 
 namespace DominoRush.Core.UI
 {
@@ -22,7 +23,7 @@ namespace DominoRush.Core.UI
         public static void AutoFit(Text label, int baseSize = -1, float minSize = 12f)
         {
             if (label == null) return;
-            if (baseSize < 0) baseSize = label.fontSize;
+            if (baseSize < 0) baseSize = (int)label.fontSize;
             var limit = Mathf.Max(minSize, label.rectTransform.rect.width - 4f);
             if (limit <= 1f)
             {
@@ -35,7 +36,7 @@ namespace DominoRush.Core.UI
             while (size > minSize)
             {
                 var px = UiTheme.Font(size);
-                var width = EstimateWidth(text, px, label.fontStyle == FontStyle.Bold);
+                var width = EstimateWidth(text, px, true);
                 if (width <= limit) break;
                 size -= 1;
             }

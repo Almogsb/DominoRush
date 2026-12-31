@@ -401,12 +401,21 @@ namespace DominoRush.Core.Audio
             }
 
 #if UNITY_ANDROID && !UNITY_EDITOR
+            // Handheld.Vibrate() is a fixed ~0.5 s buzz: far too long for a button tap. Ask for a short tick instead.
+            var milliseconds = strength == HapticStrength.Heavy ? 40L : (strength == HapticStrength.Medium ? 22L : 12L);
             try
             {
-                Handheld.Vibrate();
+                using (var player = new AndroidJavaClass("com.unity3d.player.UnityPlayer"))
+                using (var activity = player.GetStatic<AndroidJavaObject>("currentActivity"))
+                using (var vibrator = activity.Call<AndroidJavaObject>("getSystemService", "vibrator"))
+                {
+                    vibrator.Call("vibrate", milliseconds);
+                }
             }
             catch (Exception)
             {
+                // Only strong moments fall back to the long buzz; this call also keeps the VIBRATE permission in the manifest.
+                if (strength == HapticStrength.Heavy) Handheld.Vibrate();
             }
 #endif
         }
