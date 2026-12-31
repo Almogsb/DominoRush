@@ -451,11 +451,12 @@ internal static class DatabaseReadinessSpecs
                 Check.True(state.Values.All(enabled => enabled), "RLS is enabled on players, topple_runs and meta");
             }
 
-            _ = new PostgresGameRepository(connectionString, root);
-            await using (var again = connection.CreateCommand())
+            await using (var history = connection.CreateCommand())
             {
-                again.CommandText = "SELECT count(*) FROM schema_migrations;";
-                Check.Equal(1L, (long)(await again.ExecuteScalarAsync())!, "a second startup does not re-apply a migration");
+                history.CommandText = "SELECT string_agg(version || ' ' || applied_at, ', ' ORDER BY version) FROM schema_migrations;";
+                string first = (string)(await history.ExecuteScalarAsync())!;
+                _ = new PostgresGameRepository(connectionString, root);
+                Check.Equal(first, (string)(await history.ExecuteScalarAsync())!, "a second startup does not re-apply a migration");
             }
         }
         finally
