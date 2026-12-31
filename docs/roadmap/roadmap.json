@@ -1,6 +1,6 @@
 ﻿{
     "schemaVersion":  1,
-    "updatedAt":  "2026-12-31T18:00:00+02:00",
+    "updatedAt":  "2026-12-31T20:15:00+02:00",
     "product":  "Domino Rush 2.0 - Tumble Kingdoms (Unity 6 client + .NET server)",
     "currentPhase":  "phase-0",
     "phaseWeights":  {
@@ -1404,6 +1404,11 @@
                      }
                  ],
     "log":  [
+                {
+                  "at": "2026-12-31T20:15:00+02:00",
+                  "title": "Unity Wave 8: \"Porcelain & Ink\" UI overhaul",
+                  "detail": "One design system (docs/g0/ui-ux-design-system.md v4) across the home HUD, 13 sheets, all dialogs and the Build screens: new tokens, rebuilt UiFactory components, Poppins type, 74 own icons, plain-word player text, disabled/locked/empty/error/confirm states, High Contrast, text size and Reduced Motion kept. Fixed: claim banners hidden under sheets, stale sheets after a claim, lost scroll, a postponed rival choice that could not be reopened, no error screen on a failed load, side buttons hidden in landscape windows. Rules, economy and config unchanged. New -shotTour screenshot mode with a text-overflow check. Windows build green; core 29/29, EditMode 11/11, PlayMode 2/2. Not verified on a phone or an Android build."
+                },
                 {
                     "at":  "2026-12-31T18:00:00+02:00",
                     "title":  "Unity Wave 7: first-person view, raid timing strike, TextMeshPro, realistic shading",
