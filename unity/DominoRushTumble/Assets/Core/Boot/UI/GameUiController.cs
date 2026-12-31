@@ -1766,6 +1766,71 @@ namespace DominoRush.Core.UI
             }
         }
 
+        private RectTransform gridRow;
+        private int gridColumn;
+
+        // Store-style card for the two-column grids: reward icon, title, detail, optional progress bar, action button.
+        // Call with a fresh grid (gridRow = null) after any full-width row.
+        private Button AddGridCard(RectTransform content, string title, string detail, string rewardText, float progress, string buttonText, bool ready, Action onClick)
+        {
+            if (gridRow == null || gridColumn == 0)
+            {
+                gridRow = UiFactory.CreateRect("GridRow", content);
+                UiFactory.PreferredHeight(gridRow.gameObject, 312f);
+                gridColumn = 0;
+            }
+
+            var fill = UiFactory.Card(gridRow, "Row", 26);
+            var card = (RectTransform)fill.transform.parent;
+            card.anchorMin = new Vector2(gridColumn == 0 ? 0f : 0.5f, 0f);
+            card.anchorMax = new Vector2(gridColumn == 0 ? 0.5f : 1f, 1f);
+            card.offsetMin = new Vector2(gridColumn == 0 ? 0f : 6f, 0f);
+            card.offsetMax = new Vector2(gridColumn == 0 ? -6f : 0f, 0f);
+            gridColumn = 1 - gridColumn;
+
+            var icon = UiFactory.RichIcon(card, "RewardIcon", RewardIconKind(rewardText) ?? "coin", 84f);
+            UiFactory.Anchor(icon.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f));
+            icon.rectTransform.anchoredPosition = new Vector2(0f, -18f);
+
+            var titleLabel = UiFactory.Label(card, "Text", title, 25, UiTheme.Text, TextAnchor.MiddleCenter, true, false);
+            UiFactory.Anchor(titleLabel.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f));
+            titleLabel.rectTransform.anchoredPosition = new Vector2(0f, -106f);
+            titleLabel.rectTransform.sizeDelta = new Vector2(-20f, 34f);
+            titleLabel.enableAutoSizing = true; // long names shrink to fit one line
+            titleLabel.fontSizeMin = 16f;
+            titleLabel.fontSizeMax = 25f;
+            titleLabel.textWrappingMode = TMPro.TextWrappingModes.NoWrap;
+
+            var detailLabel = UiFactory.Label(card, "Contents", detail, 21, UiTheme.Muted, TextAnchor.MiddleCenter, true, false);
+            UiFactory.Anchor(detailLabel.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f));
+            detailLabel.rectTransform.anchoredPosition = new Vector2(0f, -140f);
+            detailLabel.rectTransform.sizeDelta = new Vector2(-20f, 54f);
+
+            if (progress >= 0f)
+            {
+                var hc = AccessibilitySettings.HighContrast;
+                var track = UiFactory.Solid(card, "ProgressTrack", new Color(0f, 0f, 0f, 0.35f));
+                track.raycastTarget = false;
+                UiFactory.Anchor(track.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0f));
+                track.rectTransform.sizeDelta = new Vector2(-36f, 12f);
+                track.rectTransform.anchoredPosition = new Vector2(0f, 100f);
+                var bar = UiFactory.Solid(track.transform, "ProgressFill", hc ? UiTheme.Accent : (ready ? UiTheme.Green : UiTheme.Gold));
+                bar.raycastTarget = false;
+                bar.rectTransform.anchorMin = Vector2.zero;
+                bar.rectTransform.anchorMax = new Vector2(Mathf.Clamp01(progress), 1f);
+                bar.rectTransform.offsetMin = Vector2.zero;
+                bar.rectTransform.offsetMax = Vector2.zero;
+            }
+
+            var button = RowButton(card, buttonText, onClick, 200f, ready);
+            var buttonRect = button.GetComponent<RectTransform>();
+            UiFactory.Anchor(buttonRect, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0f));
+            buttonRect.sizeDelta = new Vector2(-28f, 76f);
+            buttonRect.anchoredPosition = new Vector2(0f, 14f);
+            UiFactory.SetButtonInteractable(button, ready);
+            return button;
+        }
+
         private RectTransform AddRow(RectTransform content, float height)
         {
             var fill = UiFactory.Card(content, "Row", 22);
@@ -2111,58 +2176,44 @@ namespace DominoRush.Core.UI
             var secsLeft = (int)Mathf.Max(0f, (float)(now.Date.AddDays(1) - now).TotalSeconds);
             AddHeroCard(content, "quests", "DAILY QUESTS", "Refreshes in " + FormatSeconds(secsLeft) + "  \u2022  Weekly + streak included", 154f);
             AddInfoRow(content, "New quests arrive every day at midnight (UTC). Finish them to earn coins, cards and shields.");
+            gridRow = null;
             for (var i = 0; i < slots.Count; i++)
             {
                 var slot = slots[i];
                 var index = i;
-                var row = AddRow(content, 122f);
-                var reward = RewardText(slot.coins, slot.cards, slot.shields, slot.pushes);
-                var text = RowText(row, MetricName(slot.metric) + " " + slot.progress + "/" + slot.target + "  \u2022  " + reward + (slot.claimed ? "  (claimed)" : string.Empty), 24, 352f);
-                text.rectTransform.offsetMin = new Vector2(text.rectTransform.offsetMin.x, 16f);
-                text.verticalOverflow = VerticalWrapMode.Truncate;
-                AddRowRing(row, slot.target > 0 ? slot.progress / (float)slot.target : 0f, slot.ready ? (hc ? UiTheme.Accent : UiTheme.Green) : (hc ? new Color(0.5f, 0.5f, 0.5f) : UiTheme.Jade));
-                var button = RowButton(row, slot.claimed ? "CLAIMED" : (slot.ready ? "CLAIM" : "IN PROGRESS"), () =>
+                AddGridCard(content, MetricName(slot.metric), RewardText(slot.coins, slot.cards, slot.shields, slot.pushes), RewardText(slot.coins, slot.cards, slot.shields, slot.pushes),
+                    slot.target > 0 ? slot.progress / (float)slot.target : 0f, slot.claimed ? "CLAIMED" : (slot.ready ? "CLAIM" : slot.progress + "/" + slot.target), slot.ready, () =>
                 {
-                var claim = game.Session.ClaimDailyQuest(index);
-                if (game.AudioDirector != null) game.AudioDirector.PlayRedeem(claim.ok && claim.doubled);
-                if (claim.ok) ShowBanner(claim.doubled ? "Daily quest doubled! +" + claim.coins + " coins" : "Quest reward claimed!");
+                    var claim = game.Session.ClaimDailyQuest(index);
+                    if (game.AudioDirector != null) game.AudioDirector.PlayRedeem(claim.ok && claim.doubled);
+                    if (claim.ok) ShowBanner(claim.doubled ? "Daily quest doubled! +" + claim.coins + " coins" : "Quest reward claimed!");
                     else ShowBanner("Quest not ready yet.");
-                }, 240f, slot.ready);
-                UiFactory.SetButtonInteractable(button, slot.ready);
+                });
             }
 
             var weekly = session.Quests.WeeklySlot();
             if (weekly != null)
             {
-                var row = AddRow(content, 122f);
-                var text = RowText(row, "Weekly: " + MetricName(weekly.metric) + " " + weekly.progress + "/" + weekly.target + "  \u2022  " + RewardText(weekly.coins, weekly.cards, weekly.shields, weekly.pushes), 24, 352f);
-                text.rectTransform.offsetMin = new Vector2(text.rectTransform.offsetMin.x, 16f);
-                text.verticalOverflow = VerticalWrapMode.Truncate;
-                AddRowRing(row, weekly.target > 0 ? weekly.progress / (float)weekly.target : 0f, weekly.ready ? (hc ? UiTheme.Accent : UiTheme.Green) : (hc ? new Color(0.5f, 0.5f, 0.5f) : UiTheme.Jade));
-                var button = RowButton(row, weekly.claimed ? "CLAIMED" : (weekly.ready ? "CLAIM" : "IN PROGRESS"), () =>
+                var weeklyReward = RewardText(weekly.coins, weekly.cards, weekly.shields, weekly.pushes);
+                AddGridCard(content, "Weekly: " + MetricName(weekly.metric), weeklyReward, weeklyReward, weekly.target > 0 ? weekly.progress / (float)weekly.target : 0f,
+                    weekly.claimed ? "CLAIMED" : (weekly.ready ? "CLAIM" : weekly.progress + "/" + weekly.target), weekly.ready, () =>
                 {
-                var claim = game.Session.ClaimWeeklyQuest();
-                if (game.AudioDirector != null) game.AudioDirector.PlayRedeem(claim.ok);
-                ShowBanner(claim.ok ? "Weekly quest reward claimed!" : "Weekly quest not ready yet.");
-                }, 240f, weekly.ready);
-                UiFactory.SetButtonInteractable(button, weekly.ready);
+                    var claim = game.Session.ClaimWeeklyQuest();
+                    if (game.AudioDirector != null) game.AudioDirector.PlayRedeem(claim.ok);
+                    ShowBanner(claim.ok ? "Weekly quest reward claimed!" : "Weekly quest not ready yet.");
+                });
             }
 
             var streak = session.Streak;
-            var streakRow = AddRow(content, 122f);
             var streakReady = streak.CanClaim(session.Clock());
-            var streakText = RowText(streakRow, "7-day streak: next day " + streak.NextDay + "  \u2022  " + StreakRewardText(game.Config, streak.NextDay) + (streakReady ? string.Empty : "  (come back tomorrow)"), 24, 352f);
-            streakText.rectTransform.offsetMin = new Vector2(streakText.rectTransform.offsetMin.x, 16f);
-            streakText.verticalOverflow = VerticalWrapMode.Truncate;
-            AddRowRing(streakRow, Mathf.Clamp01((streak.NextDay - 1) / 7f), streakReady ? (hc ? UiTheme.Accent : UiTheme.Gold) : (hc ? new Color(0.5f, 0.5f, 0.5f) : UiTheme.Gold));
-            var claimButton = RowButton(streakRow, streakReady ? "CLAIM DAY " + streak.NextDay : "TOMORROW", () =>
+            var streakReward = StreakRewardText(game.Config, streak.NextDay);
+            AddGridCard(content, "7-day streak: day " + streak.NextDay, streakReward, streakReward, Mathf.Clamp01((streak.NextDay - 1) / 7f),
+                streakReady ? "CLAIM DAY " + streak.NextDay : "TOMORROW", streakReady, () =>
             {
                 var claim = game.Session.ClaimStreak();
                 if (game.AudioDirector != null) game.AudioDirector.PlayRedeem(claim.ok);
                 ShowBanner(claim.ok ? "Streak day " + claim.day + " claimed!" : "Streak not ready yet.");
-            }, 240f, streakReady);
-            UiFactory.SetButtonInteractable(claimButton, streakReady);
-            UiFactory.PreferredHeight(streakRow.gameObject, 122f);
+            });
         }
 
         private static string StreakRewardText(TumbleConfig config, int day)
@@ -2259,6 +2310,7 @@ namespace DominoRush.Core.UI
                 nameLabel.rectTransform.offsetMax = new Vector2(cursor, -6f);
             }
 
+            gridRow = null;
             for (var e = 0; e < slots.Count; e++)
             {
                 var slot = slots[e];
@@ -2268,17 +2320,16 @@ namespace DominoRush.Core.UI
                 {
                     var milestoneIndex = m;
                     var def = game.Config.events[eventIndex];
-                    var row = AddRow(content, 112f);
                     var claimed = slot.claimed[m];
                     var ready = !claimed && slot.points >= slot.milestones[m];
-                    RowText(row, "Milestone " + slot.milestones[m] + " pts  \u2022  " + RewardText(def.milestoneCoins[m], def.milestoneCards[m], def.milestoneShields[m], 0) + (claimed ? "  (claimed)" : string.Empty), 24, 258f);
-                    var button = RowButton(row, claimed ? "CLAIMED" : (ready ? "CLAIM" : slot.points + "/" + slot.milestones[m]), () =>
+                    var reward = RewardText(def.milestoneCoins[m], def.milestoneCards[m], def.milestoneShields[m], 0);
+                    AddGridCard(content, "Milestone " + slot.milestones[m] + " pts", reward, reward, slot.milestones[m] > 0 ? slot.points / (float)slot.milestones[m] : 0f,
+                        claimed ? "CLAIMED" : (ready ? "CLAIM" : slot.points + "/" + slot.milestones[m]), ready, () =>
                     {
-                    var claim = game.Session.ClaimEventMilestone(eventIndex, milestoneIndex);
-                    if (game.AudioDirector != null) game.AudioDirector.PlayRedeem(claim.ok);
-                    ShowBanner(claim.ok ? "Event milestone claimed!" : "Milestone not ready.");
-                    }, 230f, ready);
-                    UiFactory.SetButtonInteractable(button, ready);
+                        var claim = game.Session.ClaimEventMilestone(eventIndex, milestoneIndex);
+                        if (game.AudioDirector != null) game.AudioDirector.PlayRedeem(claim.ok);
+                        ShowBanner(claim.ok ? "Event milestone claimed!" : "Milestone not ready.");
+                    });
                 }
             }
         }
@@ -2659,13 +2710,13 @@ namespace DominoRush.Core.UI
             var ready = 0;
             foreach (var view in views) if (view.ready) ready++;
             AddInfoRow(content, "Claimed " + session.Achievements.ClaimedCount + "/" + views.Count + "  -  " + ready + " ready to claim.");
+            gridRow = null;
             foreach (var view in views)
             {
                 var id = view.id;
-                var row = AddRow(content, 126f);
                 var reward = RewardText(view.coins, view.cards, view.shields, view.pushes);
-                RowText(row, view.name + (view.claimed ? "  (claimed)" : string.Empty) + "\n" + view.description + "   " + view.progress + "/" + view.target + "  \u2022  " + reward, 23, 256f);
-                var button = RowButton(row, view.claimed ? "CLAIMED" : (view.ready ? "CLAIM" : view.progress + "/" + view.target), () =>
+                AddGridCard(content, view.name, view.description + "\n" + reward, reward, view.target > 0 ? view.progress / (float)view.target : 0f,
+                    view.claimed ? "CLAIMED" : (view.ready ? "CLAIM" : view.progress + "/" + view.target), view.ready, () =>
                 {
                     var claim = game.Session.ClaimAchievement(id);
                     if (claim.ok)
@@ -2678,8 +2729,7 @@ namespace DominoRush.Core.UI
                     {
                         ShowBanner("Award not ready.");
                     }
-                }, 230f, view.ready);
-                UiFactory.SetButtonInteractable(button, view.ready);
+                });
             }
         }
 
