@@ -1,5 +1,7 @@
 ﻿# Status
 
+**2026-12-31 (5)** - Flaky specs fixed: `DEP-02` failed about half the time because it assumed every TOPPLE pays coins or gems; a random hand of utility stones (Bomb, Shield, Key) rightly pays nothing. It now checks that the wallet grows by exactly the rewards the TOPPLE reports. `PERF-02` keeps its 200 ms limit and gets the same three attempts as `LOAD-01`. The install specs (DEP) pick free ports, so two test runs on one PC no longer break each other. No game or server code changed.
+
 **2026-12-31 (4)** - Faster saves and a steady LOAD-01: Saves no longer force every write to disk twice, the first PLACEs of many players write the shared config snapshot once, and `LOAD-01` measures the real save path: median request about half as long (alternating old and new runs on one PC). `LOAD-01` keeps its 2 s limit and gets up to three attempts, because the flush that protects a save waits for a shared disk.
 
 **2026-12-31 (3)** - Black menus and CI fix: the Unity UI palette moves from white to near-black ("Black Domino", design system v4.1); layout, rules and economy are unchanged. `BLD-26` failed on every GitHub run because the runners have animations off and the page then skips the replay the test waits for; the test now sets `prefers-reduced-motion` itself. The CI Postgres step had been reporting PASS without running a spec (PostgreSQL refuses to start as administrator); it now starts through pg_ctl and fails if the database does not start. REPO-14 no longer assumes a single migration. Windows build green; core 29/29, EditMode 11/11, PlayMode 2/2.

@@ -1,6 +1,6 @@
 ﻿{
     "schemaVersion":  1,
-    "updatedAt":  "2026-12-31T21:40:00+02:00",
+    "updatedAt":  "2026-12-31T22:20:00+02:00",
     "product":  "Domino Rush 2.0 - Tumble Kingdoms (Unity 6 client + .NET server)",
     "currentPhase":  "phase-0",
     "phaseWeights":  {
@@ -1404,6 +1404,11 @@
                      }
                  ],
     "log":  [
+                {
+                  "at": "2026-12-31T22:20:00+02:00",
+                  "title": "DEP-02 and PERF-02 no longer flaky",
+                  "detail": "DEP-02 failed about half the time because it assumed every TOPPLE pays coins or gems; a random hand of utility stones (Bomb, Shield, Key) rightly pays nothing. It now checks that the wallet grows by exactly the rewards the TOPPLE reports. PERF-02 keeps its 200 ms limit and gets the same three attempts as LOAD-01. The install specs (DEP) pick free ports, so two test runs on one PC no longer break each other. No game or server code changed."
+                },
                 {
                   "at": "2026-12-31T21:40:00+02:00",
                   "title": "Faster saves and a steady LOAD-01",
