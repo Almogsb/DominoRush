@@ -322,6 +322,14 @@ public static class LineResolver
             }
         }
 
+        // A fired Attack brings the token its raid needs, only when the player has none: the armed flag stays until the
+        // raid starts, so a token on every break would be free tokens for a player who keeps waiting.
+        if (attackPending && minted is null && state.Battle.Charges.Count == 0)
+        {
+            minted = MintCharge(state, battle, chargeId, bestStreak, knockId, now).Charge;
+            tokenChargeId = minted?.ChargeId;
+        }
+
         // Shields: a Shield tile or enough reveals; at most one per knock.
         bool wantShield = shieldsGranted > 0 || revealsThisKnock >= rules.Shields.RevealsPerShield;
         int shieldsAfter = state.Battle.Shields;

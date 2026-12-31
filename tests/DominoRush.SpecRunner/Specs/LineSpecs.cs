@@ -151,6 +151,20 @@ internal static class LineSpecs
         Check.True(LineViews.Build(outcome.State, config).AttackPending, "a reload can resume the armed attack");
         Check.True(outcome.State.Balance("Coins") >= coinsBefore + 10, "the Mystery resolves into the wallet");
         Check.True(outcome.Knock.Reveals.Any(r => !r.Matched), "the breaking tile is revealed");
+
+        // A raid needs a token: without one the Raid page opened with every rival locked.
+        Check.Equal("charge_break", outcome.Knock.TokenChargeId, "the fired attack brings its token");
+        Check.Equal(1, outcome.State.Battle.Charges.Count, "the raid can start");
+
+        // The armed flag stays until the raid starts, so a second break must not add another free token.
+        var again = outcome.State with { Line = state.Line with { ArmedAttack = true, PendingMysteries = [] } };
+        var second = LineResolver.Resolve(again, config, "knock_break_2", "charge_break_2", "key-break-2", TestWorld.Epoch);
+        Check.True(second.Knock.AttackPending, "the attack is still waiting");
+        Check.True(second.Knock.TokenChargeId is null, "a waiting attack brings one token only");
+        Check.Equal(1, second.State.Battle.Charges.Count, "tokens do not pile up");
+
+        var unarmed = LineResolver.Resolve(baseState, config, "knock_break_3", "charge_break_3", "key-break-3", TestWorld.Epoch);
+        Check.Equal(0, unarmed.State.Battle.Charges.Count, "a break without an Attack tile brings no token");
     }
 
     [Spec("LIN-08", "A knock never mints more than one token or one shield, and the safety caps bound the cascade")]
@@ -246,6 +260,32 @@ internal static class LineSpecs
         Check.True(safety == 0, "the safety cap was reached in a normal run");
         Check.True(breaks > 0, "the simulation never broke a run");
         Check.True(patterns.ContainsKey("ValueRun3"), "the simulation never completed a Value Run");
+
+        // The other extreme: a player who raids at once, so every fired Attack finds an empty token slot.
+        foreach (string version in new[] { "v15", "v18" })
+        {
+            var rules = ConfigCases.Repo.Find(version) ?? throw new InvalidOperationException($"{version} is installed.");
+            var raider = LineStateAt("raider-seed", 0, null);
+            int earned = 0;
+            int brought = 0;
+            for (int i = 0; i < knocks; i++)
+            {
+                var knock = LineResolver.Resolve(raider, rules, $"knock_raid_{i}", $"charge_raid_{i}", $"key-raid-{i:000000}", TestWorld.Epoch.AddSeconds(i));
+                bool token = knock.Knock.TokenChargeId is not null;
+                earned += token ? 1 : 0;
+                brought += token && !knock.Knock.Patterns.Contains("PerfectLine") ? 1 : 0;
+                raider = knock.State with
+                {
+                    Battle = knock.State.Battle with { Charges = [] },
+                    Line = knock.State.Line! with { ArmedAttack = knock.State.Line!.ArmedAttack && !knock.Knock.AttackPending },
+                };
+            }
+
+            Measurements.Record("LIN-13", string.Create(System.Globalization.CultureInfo.InvariantCulture,
+                $"{version} raiding at once: tokens/100 {earned * 100.0 / knocks:F2}, of them {brought * 100.0 / knocks:F2} brought by a fired Attack"));
+            Check.True(brought > 0, $"{version}: a fired Attack never brought a token");
+            Check.True(brought * 100.0 / knocks <= 5, $"{version}: fired Attacks bring more than 5 tokens per 100 knocks");
+        }
     }
 
     [Spec("LIN-14", "The 2.0 art layer is wired: bright tokens, Rocco FTUE, wallet HUD and ability-emblem stones")]
