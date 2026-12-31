@@ -16,7 +16,7 @@ $Root = (Resolve-Path $Root).Path
 $runtimePrefixes = @('src\', 'config\')
 # Runtime data, backups and restore leftovers hold player data and the random key, never source; releases\ holds
 # published binaries (scripts\package-release.ps1).
-$excluded = @('\bin\', '\obj\', '\data\', '\.git\', '\.vs\', '\node_modules\', '\backups\', '\data.before-restore-', '\data.restoring-', '\releases\', '\.local-servers\', '\unity\DominoRushTumble\Library\', '\unity\DominoRushTumble\Temp\', '\unity\DominoRushTumble\Logs\', '\unity\DominoRushTumble\UserSettings\', '\unity\DominoRushTumble\Builds\', '\Builds\', '\unity\DominoRushTumble\DominoRush.', '\unity\DominoRushTumble\Assembly-CSharp', '\unity\DominoRushTumble\ProjectSettings\UnityConnectSettings.asset', '\unity\DominoRushTumble\Assets\TextMesh Pro\Fonts\LiberationSans - OFL.txt', '\unity\DominoRushTumble\Assets\Art\KayKit\LICENSE.txt')
+$excluded = @('\bin\', '\obj\', '\data\', '\.git\', '\.vs\', '\node_modules\', '\backups\', '\data.before-restore-', '\data.restoring-', '\releases\', '\.local-servers\', '\unity\DominoRushTumble\Library\', '\unity\DominoRushTumble\Temp\', '\unity\DominoRushTumble\Logs\', '\unity\DominoRushTumble\UserSettings\', '\unity\DominoRushTumble\Builds\', '\Builds\', '\unity\DominoRushTumble\DominoRush.', '\unity\DominoRushTumble\Assembly-CSharp', '\unity\DominoRushTumble\ProjectSettings\UnityConnectSettings.asset', '\unity\DominoRushTumble\Assets\TextMesh Pro\Fonts\LiberationSans - OFL.txt', '\unity\DominoRushTumble\Assets\Art\KayKit\LICENSE.txt', '\unity\DominoRushTumble\Assets\Resources\Fonts\OFL-Poppins.txt')
 
 $urlPattern = '(?i)\b(?:https?|wss?|ftp)://([^\s/''"`)<>]+)'
 $loopbackPattern = '^(?i)(localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])(:(\d+|\$\w+))?$'

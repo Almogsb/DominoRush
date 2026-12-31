@@ -69,6 +69,7 @@ license texts shipped beside the fonts):
 
 | Component | Exact version | Role | License |
 |---|---|---|---|
+| Poppins (SemiBold / Medium) | google/fonts main @ 2026-12-31 | Main HUD and menu font | SIL OFL 1.1 (`OFL-Poppins.txt`) |
 | Lilita One (Regular) | google/fonts main @ 2026-12-27 | Display font for titles, buttons, numerals | SIL OFL 1.1 (`OFL-LilitaOne.txt`) |
 | Sniglet (ExtraBold / Regular) | google/fonts main @ 2026-12-27 | Rounded body/label font | SIL OFL 1.1 (`OFL-Sniglet.txt`) |
 
