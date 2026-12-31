@@ -26,6 +26,7 @@ namespace DominoRush.Core.Boot
         public PrototypeSession Session { get; private set; }
         public GreyboxWorld World { get; private set; }
         public static bool RealisticLook = true;
+        private static bool shotBuilt;
         public CameraRig Rig { get; private set; }
         public AudioDirector AudioDirector { get; private set; }
         public TumblePresentationDirector Director { get; private set; }
@@ -275,6 +276,9 @@ namespace DominoRush.Core.Boot
 
         private IEnumerator ScreenshotRoutine(string shotPath, string sheet, bool push, float delay, bool buildSelect, string buildLevel, bool buildAuto, bool buildTopple, bool buildCodex, int worldOverride)
         {
+            // -shotBuilt: screenshots show every landmark finished (display only, the save is untouched).
+            shotBuilt = Array.IndexOf(Environment.GetCommandLineArgs(), "-shotBuilt") >= 0;
+            if (shotBuilt) RefreshWorld();
             yield return new WaitForSecondsRealtime(Mathf.Max(0.5f, delay));
             if (worldOverride >= 0 && Session != null)
             {
@@ -977,7 +981,7 @@ namespace DominoRush.Core.Boot
             for (var i = 0; i < World.landmarks.Count && i < Session.Kingdom.Landmarks.Count; i++)
             {
                 var landmark = Session.Kingdom.Landmarks[i];
-                GreyboxWorldBuilder.ApplyLandmarkState(World.landmarks[i], landmark.step, landmark.damaged);
+                GreyboxWorldBuilder.ApplyLandmarkState(World.landmarks[i], shotBuilt ? 99 : landmark.step, landmark.damaged);
             }
 
             if (World.playerShieldRing != null) World.playerShieldRing.SetActive(Session.Shields > 0);

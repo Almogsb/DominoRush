@@ -29,6 +29,7 @@ namespace DominoRush.Core.Boot
         public Material ruinMaterial;
         public Material repairedMaterial;
         public Material grandMaterial;
+        public bool exclusiveStages; // model landmarks swap whole stages instead of stacking parts
         public int shownStep = -2;
         public bool shownDamaged;
     }
@@ -134,8 +135,8 @@ namespace DominoRush.Core.Boot
 
             var groundColor = new Color(0.46f, 0.74f, 0.36f);
             var beachColor = new Color(1f, 0.88f, 0.58f);
-            world.groundMaterial = RealMaterial("Grass", 7f, 10f, GrassTint) ?? MakeMaterial(groundColor, 0f, 0.32f);
-            world.beachMaterial = RealMaterial("Sand", 8f, 11f, new Color(2.1f, 1.9f, 1.5f)) ?? MakeMaterial(beachColor, 0f, 0.3f);
+            world.groundMaterial = RealMaterial("Grass", 30f, 42f, GrassTint) ?? MakeMaterial(groundColor, 0f, 0.32f);
+            world.beachMaterial = RealMaterial("Sand", 26f, 36f, new Color(2.1f, 1.9f, 1.5f)) ?? MakeMaterial(beachColor, 0f, 0.3f);
             world.waterMaterial = MakeWaterMaterial();
             var water = world.waterMaterial;
 
@@ -392,6 +393,7 @@ namespace DominoRush.Core.Boot
                 tree.SetParent(root, false);
                 tree.localPosition = s;
                 tree.localScale = Vector3.one * scale;
+                if (Model(tree, i % 2 == 0 ? "tree_single_A" : "tree_single_B", Vector3.zero, 2.6f, i * 47f) != null) continue;
                 Part(tree, PrimitiveType.Cylinder, "Trunk", new Vector3(0f, 0.45f, 0f), new Vector3(0.34f, 0.45f, 0.34f), p.roof);
                 Part(tree, PrimitiveType.Sphere, "Canopy1", new Vector3(0f, 1.35f, 0f), new Vector3(1.5f, 1.0f, 1.5f), p.leaf);
                 Part(tree, PrimitiveType.Sphere, "Canopy2", new Vector3(-0.45f, 1.15f, 0.2f), new Vector3(1.05f, 0.8f, 1.05f), p.leafLight);
@@ -421,6 +423,7 @@ namespace DominoRush.Core.Boot
             };
             for (var i = 0; i < rockSpots.Length; i++)
             {
+                if (Model(root, "rock_single_" + "ABC"[i % 3], rockSpots[i], 0.7f, i * 37f) != null) continue;
                 Part(root, PrimitiveType.Sphere, "Rock_" + i, rockSpots[i] + new Vector3(0f, 0.16f, 0f), new Vector3(0.75f, 0.42f, 0.65f), p.stone, new Vector3(0f, i * 37f, i * 9f));
             }
 
@@ -885,7 +888,7 @@ namespace DominoRush.Core.Boot
             view.root = root.gameObject;
 
             Part(root, PrimitiveType.Cylinder, "Base", new Vector3(0f, 0.08f, 0f), new Vector3(3.4f, 0.07f, 3.3f), p.yellow);
-            var plotGrass = worldIndex == 1 ? null : RealMaterial("Grass", 1.4f, 1.4f, GrassTint);
+            var plotGrass = worldIndex == 1 ? null : RealMaterial("Grass", 6f, 6f, GrassTint);
             AddTexturedTop(Part(root, PrimitiveType.Cylinder, "BaseGrass", new Vector3(0f, 0.13f, 0f), new Vector3(3.15f, 0.05f, 3.05f), plotGrass ?? (worldIndex == 1 ? p.mint : p.leafLight)), plotGrass);
             Part(root, PrimitiveType.Quad, "ContactShadow", new Vector3(0f, 0.014f, 0f), new Vector3(4.15f, 4.0f, 1f), BlobShadowMaterial(), new Vector3(90f, 0f, 0f));
             root.localScale = Vector3.one * 1.16f;
@@ -945,6 +948,8 @@ namespace DominoRush.Core.Boot
 
         private static float BuildValleyLandmark(Transform root, string id, Palette p, LandmarkView view, int stepCount, int unused)
         {
+            var modelHeight = BuildModelLandmark(root, id, view, stepCount);
+            if (modelHeight > 0f) return modelHeight;
             switch (id)
             {
                 case "farm":
@@ -1563,7 +1568,7 @@ namespace DominoRush.Core.Boot
 
             for (var i = 0; i < view.blocks.Length; i++)
             {
-                if (view.blocks[i] != null) view.blocks[i].SetActive(!showRuin && i < clamped);
+                if (view.blocks[i] != null) view.blocks[i].SetActive(!showRuin && (view.exclusiveStages ? i == clamped - 1 : i < clamped));
             }
 
             if (view.emblem != null) view.emblem.SetActive(clamped >= view.blocks.Length && !damaged);
@@ -1598,6 +1603,75 @@ namespace DominoRush.Core.Boot
             return view;
         }
 
+        // CC0 KayKit model (Resources/KayKit), scaled to a target height and standing on localPosition.
+        // Returns null when the realistic look is off or the model is missing, so callers keep their primitives.
+        private static GameObject Model(Transform parent, string model, Vector3 localPosition, float height, float yaw = 0f)
+        {
+            if (!GreyboxGame.RealisticLook) return null;
+            var prefab = Resources.Load<GameObject>("KayKit/" + model);
+            if (prefab == null) return null;
+            var go = UnityEngine.Object.Instantiate(prefab, parent, false);
+            go.name = model;
+            go.transform.localPosition = Vector3.zero;
+            go.transform.localRotation = Quaternion.Euler(0f, yaw, 0f);
+            go.transform.localScale = Vector3.one;
+            var renderers = go.GetComponentsInChildren<Renderer>();
+            if (renderers.Length == 0) return go;
+            var bounds = renderers[0].bounds;
+            for (var i = 1; i < renderers.Length; i++) bounds.Encapsulate(renderers[i].bounds);
+            var parentScale = Mathf.Max(0.0001f, parent.lossyScale.y);
+            var factor = height * parentScale / Mathf.Max(0.0001f, bounds.size.y);
+            go.transform.localScale = Vector3.one * factor;
+            var bottom = (bounds.min.y - go.transform.position.y) * factor / parentScale;
+            go.transform.localPosition = localPosition - new Vector3(0f, bottom, 0f);
+            return go;
+        }
+
+        // Valley landmarks as models: construction stages A-C, then the finished building. One stage shows at a time.
+        private static float BuildModelLandmark(Transform root, string id, LandmarkView view, int stepCount)
+        {
+            string main; string side; float height;
+            switch (id)
+            {
+                case "farm": main = "building_home_A_red"; side = "wheelbarrow"; height = 2.5f; break;
+                case "windmill": main = "building_windmill_red"; side = "sack"; height = 3.6f; break;
+                case "mill": main = "building_watermill_red"; side = "resource_lumber"; height = 2.7f; break;
+                case "town-gate": main = "building_tower_A_red"; side = "flag_red"; height = 3.8f; break;
+                case "orchard": main = "trees_A_large"; side = "building_well_red"; height = 2.6f; break;
+                default: main = "building_home_B_red"; side = "barrel"; height = 2.6f; break;
+            }
+
+            if (Resources.Load<GameObject>("KayKit/" + main) == null || !GreyboxGame.RealisticLook) return -1f;
+            var ruin = root.Find("Ruin");
+            if (ruin != null)
+            {
+                foreach (Transform child in ruin) child.gameObject.SetActive(false);
+                Model(ruin, "building_destroyed", new Vector3(0f, 0.18f, 0f), 1.3f, 20f);
+                Model(ruin, "building_scaffolding", new Vector3(0.9f, 0.18f, -0.4f), 1.5f, -30f);
+            }
+
+            var stages = new[] { "building_stage_A", "building_stage_B", "building_stage_C" };
+            view.blocks = new GameObject[stepCount];
+            view.exclusiveStages = true;
+            for (var i = 0; i < stepCount; i++)
+            {
+                view.blocks[i] = MakeStep(root, i, "Step");
+                var parent = view.blocks[i].transform;
+                if (i == stepCount - 1)
+                {
+                    Model(parent, main, new Vector3(0f, 0.18f, 0f), height, 180f);
+                    Model(parent, side, new Vector3(1.05f, 0.18f, 0.75f), side.StartsWith("building") ? 1.2f : 0.6f, 35f);
+                }
+                else
+                {
+                    Model(parent, stages[Mathf.Min(i, stages.Length - 1)], new Vector3(0f, 0.18f, 0f), 1.1f + 0.45f * i, 180f);
+                    Model(parent, "building_scaffolding", new Vector3(0.95f, 0.18f, -0.3f), 1.5f + 0.3f * i, -30f);
+                }
+            }
+
+            return height;
+        }
+
         private static readonly Color GrassTint = new Color(1.25f, 2.1f, 0.9f);
         private static Mesh discMesh;
 
@@ -1612,7 +1686,7 @@ namespace DominoRush.Core.Boot
                 var vertices = new Vector3[segments + 1];
                 var uv = new Vector2[segments + 1];
                 var normals = new Vector3[segments + 1];
-                var triangles = new int[segments * 3];
+                var triangles = new int[segments * 6]; // both windings: visible whichever way the pipeline culls
                 normals[0] = Vector3.up;
                 uv[0] = new Vector2(0.5f, 0.5f);
                 for (var i = 0; i < segments; i++)
@@ -1624,6 +1698,9 @@ namespace DominoRush.Core.Boot
                     triangles[i * 3] = 0;
                     triangles[i * 3 + 1] = 1 + (i + 1) % segments;
                     triangles[i * 3 + 2] = 1 + i;
+                    triangles[segments * 3 + i * 3] = 0;
+                    triangles[segments * 3 + i * 3 + 1] = 1 + i;
+                    triangles[segments * 3 + i * 3 + 2] = 1 + (i + 1) % segments;
                 }
 
                 discMesh = new Mesh { name = "GroundDisc", vertices = vertices, uv = uv, normals = normals, triangles = triangles };
@@ -1727,6 +1804,14 @@ namespace DominoRush.Core.Boot
             if (material.mainTexture != null) material.mainTexture.anisoLevel = 12;
             material.mainTextureScale = new Vector2(tileX, tileY);
             if (material.HasProperty("_BumpMap")) material.SetTextureScale("_BumpMap", new Vector2(tileX, tileY));
+            if (name == "Grass" || name == "Sand")
+            {
+                // Seen at a grazing angle from eye height, the scanned normal map reads as streaks: keep the colour only.
+                material.SetTexture("_BumpMap", null);
+                material.DisableKeyword("_NORMALMAP");
+                material.SetFloat("_Smoothness", 0f);
+            }
+
             SetColor(material, tint);
             return material;
         }
