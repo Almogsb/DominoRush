@@ -92,7 +92,7 @@ Server and web:
 - The server decides every result. The browser sends intents only.
 - `PLACE` costs one turn and saves one stone. `TOPPLE` is free and commits once.
 - Every change to player state is idempotent, revision checked and audited. A retry resends the same key and body
-  (`submitWithRetry` in `js/api.js`).
+  (`api.submitWithRetry` in `js/api.js`; screens use the `api` they are given and never import it).
 - Animation modes never change a result.
 - `Domain` has no I/O, clock or unseeded randomness.
 - `js/presentation`, `js/render` and `js/shared` only draw committed results: no network or storage.

@@ -2,7 +2,6 @@
 // Each feature module draws its own screen from the bootstrap and sends intents through the host below; the server
 // decides every result. A module exports { id, title, available(boot), badge?(boot), mount(el, host), update(el, boot, host) }.
 
-import { submitWithRetry } from '../api.js';
 import battle from './battle.js';
 import machine from './machine.js';
 import empire from './empire.js';
@@ -72,7 +71,7 @@ export function createFeatures({ api, ApiError, newKey, getBoot, refresh, setSta
       const key = newKey();
       const requestBody = { expectedRevision: boot.revision, ...payload };
       try {
-        const result = await submitWithRetry(api, { kind: 'meta', path, key, body: requestBody });
+        const result = await api.submitWithRetry({ kind: 'meta', path, key, body: requestBody });
         await refresh(true);
         return result;
       } catch (error) {

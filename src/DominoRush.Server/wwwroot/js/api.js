@@ -125,6 +125,7 @@ function transportError(error) {
 export const api = {
   bootstrap: () => request('GET', '/api/v1/bootstrap'),
   submit: (intent) => request(intent.method || 'POST', intent.path, intent.body, intent.key),
+  submitWithRetry: (intent) => submitWithRetry(api, intent),
   // Dev sandbox shortcuts (revision checked); only a server started with --dev maps them.
   dev: (path, body) => request('POST', path, body),
   // Read-only endpoints of the feature screens (attack log, season, leaderboard); the server picks the player.

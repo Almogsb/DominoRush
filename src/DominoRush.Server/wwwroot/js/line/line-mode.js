@@ -10,7 +10,6 @@
 import { mountRocco, setRoccoOutfit } from './rocco.js';
 import { createLineScene } from './line-scene.js';
 import { createLinePage, lineEl as el } from './line-page.js';
-import { submitWithRetry } from '../api.js';
 import { createTowerPage } from './tower-page.js';
 import { createAttackPage } from './attack-page.js';
 import { createSettingsPage } from './settings-page.js';
@@ -579,7 +578,7 @@ export function startLine({ boot, api, features, sheets, onBoot, intents }) {
     tone(150, 0.07, 'triangle', 0.05);
     scene?.press();
     try {
-      const result = await submitWithRetry(api, intents.knock(current.revision, bet));
+      const result = await api.submitWithRetry(intents.knock(current.revision, bet));
       applyKnockResult(result);
       const knocks = result.knocks ?? [result.knock];
       for (let i = 0; i < knocks.length; i++) {

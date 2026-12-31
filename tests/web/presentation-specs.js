@@ -1137,7 +1137,7 @@ async function main() {
   const lineGame = startLine({
     boot: { revision: 1, turnWallet: { current: 100, capacity: 100 }, line: { bets: [1], strikeCost: 1, autoKnockMs: 250 }, meta: {} },
     api: {
-      submit: (intent) => { strikes.push(intent); return Promise.reject(new ApiError(422, 'Refused', 'refused', false)); },
+      submitWithRetry: (intent) => { strikes.push(intent); return Promise.reject(new ApiError(422, 'Refused', 'refused', false)); },
       bootstrap: () => Promise.reject(lostAnswer()),
     },
     intents: { knock: (revision, bet) => ({ revision, bet }) },
@@ -1160,7 +1160,7 @@ async function main() {
   const stopStrikes = [];
   const stopGame = startLine({
     boot: { revision: 1, turnWallet: { current: 100, capacity: 100 }, line: { bets: [1], strikeCost: 1, autoKnockMs: 60000 }, meta: {} },
-    api: { submit: (intent) => { stopStrikes.push(intent); return Promise.resolve({ revision: 2, knocks: [], turnWallet: { current: 99, capacity: 100 }, line: { bets: [1], strikeCost: 1, autoKnockMs: 60000 } }); } },
+    api: { submitWithRetry: (intent) => { stopStrikes.push(intent); return Promise.resolve({ revision: 2, knocks: [], turnWallet: { current: 99, capacity: 100 }, line: { bets: [1], strikeCost: 1, autoKnockMs: 60000 } }); } },
     intents: { knock: (revision, bet) => ({ revision, bet }) },
   });
   await holdStrike();
