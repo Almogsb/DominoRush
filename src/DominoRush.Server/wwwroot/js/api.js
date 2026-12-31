@@ -148,3 +148,42 @@ export function upgradeIntent(expectedRevision) {
 export function loadoutIntent(expectedRevision, items) {
   return { kind: 'loadout', method: 'PUT', path: '/api/v1/legacy-loadout', key: newIdempotencyKey(), body: { expectedRevision, items: [...items] } };
 }
+
+// Domino Rush 2.0: the endless line and the attack side game. The client sends intents only.
+
+/** One STRIKE: the server draws one tile per bet step, resolves its reactions and advances the line. */
+export function lineKnockIntent(expectedRevision, bet = 1) {
+  return { kind: 'line-knock', path: '/api/v1/line/knock', key: newIdempotencyKey(), body: { expectedRevision, bet } };
+}
+
+/** Start an attack against a real rival and one of its visible tower zones. */
+export function attackStartIntent(expectedRevision, targetId, zoneId, revengeOf) {
+  const body = { expectedRevision };
+  if (targetId) {
+    body.targetId = targetId;
+  }
+  if (zoneId) {
+    body.zoneId = zoneId;
+  }
+  if (revengeOf) {
+    body.revengeOf = revengeOf;
+  }
+  return { kind: 'attack-start', path: '/api/v1/attack/start', key: newIdempotencyKey(), body };
+}
+
+/** Submit the attack's elapsed tap (ms); the server judges the zone. */
+export function attackSubmitIntent(expectedRevision, sessionId, tapMs) {
+  return { kind: 'attack-submit', path: '/api/v1/attack/submit', key: newIdempotencyKey(), body: { expectedRevision, sessionId, tapMs } };
+}
+
+export function towerUpgradeIntent(expectedRevision, zoneId) {
+  return { kind: 'tower-upgrade', path: '/api/v1/tower/upgrade', key: newIdempotencyKey(), body: { expectedRevision, zoneId } };
+}
+
+export function towerRepairIntent(expectedRevision, zoneId) {
+  return { kind: 'tower-repair', path: '/api/v1/tower/repair', key: newIdempotencyKey(), body: { expectedRevision, zoneId } };
+}
+
+export function towerCollectIntent(expectedRevision) {
+  return { kind: 'tower-collect', path: '/api/v1/tower/collect', key: newIdempotencyKey(), body: { expectedRevision } };
+}

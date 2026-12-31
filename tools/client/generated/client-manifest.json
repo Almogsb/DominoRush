@@ -1,0 +1,361 @@
+{
+  "generatedFrom": "contracts/api.openapi.yaml",
+  "openapiVersion": "3.1.0",
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/audit/verify",
+      "operationId": "verifyAudit"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/config/validate",
+      "operationId": "validateConfig"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attack/log",
+      "operationId": "getAttackLog"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attack/rivals",
+      "operationId": "getAttackRivals"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attack/start",
+      "operationId": "startAttack"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attack/submit",
+      "operationId": "submitAttack"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/bootstrap",
+      "operationId": "getBootstrap"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/build/ads/claim",
+      "operationId": "buildRewardedAdClaim"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/build/daily/claim",
+      "operationId": "buildDailyClaim"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/build/goals/claim",
+      "operationId": "buildWeeklyGoalClaim"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/build/leaderboard/{levelId}",
+      "operationId": "getBuildLeaderboard"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/build/league",
+      "operationId": "getBuildLeague"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/build/levels/{levelId}",
+      "operationId": "getBuildLevel"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/build/pass/claim",
+      "operationId": "buildPassClaim"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/build/place",
+      "operationId": "buildPlace"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/build/replay/{runId}",
+      "operationId": "getBuildReplay"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/build/session/{levelId}",
+      "operationId": "getBuildSession"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/build/shop/buy",
+      "operationId": "buildShopBuy"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/build/topple",
+      "operationId": "buildTopple"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/build/world",
+      "operationId": "getBuildWorld"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/daily",
+      "operationId": "getDaily"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/daily/claim",
+      "operationId": "claimDailyGift"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/dev/analyze",
+      "operationId": "devAnalyze"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/dev/config",
+      "operationId": "devApplyConfig"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/dev/incentive",
+      "operationId": "devIncentive"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/dev/player/give-legacy",
+      "operationId": "devGiveLegacy"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/dev/player/grant-charge",
+      "operationId": "devGrantCharge"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/dev/player/grant-turns",
+      "operationId": "devGrantTurns"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/dev/player/new-perfect-target",
+      "operationId": "devNewPerfectTarget"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/dev/player/place-many",
+      "operationId": "devPlaceMany"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/dev/player/refill",
+      "operationId": "devRefill"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/dev/player/reset",
+      "operationId": "devReset"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/dev/player/set-level",
+      "operationId": "devSetLevel"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/dev/simulate",
+      "operationId": "devSimulate"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/dev/state",
+      "operationId": "getDevState"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/economy/gem-pack",
+      "operationId": "buyGemPack"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/empire",
+      "operationId": "getEmpire"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/empire/build",
+      "operationId": "buildEmpire"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/events",
+      "operationId": "postEvents"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/health",
+      "operationId": "getHealth"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/legacy-loadout",
+      "operationId": "setLegacyLoadout"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/line",
+      "operationId": "getLine"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/line/knock",
+      "operationId": "knockLine"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/line/knocks/{knockId}",
+      "operationId": "getLineKnock"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/machine",
+      "operationId": "getMachine"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/machine/upgrade",
+      "operationId": "upgradeMachine"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/notifications",
+      "operationId": "getNotifications"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/notifications/read",
+      "operationId": "markNotificationsRead"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/place",
+      "operationId": "placeStone"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/privacy",
+      "operationId": "getPrivacy"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/privacy/consent",
+      "operationId": "setConsent"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/run/blueprint/select",
+      "operationId": "selectBlueprint"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/run/stoke/resolve",
+      "operationId": "resolveStoke"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/run/stoke/start",
+      "operationId": "startStoke"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/season/collection/claim",
+      "operationId": "claimSeasonCollection"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/season/complete/claim",
+      "operationId": "claimSeasonCompletion"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/season/current",
+      "operationId": "getCurrentSeason"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/season/quest/claim",
+      "operationId": "claimSeasonQuest"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/season/track/claim",
+      "operationId": "claimSeasonTrack"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/telemetry/client-error",
+      "operationId": "postClientErrorBeacon"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/topple",
+      "operationId": "toppleSequence"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/topples/{runId}",
+      "operationId": "getToppleReplay"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/tower",
+      "operationId": "getTower"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/tower/collect",
+      "operationId": "towerCollect"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/tower/repair",
+      "operationId": "towerRepair"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/tower/upgrade",
+      "operationId": "towerUpgrade"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/upgrades/capacity",
+      "operationId": "upgradeCapacity"
+    },
+    {
+      "method": "GET",
+      "path": "/auth/callback",
+      "operationId": "bffCallback"
+    },
+    {
+      "method": "GET",
+      "path": "/auth/login",
+      "operationId": "bffLogin"
+    },
+    {
+      "method": "POST",
+      "path": "/auth/logout",
+      "operationId": "bffLogout"
+    },
+    {
+      "method": "GET",
+      "path": "/auth/oidc.json",
+      "operationId": "getOidcConfig"
+    }
+  ]
+}

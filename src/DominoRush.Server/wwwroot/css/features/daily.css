@@ -166,7 +166,7 @@
   padding: 0 0.55rem;
   font: 900 0.75rem/1.35rem var(--font-display);
   color: #fff;
-  background: var(--berry);
+  background: var(--berry-dark);
   border: 2px solid #fff;
   border-radius: 999px;
 }

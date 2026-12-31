@@ -1,11 +1,15 @@
-// Composition root and UI shell. Sends intents to the local server, keeps the authoritative state
+﻿// Composition root and UI shell. Sends intents to the local server, keeps the authoritative state
 // from its responses, and hands committed results to the presentation layer, which only animates
 // them. The concrete rendering adapter (Canvas 2D) and sound adapter are chosen here.
 
-import { api, ApiError, isValidDevUser, loadoutIntent, newIdempotencyKey, placeIntent, setDevUser, toppleIntent, upgradeIntent } from './api.js';
+import { loadFonts } from './fonts.js';
+import {
+  api, ApiError, attackStartIntent, attackSubmitIntent, isValidDevUser, lineKnockIntent, loadoutIntent, newIdempotencyKey,
+  placeIntent, setDevUser, toppleIntent, towerCollectIntent, towerRepairIntent, towerUpgradeIntent, upgradeIntent,
+} from './api.js';
 
 import { createFeatures } from './features/registry.js';
-import { Director, formatAmount } from './presentation/director.js';
+import { Director, formatAmount, formatHudAmount } from './presentation/director.js';
 import { CueKind, PresentationError, comboLabel, stageLabel } from './presentation/cues.js';
 import { componentNames } from './presentation/effects.js';
 import { FALLBACK_THEME_SOURCE, normalizeTheme } from './presentation/theme.js';
@@ -38,6 +42,7 @@ const byId = (id) => document.getElementById(id);
 const ui = {
   turns: byId('turns'),
   turnsItem: byId('hud-turns'),
+  turnCapacity: byId('turn-capacity'),
   nextTurn: byId('next-turn'),
   coins: byId('coins'),
   coinsItem: byId('hud-coins'),
@@ -65,6 +70,7 @@ const ui = {
   sound: byId('sound-toggle'),
   quality: byId('quality-select'),
   devStrip: byId('dev-strip'),
+  devStripToggle: byId('dev-strip-toggle'),
   devStripTitle: byId('dev-strip-title'),
   devStripNote: byId('dev-strip-note'),
   devPanelLink: byId('dev-panel-link'),
@@ -109,7 +115,59 @@ const ui = {
   hudLevel: byId('hud-level'),
   levelRoad: byId('level-road'),
   levelStats: byId('level-stats'),
+  bootScreen: byId('boot-screen'),
+  bootStatus: byId('boot-status'),
+  bootError: byId('boot-error'),
+  bootErrorText: byId('boot-error-text'),
+  bootRetry: byId('boot-retry'),
 };
+
+// The branded boot splash covers the page until the line or legacy view has rendered. It also
+// becomes the error panel when the first bootstrap fails, with a Retry that starts the boot again.
+const bootGate = { busy: false, done: false };
+
+function markBootReady() {
+  bootGate.done = true;
+  if (ui.bootScreen) {
+    ui.bootScreen.classList.add('is-ready');
+    ui.bootScreen.setAttribute('hidden', '');
+  }
+}
+
+function showBootError(message) {
+  if (!ui.bootScreen) {
+    return;
+  }
+  ui.bootScreen.hidden = false;
+  ui.bootScreen.classList.remove('is-ready');
+  ui.bootScreen.classList.add('is-error');
+  if (ui.bootStatus) {
+    ui.bootStatus.hidden = true;
+  }
+  if (ui.bootError) {
+    ui.bootError.hidden = false;
+  }
+  if (ui.bootErrorText) {
+    ui.bootErrorText.textContent = message;
+  }
+  ui.bootRetry?.focus({ preventScroll: true });
+}
+
+function resetBoot() {
+  if (!ui.bootScreen) {
+    return;
+  }
+  bootGate.done = false;
+  ui.bootScreen.hidden = false;
+  ui.bootScreen.classList.remove('is-error');
+  ui.bootScreen.classList.remove('is-ready');
+  if (ui.bootStatus) {
+    ui.bootStatus.hidden = false;
+  }
+  if (ui.bootError) {
+    ui.bootError.hidden = true;
+  }
+}
 
 const state = {
   boot: null, // last authoritative bootstrap from the server
@@ -124,12 +182,14 @@ const state = {
   autoRetries: 0, // silent resends of the same failed PLACE during the current AUTO run
   authMode: 'local', // 'local', 'dev-users' or 'jwt': from the session in bootstrap, or from a 401 answer
   devUser: null, // dev-users mode: the player name this tab plays as
+  coreMode: 'sequence', // Domino Rush 2.0: 'line' takes over the whole stage; 'sequence' is the v14 console
 };
 
 const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
 const sound = new WebAudioSound();
 let director = null;
 let renderer = null;
+let lineMode = null;
 let quality = null;
 let panel = null;
 // HOLD FOR AUTO on PLACE; created with the theme's timing.
@@ -152,9 +212,10 @@ function loadPrefs() {
     return {
       sound: parsed.sound === true,
       quality: ['auto', 'high', 'medium', 'low'].includes(parsed.quality) ? parsed.quality : 'auto',
+      mode: ['Normal', 'Fast', 'Skip'].includes(parsed.mode) ? parsed.mode : 'Normal',
     };
   } catch {
-    return { sound: false, quality: 'auto' };
+    return { sound: false, quality: 'auto', mode: 'Normal' };
   }
 }
 
@@ -202,7 +263,8 @@ function setMode(mode) {
   }
 }
 
-// Reduced motion users get the summary directly.
+// The settings sheet remembers the animation mode; reduced motion still wins and skips the animation.
+setMode(prefs.mode);
 if (reducedMotionQuery.matches) {
   setMode('Skip');
 }
@@ -217,6 +279,12 @@ function isDevSandbox() {
   return Boolean(state.boot && state.boot.featureFlags && state.boot.featureFlags.devTools);
 }
 
+/** Opens or collapses the dev dock (line mode); the panel's own state is the is-open class. */
+function setDevDock(open) {
+  ui.devStrip.classList.toggle('is-open', open);
+  ui.devStripToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+}
+
 /** The strip shows the dev shortcuts with --dev and the player name field with --auth dev-users (ADR-0013). */
 function renderIdentity() {
   const dev = isDevSandbox();
@@ -226,6 +294,15 @@ function renderIdentity() {
   if (!ui.devStrip.hidden) {
     ensureDevStripStyles();
   }
+  // The line view keeps the strip as a collapsed dock so the line top bar looks exactly like production; the pilot
+  // opens itself while this tab has no player name yet.
+  if (!ui.devStrip.hidden && !ui.devStrip.dataset.ready) {
+    ui.devStrip.dataset.ready = 'true';
+    setDevDock(devUsers && !state.devUser);
+  }
+  ui.devStripToggle.setAttribute('aria-expanded', ui.devStrip.classList.contains('is-open') ? 'true' : 'false');
+  setText(ui.devStripToggle, dev ? 'DEV' : 'Pilot');
+  ui.devStripToggle.setAttribute('aria-label', dev ? 'Dev sandbox shortcuts' : 'Pilot player name');
   ui.devUserForm.hidden = !devUsers;
   for (const element of [ui.devTurnAmount, ui.devAddTurns, ui.devPlaceN, ui.devRefill, ui.devPlace10, ui.devPlace50, ui.devPanelLink]) {
     element.hidden = !dev;
@@ -265,6 +342,7 @@ function signedOut(error) {
   const signedOutKey = SIGNED_OUT_STATUS[state.authMode];
   setStatus(missing && signedOutKey ? t(signedOutKey) : error.message);
   render();
+  markBootReady();
   if (state.authMode === 'dev-users' && !state.devUser) {
     ui.devUser.focus();
   } else if (state.authMode === 'oidc' && !state.signingIn) {
@@ -569,7 +647,8 @@ function renderProgression(boot, locked) {
   setText(ui.railPerfectValue, '!');
   const next = p.nextLevel;
   const fill = next ? Math.max(0, Math.min(1, p.lifetimeCharge / Math.max(1, next.lifetimeCharge))) : 1;
-  setText(ui.charge, formatAmount(p.charge));
+  setText(ui.charge, formatHudAmount(p.charge));
+  ui.chargeItem.dataset.tip = `Charge: spend on upgrades. The badge is your level. You have ${formatAmount(p.charge)}.`;
   setText(ui.chargeLabel, `Charge Lv ${p.level}`);
   setText(ui.hudLevel, String(p.level));
   ui.chargeItem.style.setProperty('--fill', String(fill));
@@ -840,8 +919,14 @@ function syncHud() {
     return;
   }
   const revealing = director && director.wallet.revealing;
-  setText(ui.coins, formatAmount(revealing ? director.wallet.value('Coins') : balance(boot.wallet, 'Coins')));
-  setText(ui.gems, formatAmount(revealing ? director.wallet.value('Gems') : balance(boot.wallet, 'Gems')));
+  const coins = revealing ? director.wallet.value('Coins') : balance(boot.wallet, 'Coins');
+  const gems = revealing ? director.wallet.value('Gems') : balance(boot.wallet, 'Gems');
+  setText(ui.coins, formatHudAmount(coins));
+  setText(ui.gems, formatHudAmount(gems));
+  if (!revealing) {
+    ui.coinsItem.dataset.tip = `Coins: earned by every TOPPLE. You have ${formatAmount(coins)}.`;
+    ui.gemsItem.dataset.tip = `Gems: rare rewards. You have ${formatAmount(gems)}.`;
+  }
 }
 
 // The running season's theme dresses the field (continuation spec 7); unknown ids render as the meadow.
@@ -858,7 +943,7 @@ function renderEvent(boot) {
   const event = boot && boot.event;
   ui.eventBanner.hidden = !event;
   if (event) {
-    ui.eventBanner.textContent = `${event.title} � ends ${new Date(event.endsAt).toLocaleString()}`;
+    ui.eventBanner.textContent = `${event.title} · ends ${new Date(event.endsAt).toLocaleString()}`;
   }
 }
 
@@ -877,7 +962,9 @@ function render() {
   }
   const sequence = boot.activeSequence;
   const locked = state.busy || state.pending !== null || state.playback !== null;
-  setText(ui.turns, `${boot.turnWallet.current} / ${boot.turnWallet.capacity}`);
+  setText(ui.turns, formatHudAmount(boot.turnWallet.current));
+  setText(ui.turnCapacity, formatHudAmount(boot.turnWallet.capacity));
+  ui.turnsItem.dataset.tip = `Turns: one per PLACE, they refill over time and on level-up. You have ${formatAmount(boot.turnWallet.current)} of ${formatAmount(boot.turnWallet.capacity)}.`;
   // The HUD meter (css/app.css) fills to the authoritative turn wallet.
   ui.turnsItem.style.setProperty('--fill', String(Math.max(0, Math.min(1, boot.turnWallet.current / Math.max(1, boot.turnWallet.capacity)))));
   syncHud();
@@ -938,6 +1025,11 @@ function applyBootstrap(boot, force) {
   if (!force && state.boot && boot.revision < state.boot.revision) {
     return;
   }
+  // A v14 sequence just consumed its last stone: the player moves to the line without a reload.
+  if (boot.core && boot.core.mode === 'line' && state.coreMode !== 'line') {
+    enterLineMode(boot).catch((error) => setStatus(`Could not load the line: ${error.message}`));
+    return;
+  }
   state.boot = boot;
   state.authMode = boot.session ? boot.session.authMode : 'local';
   state.clockOffsetMs = Date.parse(boot.serverTime) - Date.now();
@@ -946,6 +1038,18 @@ function applyBootstrap(boot, force) {
 
 async function refresh(force = false) {
   state.lastRefreshAt = Date.now();
+  if (state.coreMode === 'line' && lineMode) {
+    try {
+      await lineMode.refresh(force);
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) {
+        signedOut(error);
+        return;
+      }
+      setStatus(`Could not load the line: ${error.message}`);
+    }
+    return;
+  }
   try {
     applyBootstrap(await api.bootstrap(), force);
   } catch (error) {
@@ -1548,7 +1652,10 @@ ui.dismiss.addEventListener('click', () => {
 
 ui.summaryClose.addEventListener('click', () => ui.dialog.close());
 
-ui.devRefill.addEventListener('click', () => devShortcut('/api/v1/dev/player/refill', {},
+  ui.devStripToggle?.addEventListener('click', () => {
+    setDevDock(!ui.devStrip.classList.contains('is-open'));
+  });
+  ui.devRefill.addEventListener('click', () => devShortcut('/api/v1/dev/player/refill', {},
   (player) => `Dev: turns refilled to ${player.turnWallet.current} / ${player.turnWallet.capacity}.`));
 ui.devPlace10.addEventListener('click', () => devShortcut('/api/v1/dev/player/place-many', { count: 10 }, describePlaced));
 ui.devPlace50.addEventListener('click', () => devShortcut('/api/v1/dev/player/place-many', { count: 50 }, describePlaced));
@@ -1578,9 +1685,10 @@ ui.devUserForm.addEventListener('submit', (event) => {
     return;
   }
   stopAutoPlace('stopped');
-  setDevUser(name);
-  saveDevUser(name);
-  state.devUser = name;
+    setDevUser(name);
+    saveDevUser(name);
+    state.devUser = name;
+    setDevDock(false);
   state.boot = null;
   state.pending = null;
   hideRetry();
@@ -1631,7 +1739,9 @@ function restoreFocus() {
 
 for (const input of document.querySelectorAll('input[name="animation-mode"]')) {
   input.addEventListener('change', () => {
-    if (selectedMode() === 'Skip' && state.playback) {
+    prefs.mode = selectedMode();
+    savePrefs();
+    if (prefs.mode === 'Skip' && state.playback) {
       state.playback.skip();
     }
   });
@@ -1694,17 +1804,103 @@ features = createFeatures({
   refresh: (force) => refresh(force),
   setStatus,
 });
-render();
-refresh();
-offerInstall();
-registerPwa();
-startPresentation().catch((error) => {
-  // The game stays fully playable without animation; every result is shown in the summary.
-  console.error('Presentation unavailable.', error);
+async function enterLineMode(boot) {
+  if (state.coreMode === 'line' && lineMode) {
+    await lineMode.refresh(true);
+    return;
+  }
+  // Domino Rush 2.0 replaces the sequence console entirely; the legacy buttons and rails stay hidden.
+  state.coreMode = 'line';
+  state.boot = boot;
   director = null;
   renderer = null;
-  setStatus('Animations are unavailable in this browser; results are shown in the summary.');
+  document.body.classList.add('line-mode');
+  document.documentElement.classList.add('line-mode');
+  const stage = byId('line-stage');
+  if (stage) {
+    stage.hidden = false;
+  }
+  try {
+    const module = await import('./line/line-mode.js');
+    lineMode = module.startLine({
+      boot,
+      api,
+      features,
+      sheets,
+      onBoot: (next) => {
+        state.boot = next;
+        features.update(next);
+      },
+      intents: {
+        knock: (revision, bet) => lineKnockIntent(revision, bet),
+        attackStart: (revision, targetId, zoneId, revengeOf) => attackStartIntent(revision, targetId, zoneId, revengeOf),
+        attackSubmit: (revision, sessionId, tapMs) => attackSubmitIntent(revision, sessionId, tapMs),
+        towerUpgrade: (revision, zoneId) => towerUpgradeIntent(revision, zoneId),
+        towerRepair: (revision, zoneId) => towerRepairIntent(revision, zoneId),
+        towerCollect: (revision) => towerCollectIntent(revision),
+      },
+    });
+  } catch (error) {
+    console.error('Line presentation unavailable.', error);
+    setStatus('The line needs a browser with ES modules and canvas.');
+    flash('LINE UNAVAILABLE', 'error');
+  }
+  // The hidden legacy panels (Level, Cards, Settings) still render from the same committed boot; the line's Level button opens one.
+  render();
+  markBootReady();
+}
+
+async function startCore() {
+  if (bootGate.busy) {
+    return;
+  }
+  bootGate.busy = true;
+  let initial;
+  try {
+    initial = await api.bootstrap();
+  } catch (error) {
+    bootGate.busy = false;
+    if (error instanceof ApiError && error.status === 401) {
+      signedOut(error);
+      return;
+    }
+    setStatus(`Could not load the game state: ${error.message}`);
+    flash('OFFLINE', 'error');
+    showBootError(t('boot.error', { message: error.message }));
+    return;
+  }
+  bootGate.busy = false;
+
+  if (initial.core && initial.core.mode === 'line') {
+    await enterLineMode(initial);
+    markBootReady();
+    return;
+  }
+
+  applyBootstrap(initial, true);
+  render();
+  markBootReady();
+  await startPresentation().catch((error) => {
+    // The game stays fully playable without animation; every result is shown in the summary.
+    console.error('Presentation unavailable.', error);
+    director = null;
+    renderer = null;
+    setStatus('Animations are unavailable in this browser; results are shown in the summary.');
+  });
+}
+
+ui.bootRetry?.addEventListener('click', () => {
+  if (bootGate.busy) {
+    return;
+  }
+  resetBoot();
+  startCore();
 });
+
+loadFonts();
+startCore();
+offerInstall();
+registerPwa();
 
 
 

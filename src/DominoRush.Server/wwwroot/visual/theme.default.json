@@ -388,6 +388,51 @@
         { "component": "glow", "radius": 1.2, "intensity": 1, "lifeMs": 550 }
       ]
     },
+    "stone-echo": {
+      "label": "Echo +3",
+      "material": { "base": "#7c5cff", "light": "#d9c8ff", "dark": "#3b238f", "edge": "#1f1157", "rim": "#e6dcff", "finish": "magic", "pattern": "waves" },
+      "symbol": { "shape": "star", "color": "#f4efff", "accent": "#ffe98a", "layout": "double" },
+      "glow": "#c9b6ff",
+      "highlight": true,
+      "idle": [ { "component": "pulse", "color": "#c9b6ff", "periodMs": 2400, "intensity": 0.3 } ],
+      "place": [
+        { "component": "sparkle", "count": 8, "colors": [ "#f4efff", "#c9b6ff" ], "radius": 0.5, "size": 0.08, "lifeMs": 650 }
+      ],
+      "power": [
+        { "component": "burst", "shape": "star", "count": 18, "colors": [ "#c9b6ff", "#f4efff", "#7c5cff" ], "speed": 2.4, "gravity": 1.4, "size": 0.08, "lifeMs": 750, "additive": true },
+        { "component": "glow", "radius": 1.1, "intensity": 0.95, "lifeMs": 500 }
+      ]
+    },
+    "stone-bomb": {
+      "label": "Bomb",
+      "material": { "base": "#5b6578", "light": "#d5dbe8", "dark": "#272d3a", "edge": "#11151f", "rim": "#ffd27a", "finish": "matte", "pattern": "rivets" },
+      "symbol": { "shape": "flame", "color": "#ffe36e", "accent": "#ffb347", "layout": "double" },
+      "glow": "#ffd27a",
+      "highlight": true,
+      "idle": [ { "component": "shimmer", "periodMs": 4600 } ],
+      "place": [
+        { "component": "sparkle", "count": 8, "colors": [ "#ffd27a", "#ffe36e" ], "radius": 0.5, "size": 0.08, "lifeMs": 650 }
+      ],
+      "power": [
+        { "component": "burst", "shape": "spark", "count": 20, "colors": [ "#ffd27a", "#ff9d3c", "#ffe36e" ], "speed": 2.8, "gravity": 3.4, "size": 0.09, "lifeMs": 800, "additive": true },
+        { "component": "glow", "radius": 1.15, "intensity": 1, "lifeMs": 500 }
+      ]
+    },
+    "stone-skip": {
+      "label": "Skip",
+      "material": { "base": "#45c8e8", "light": "#c9f7ff", "dark": "#0f6a8a", "edge": "#06384a", "rim": "#e4fbff", "finish": "crystal", "pattern": "waves" },
+      "symbol": { "shape": "bolt", "color": "#f2fdff", "accent": "#0b4f66", "layout": "double" },
+      "glow": "#aef0ff",
+      "highlight": false,
+      "idle": [ { "component": "shimmer", "periodMs": 5000 } ],
+      "place": [
+        { "component": "sparkle", "count": 8, "colors": [ "#f2fdff", "#aef0ff" ], "radius": 0.5, "size": 0.08, "lifeMs": 650 }
+      ],
+      "power": [
+        { "component": "rays", "count": 8, "colors": [ "#f2fdff", "#aef0ff" ], "length": 1.1, "width": 0.05, "lifeMs": 650 },
+        { "component": "glow", "radius": 1, "intensity": 0.85, "lifeMs": 450 }
+      ]
+    },
     "default": {
       "label": "Stone",
       "material": { "base": "#c9d6df", "light": "#f4f8fb", "dark": "#7d8f9c", "edge": "#2f3b44", "rim": "#ffffff", "finish": "matte", "pattern": "none" },

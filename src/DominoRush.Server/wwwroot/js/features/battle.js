@@ -1,6 +1,7 @@
 // Battle screen (continuation spec 2-4): attack charges, shields, the PERFECT timing game, the result and the attack log.
 // The browser only sends intents and the elapsed time of the tap; the server judges the zone and pays the reward.
 import { el, formatNumber } from './registry.js';
+import { emptyState } from '../ui/art.js';
 
 const BAR = 10000;
 const ZONE_COLORS = { PERFECT: '#ffd23f', GREAT: '#5ad16a', GOOD: '#5bb8ff', MISS: '#e85d5d' };
@@ -315,7 +316,11 @@ export default {
       return item;
     }));
     if (battle.log.length === 0) {
-      log.append(el('li', { class: 'feature-note', text: 'No attacks yet.' }));
+      log.append(el('li', { class: 'state-li' }, [emptyState({
+        art: 'empty-chest',
+        title: 'No attacks yet',
+        text: 'Press Attack! when you have a charge; the result appears here.',
+      })]));
     }
   },
 

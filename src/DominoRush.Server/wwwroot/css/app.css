@@ -5,53 +5,53 @@
   /* The page is a light sky with paper panels, so native controls and scrollbars stay light too. */
   color-scheme: light;
 
-  /* Palette (style guide section 3) */
-  --sky-top: #1f86ea;
-  --sky-mid: #56b7ff;
+  /* Palette (style guide section 3): Golden Boardwalk v4, aliased from the --dr-* tokens. */
+  --sky-top: #23aaf5;
+  --sky-mid: #56c8ff;
   --sky-low: #c9efff;
-  --wood-light: #c98b4b;
-  --wood: #a9672e;
-  --wood-dark: #74411a;
-  --wood-ink: #3e1f08;
-  --paper-light: #fff6e3;
-  --paper: #f8e4c2;
-  --paper-edge: #e0b47c;
-  --leaf-light: #a6f26a;
-  --leaf: #5cc626;
-  --leaf-dark: #349111;
-  --leaf-ink: #175207;
-  --hero-light: #ffc04d;
-  --hero: #ff6b1f;
-  --hero-dark: #d93a0d;
-  --hero-ink: #6e1a00;
-  --sea-light: #9be2ff;
-  --sea: #2f9bff;
-  --sea-dark: #1663d6;
-  --sea-ink: #0b347f;
-  --royal-light: #c995ff;
-  --royal: #8a3cf0;
-  --royal-dark: #5b1db8;
-  --royal-ink: #2c0b66;
-  --candy-light: #ff9fd0;
-  --candy: #ff4fa3;
-  --candy-dark: #c91c7d;
-  --candy-ink: #6b0a41;
-  --gold-light: #fff3a8;
-  --gold: #ffcc33;
-  --gold-dark: #f39a00;
+  --wood-light: #f2b25a;
+  --wood: #c9781f;
+  --wood-dark: #7b3f0c;
+  --wood-ink: #3a1f08;
+  --paper-light: #fff9ea;
+  --paper: #ffeecd;
+  --paper-edge: #e3b572;
+  --leaf-light: #d6ffb8;
+  --leaf: #63dc55;
+  --leaf-dark: #198c36;
+  --leaf-ink: #0c4a1b;
+  --hero-light: #ff9a8a;
+  --hero: #ef443c;
+  --hero-dark: #a91a22;
+  --hero-ink: #5c0d13;
+  --sea-light: #a8efff;
+  --sea: #31b0f4;
+  --sea-dark: #0a5fa8;
+  --sea-ink: #083b62;
+  --royal-light: #e2c4ff;
+  --royal: #8f57ec;
+  --royal-dark: #4c219b;
+  --royal-ink: #2c115e;
+  --candy-light: #ffc4e1;
+  --candy: #f5579a;
+  --candy-dark: #a51b62;
+  --candy-ink: #5e0f38;
+  --gold-light: #fff8d6;
+  --gold: #ffd85a;
+  --gold-dark: #f5a81f;
   --gold-ink: #6b3a00;
-  --berry: #ef3b3b;
-  --berry-dark: #a81414;
+  --berry: #ef443c;
+  --berry-dark: #a91a22;
   --energy: #2ee6ff;
   --energy-dark: #0a9fc4;
-  --night: #163f9e;
-  --night-dark: #0c2463;
-  --ink: #3b2412;
-  --ink-soft: #7a5636;
+  --night: #102b50;
+  --night-dark: #0a1c38;
+  --ink: #3a1f08;
+  --ink-soft: #6b4420;
 
-  /* Type (style guide section 4): heavy faces that ship with Windows, then generic fallbacks. */
-  --font-display: "Segoe UI Black", "Arial Black", "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
-  --font-ui: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+  /* Type (style guide section 4): local OFL Lilita One and Sniglet, registered by js/fonts.js, then system faces. */
+  --font-display: "Lilita One", "Segoe UI Black", "Arial Black", "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-ui: "Sniglet", "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
 
   /* Semantic tokens shared with the lab, the dev panel and feature stylesheets. */
   --color-bg: var(--sky-mid);
@@ -876,6 +876,11 @@ button.close-x:active:not(:disabled) { box-shadow: 0 0 0 2px var(--berry-dark), 
 
 .settings .toggle, .settings .select { display: flex; align-items: center; gap: 0.45rem; font-weight: 800; }
 
+.settings-modes { display: flex; align-items: center; gap: 0.45rem; font-weight: 800; }
+
+/* The segmented control keeps its dark console face on the paper sheet, so the gold selection reads. */
+.settings-modes .modes { background: var(--night); }
+
 .settings select {
   padding: 0.3rem 0.6rem;
   font: 800 0.9rem var(--font-ui);
@@ -1007,10 +1012,12 @@ dialog::backdrop { background: radial-gradient(circle at 50% 40%, rgba(20, 60, 1
 }
 
 .toast-action {
-  min-height: 34px;
-  padding: 0.25rem 0.85rem 0.3rem;
-  font: 900 0.9rem var(--font-display);
-  color: var(--wood-ink);
+  min-height: 44px;
+  padding: 0.3rem 0.95rem 0.35rem;
+  font: 900 0.95rem var(--font-display);
+  color: #3a1d00;
+  -webkit-text-stroke: 0;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.7);
   background: var(--gold-light);
   border: 3px solid var(--gold-dark);
   border-radius: 999px;
@@ -1019,6 +1026,27 @@ dialog::backdrop { background: radial-gradient(circle at 50% 40%, rgba(20, 60, 1
 
 .toast-action:hover {
   background: var(--gold);
+}
+
+.toast-dismiss {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  font: 900 1.25rem/1 var(--font-ui);
+  color: inherit;
+  -webkit-text-stroke: 0;
+  text-shadow: none;
+  background: transparent;
+  border: 2px solid currentColor;
+  border-radius: 999px;
+  cursor: pointer;
+  opacity: 0.85;
+}
+
+.toast-dismiss:hover {
+  opacity: 1;
 }
 
 /* ---- Windows high contrast (forced-colors) -------------------------------------------------- */

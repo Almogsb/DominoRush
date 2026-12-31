@@ -1,6 +1,7 @@
 // Monthly adventure (continuation spec 6, 7): quests, reward track, login collection, completion and relic, leaderboard.
 // Draws only what the server committed (boot.meta.season and GET /api/v1/season/current); every claim is an intent.
 import { el, formatNumber } from './registry.js';
+import { emptyState, errorState, loadingState } from '../ui/art.js';
 
 const PERIODS = [
   ['Daily', 'Daily quests', 'dailyResetAt'],
@@ -114,7 +115,7 @@ function renderQuests(container, season, host, state) {
   }).filter(Boolean);
   list.replaceChildren(...groups);
   if (groups.length === 0) {
-    list.append(el('p', { class: 'feature-note', text: 'No quests in this configuration.' }));
+    list.append(emptyState({ art: 'empty-compass', title: 'No quests yet', text: 'No quests in this configuration.' }));
   }
 }
 
@@ -133,7 +134,7 @@ function renderCollection(container, season, host) {
   const box = container.querySelector('.season-collection');
   const collection = season.collection;
   if (!collection) {
-    box.replaceChildren(el('p', { class: 'feature-note', text: 'This season has no collection.' }));
+    box.replaceChildren(emptyState({ art: 'empty-chest', title: 'No collection', text: 'This season has no collection.' }));
     return;
   }
   box.replaceChildren(
@@ -170,7 +171,7 @@ function renderCompletion(container, season, host) {
   const relics = season.relics || [];
   parts.push(el('h4', { class: 'season-group-title', text: 'Your relics' }));
   parts.push(relics.length === 0
-    ? el('p', { class: 'feature-note', text: 'Complete a season to earn its relic. Relics are permanent and cosmetic only.' })
+    ? emptyState({ art: 'empty-chest', title: 'No relics yet', text: 'Complete a season to earn its relic. Relics are permanent and cosmetic only.' })
     : el('ul', { class: 'season-relics' }, relics.map((r) => el('li', { class: 'season-relic' }, [el('strong', { text: r.displayName }), el('span', { text: ` ${r.kind}, ${seasonName(r.seasonId)}` })]))));
   box.replaceChildren(...parts);
 }
@@ -178,7 +179,7 @@ function renderCompletion(container, season, host) {
 function renderLeaderboard(container, board) {
   const box = container.querySelector('.season-leaderboard');
   if (!board) {
-    box.replaceChildren(el('p', { class: 'feature-note', text: 'Loading the leaderboard\u2026' }));
+    box.replaceChildren(loadingState('Loading the leaderboard...', 'loading-medallion'));
     return;
   }
   const row = (entry) => el('tr', { class: entry.isYou ? 'is-you' : '' }, [
@@ -255,13 +256,21 @@ export default {
         node.textContent = remaining(node.dataset.target, state.serverNow());
       }
     }, COUNTDOWN_MS);
-    try {
-      const current = await host.read('/api/v1/season/current');
-      state.board = { seasonId: current.season.seasonId, leaderboard: current.leaderboard };
-      renderLeaderboard(container, current.leaderboard);
-    } catch (error) {
-      container.querySelector('.season-leaderboard').replaceChildren(el('p', { class: 'feature-note', text: `The leaderboard is not available: ${error.message}` }));
-    }
+    const loadLeaderboard = async () => {
+      const box = container.querySelector('.season-leaderboard');
+      box.replaceChildren(loadingState('Loading the leaderboard...', 'loading-medallion'));
+      try {
+        const current = await host.read('/api/v1/season/current');
+        state.board = { seasonId: current.season.seasonId, leaderboard: current.leaderboard };
+        renderLeaderboard(container, current.leaderboard);
+      } catch (error) {
+        box.replaceChildren(errorState(`The leaderboard is not available: ${error.message}`, {
+          title: 'Leaderboard unavailable',
+          onRetry: () => { loadLeaderboard(); },
+        }));
+      }
+    };
+    await loadLeaderboard();
   },
 
   closed(container) {

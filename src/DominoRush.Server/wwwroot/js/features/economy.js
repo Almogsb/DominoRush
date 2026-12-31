@@ -1,5 +1,6 @@
 // Gems screen (continuation spec 5): Gem packs and the newest currency transactions. Coins never become Gems.
 import { el, formatNumber } from './registry.js';
+import { emptyState } from '../ui/art.js';
 
 const REASONS = {
   Topple: 'TOPPLE',
@@ -54,7 +55,7 @@ export default {
       ]);
     }));
     if (economy.gemPacks.length === 0) {
-      packs.append(el('p', { class: 'feature-note', text: 'No Gem packs in this configuration.' }));
+      packs.append(emptyState({ art: 'empty-compass', title: 'No Gem packs', text: 'No Gem packs in this configuration.' }));
     }
 
     const list = container.querySelector('.ledger-list');
@@ -64,7 +65,11 @@ export default {
       el('span', { class: 'ledger-balance', text: `= ${formatNumber(t.balanceAfter)}` }),
     ])));
     if (economy.recent.length === 0) {
-      list.append(el('li', { class: 'feature-note', text: 'No changes yet: TOPPLE to earn Coins and Gems.' }));
+      list.append(el('li', { class: 'state-li' }, [emptyState({
+        art: 'empty-chest',
+        title: 'No wallet changes yet',
+        text: 'TOPPLE to earn Coins and Gems; every change appears here.',
+      })]));
     }
   },
 };

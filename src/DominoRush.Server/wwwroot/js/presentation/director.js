@@ -27,6 +27,18 @@ export function formatAmount(amount) {
   return String(amount).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 }
 
+// The four HUD pills are narrow, so a wallet past a million keeps a short suffix instead of
+// squeezing or cutting the number. Smaller amounts stay exact.
+export function formatHudAmount(amount) {
+  if (!Number.isFinite(amount) || Math.abs(amount) < 1_000_000) {
+    return formatAmount(amount);
+  }
+  const [suffix, size] = Math.abs(amount) >= 1_000_000_000 ? ['B', 1_000_000_000] : ['M', 1_000_000];
+  const value = amount / size;
+  const digits = Math.abs(value) >= 100 ? 0 : 1;
+  return `${value.toFixed(digits).replace(/\.0$/, '')}${suffix}`;
+}
+
 export class Director {
   /**
    * @param options.theme normalized theme (presentation/theme.js)

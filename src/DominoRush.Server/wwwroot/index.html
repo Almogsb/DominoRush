@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light">
-  <meta name="theme-color" content="#1f86ea">
+  <meta name="theme-color" content="#23aaf5">
   <meta name="description" content="Stack dominoes, topple them, and chase the rush. A one-thumb domino game.">
   <meta name="application-name" content="Domino Rush">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -36,9 +36,27 @@
   <link rel="stylesheet" href="/css/features/empire.css">
   <link rel="stylesheet" href="/css/features/season.css">
   <link rel="stylesheet" href="/css/layout.css">
+  <link rel="stylesheet" href="/css/theme-2.0.css">
+  <link rel="stylesheet" href="/css/line.css">
+  <link rel="stylesheet" href="/css/premium.css">
   <script type="module" src="/js/app.js" fetchpriority="high"></script>
 </head>
 <body class="game">
+  <div id="boot-screen" class="boot-screen" role="status" aria-live="polite">
+    <div class="boot-card">
+      <div class="boot-medallion" aria-hidden="true">
+        <svg class="boot-art"><use href="/visual/ui/art.svg#loading-medallion"></use></svg>
+      </div>
+      <p class="boot-wordmark" data-i18n="boot.title">Domino Rush</p>
+      <div class="boot-progress" aria-hidden="true"><span class="boot-progress-fill"></span></div>
+      <p id="boot-status" class="boot-status" data-i18n="boot.loading">Loading the board...</p>
+      <div id="boot-error" class="boot-error" role="alert" hidden>
+        <svg class="boot-error-art" aria-hidden="true"><use href="/visual/ui/art.svg#rocco-error"></use></svg>
+        <p id="boot-error-text"></p>
+        <button id="boot-retry" type="button" class="dr-btn dr-btn-green" data-i18n="boot.retry">Try again</button>
+      </div>
+    </div>
+  </div>
   <noscript>
     <p class="noscript" data-i18n="status.noScript">
       Domino Rush needs JavaScript to play. Turn it on in this browser and reload the page; nothing is lost.
@@ -50,14 +68,14 @@
     <div class="hud-item" id="hud-coins" data-tip="Coins: earned by every TOPPLE">
       <span class="hud-icon icon-coin" aria-hidden="true"></span>
       <span class="hud-text">
-        <span class="hud-label">Coins</span>
+        <span class="hud-label" data-i18n="hud.coins">Coins</span>
         <span class="hud-value" id="coins">0</span>
       </span>
     </div>
     <div class="hud-item" id="hud-gems" data-tip="Gems: rare rewards">
       <span class="hud-icon icon-gem" aria-hidden="true"></span>
       <span class="hud-text">
-        <span class="hud-label">Gems</span>
+        <span class="hud-label" data-i18n="hud.gems">Gems</span>
         <span class="hud-value" id="gems">0</span>
       </span>
     </div>
@@ -65,48 +83,212 @@
       <span class="hud-icon icon-charge" aria-hidden="true"></span>
       <span id="hud-level" class="hud-level" aria-hidden="true">1</span>
       <span class="hud-text">
-        <span class="hud-label" id="charge-label">Charge</span>
+        <span class="hud-label" id="charge-label" data-i18n="hud.charge">Charge</span>
         <span class="hud-value" id="charge">0</span>
       </span>
     </div>
     <div class="hud-item" id="hud-turns" data-tip="Turns: one per PLACE, they refill over time and on level-up">
       <span class="hud-icon icon-turn" aria-hidden="true"></span>
       <span class="hud-text">
-        <span class="hud-label">Turns</span>
+        <span class="hud-label" data-i18n="hud.turns">Turns</span>
         <span class="hud-value" id="turns">-</span>
-        <span class="hud-next"><span class="visually-hidden">next turn in</span> <span id="next-turn">-</span></span>
+        <span class="hud-next">of <span id="turn-capacity">-</span> <span aria-hidden="true">&middot;</span> <span class="visually-hidden">next turn in</span> <span id="next-turn">-</span></span>
       </span>
     </div>
   </header>
 
   <section id="dev-strip" class="dev-strip" aria-label="Dev sandbox shortcuts" hidden>
-    <strong id="dev-strip-title" class="dev-strip-title">DEV sandbox</strong>
-    <span id="dev-strip-note" class="dev-strip-note">Dev config and dev player only; the real game is untouched.</span>
-    <form id="dev-user-form" class="dev-user" hidden>
-      <label for="dev-user">Player</label>
-      <input id="dev-user" name="dev-user" type="text" maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="dev-user-hint" required>
-      <button id="dev-user-play" type="submit" class="secondary">Play as</button>
-      <span id="dev-user-hint" class="dev-strip-note">1-32 letters, digits, - or _. Each name is its own player, remembered in this tab.</span>
-    </form>
-    <label class="dev-amount" for="dev-turn-amount">Amount</label>
-    <input id="dev-turn-amount" class="dev-amount-input" type="number" min="1" max="10000" value="100" inputmode="numeric">
-    <button id="dev-add-turns" type="button" class="secondary">Add turns</button>
-    <button id="dev-place-n" type="button" class="secondary">Place N</button>
-    <button id="dev-refill" type="button" class="secondary">Refill turns</button>
-    <button id="dev-place-10" type="button" class="secondary">+10 stones</button>
-    <button id="dev-place-50" type="button" class="secondary">+50 stones</button>
-    <a id="dev-panel-link" class="dev-strip-link" href="/dev/">Odds and parameters</a>
+    <button id="dev-strip-toggle" type="button" class="dev-strip-toggle" aria-expanded="false" aria-controls="dev-strip-panel">DEV</button>
+    <div id="dev-strip-panel" class="dev-strip-panel">
+      <strong id="dev-strip-title" class="dev-strip-title" data-i18n="dev.title">DEV sandbox</strong>
+      <span id="dev-strip-note" class="dev-strip-note" data-i18n="dev.note">Dev config and dev player only; the real game is untouched.</span>
+      <form id="dev-user-form" class="dev-user" hidden>
+        <label for="dev-user" data-i18n="dev.player">Player</label>
+        <input id="dev-user" name="dev-user" type="text" maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="dev-user-hint" required>
+        <button id="dev-user-play" type="submit" class="secondary" data-i18n="dev.playAs">Play as</button>
+        <span id="dev-user-hint" class="dev-strip-note" data-i18n="dev.hint">1-32 letters, digits, - or _. Each name is its own player, remembered in this tab.</span>
+      </form>
+      <label class="dev-amount" for="dev-turn-amount" data-i18n="dev.amount">Amount</label>
+      <input id="dev-turn-amount" class="dev-amount-input" type="number" min="1" max="10000" value="100" inputmode="numeric">
+      <button id="dev-add-turns" type="button" class="secondary" data-i18n="dev.addTurns">Add turns</button>
+      <button id="dev-place-n" type="button" class="secondary" data-i18n="dev.placeN">Place N</button>
+      <button id="dev-refill" type="button" class="secondary" data-i18n="dev.refill">Refill turns</button>
+      <button id="dev-place-10" type="button" class="secondary" data-i18n="dev.place10">+10 stones</button>
+      <button id="dev-place-50" type="button" class="secondary" data-i18n="dev.place50">+50 stones</button>
+      <a id="dev-panel-link" class="dev-strip-link" href="/dev/" data-i18n="dev.oddsParams">Odds and parameters</a>
+    </div>
+  </section>
+
+  <!-- Domino Rush 2.0: the one-button endless line. It replaces the whole sequence console while core.mode is line. -->
+  <section id="line-stage" class="line-stage" aria-label="The endless domino line" hidden>
+    <canvas id="line-canvas" class="line-canvas" role="img" aria-label="A colorful first-person domino road"></canvas>
+
+    <div class="line-topbar">
+      <div class="line-wallet" aria-label="Wallet">
+        <div class="dr-pill dr-sheen">
+          <svg class="dr-icon" aria-hidden="true"><use href="/images/ui/icons.svg#coin"></use></svg>
+          <span id="line-coins-value">0</span>
+        </div>
+        <div class="dr-pill">
+          <svg class="dr-icon" aria-hidden="true"><use href="/images/ui/icons.svg#gem"></use></svg>
+          <span id="line-gems-value">0</span>
+        </div>
+      </div>
+      <div class="line-top-actions">
+        <button id="line-inbox-button" type="button" class="line-icon-button" aria-label="Inbox and notifications" hidden>
+          <svg class="dr-icon" aria-hidden="true"><use href="/images/ui/icons.svg#inbox"></use></svg>
+          <span class="line-nav-badge" aria-hidden="true" hidden></span>
+        </button>
+        <button id="line-settings-button" type="button" class="line-icon-button" aria-label="Settings">
+          <svg class="dr-icon" aria-hidden="true"><use href="/images/ui/icons.svg#settings"></use></svg>
+          <span class="line-nav-badge" aria-hidden="true" hidden></span>
+        </button>
+        <button id="line-level-button" type="button" class="line-level" aria-label="Level 1 and upgrades">
+          <svg class="dr-icon" aria-hidden="true"><use href="/images/ui/icons.svg#star"></use></svg>
+          <span id="line-level-value">1</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="line-hud" role="group" aria-label="Line status">
+      <div class="line-chip" id="line-streak-chip">
+        <span class="line-chip-icon" aria-hidden="true"><svg class="dr-icon" aria-hidden="true"><use href="/images/ui/icons.svg#flame"></use></svg></span>
+        <span class="line-chip-text">
+          <span class="line-chip-label" data-i18n="line.streak">Streak</span>
+          <span class="line-chip-value" id="line-streak-value">0</span>
+        </span>
+      </div>
+      <div class="line-chip line-chip-multiplier">
+        <span class="line-chip-icon" aria-hidden="true"><svg class="dr-icon" aria-hidden="true"><use href="/images/ui/icons.svg#sparkle"></use></svg></span>
+        <span class="line-chip-text">
+          <span class="line-chip-label" data-i18n="line.multiplier">Multiplier</span>
+          <span class="line-chip-value" id="line-multiplier-value">x1.00</span>
+        </span>
+      </div>
+      <div class="line-chip" id="line-token-chip">
+        <span class="line-chip-icon" aria-hidden="true"><svg class="dr-icon" aria-hidden="true"><use href="/images/ui/icons.svg#token"></use></svg></span>
+        <span class="line-chip-text">
+          <span class="line-chip-label" data-i18n="line.tokens">Tokens</span>
+          <span class="line-chip-value" id="line-token-value">0</span>
+        </span>
+      </div>
+      <div class="line-chip" id="line-shield-chip">
+        <span class="line-chip-icon" aria-hidden="true"><svg class="dr-icon" aria-hidden="true"><use href="/images/ui/icons.svg#shield"></use></svg></span>
+        <span class="line-chip-text">
+          <span class="line-chip-label" data-i18n="line.shields">Shields</span>
+          <span class="line-chip-value" id="line-shield-value">0</span>
+        </span>
+      </div>
+      <div class="line-chip" id="line-turns-chip">
+        <span class="line-chip-icon" aria-hidden="true"><svg class="dr-icon" aria-hidden="true"><use href="/images/ui/icons.svg#clock"></use></svg></span>
+        <span class="line-chip-text">
+          <span class="line-chip-label" data-i18n="line.turns">Turns</span>
+          <span class="line-chip-value" id="line-turns-value">0</span>
+        </span>
+      </div>
+    </div>
+
+    <button id="line-help-button" class="line-help" type="button" aria-label="How to play">
+      <svg class="dr-icon" aria-hidden="true"><use href="/images/ui/icons.svg#help"></use></svg>
+    </button>
+
+    <div class="rocco-dock">
+      <div id="rocco" class="rocco" data-outfit="explorer" aria-hidden="true"></div>
+      <div id="rocco-bubble" class="rocco-bubble" role="status" aria-live="polite"></div>
+    </div>
+
+    <div id="line-armed" class="line-armed" hidden data-i18n="line.armed">ATTACK ARMED</div>
+
+    <nav class="line-rail line-rail-right" aria-label="Tower and upgrades">
+      <button id="line-tower-button" type="button" class="line-rail-button">
+        <svg class="dr-icon" aria-hidden="true"><use href="/images/ui/icons.svg#tower"></use></svg>
+        <span class="line-rail-label" data-i18n="line.tower">Tower</span>
+        <span class="line-nav-badge" aria-hidden="true" hidden></span>
+      </button>
+      <button id="line-attack-button" type="button" class="line-rail-button">
+        <svg class="dr-icon" aria-hidden="true"><use href="/images/ui/icons.svg#attack"></use></svg>
+        <span class="line-rail-label" data-i18n="line.raid">Raid</span>
+        <span class="line-nav-badge" aria-hidden="true" hidden></span>
+      </button>
+      <button id="line-machine-button" type="button" class="line-rail-button">
+        <svg class="dr-icon" aria-hidden="true"><use href="/images/ui/icons.svg#upgrades"></use></svg>
+        <span class="line-rail-label" data-i18n="line.upgrades">Upgrades</span>
+        <span class="line-nav-badge" aria-hidden="true" hidden></span>
+      </button>
+      <button id="line-empire-button" type="button" class="line-rail-button">
+        <svg class="dr-icon" aria-hidden="true"><use href="/images/ui/icons.svg#empire"></use></svg>
+        <span class="line-rail-label" data-i18n="line.build">Build</span>
+        <span class="line-nav-badge" aria-hidden="true" hidden></span>
+      </button>
+    </nav>
+
+    <nav class="line-rail line-rail-left" aria-label="Rewards and events">
+      <button id="line-daily-button" type="button" class="line-rail-button">
+        <svg class="dr-icon" aria-hidden="true"><use href="/images/ui/icons.svg#gift"></use></svg>
+        <span class="line-rail-label" data-i18n="line.daily">Daily</span>
+        <span class="line-nav-badge" aria-hidden="true" hidden></span>
+      </button>
+      <button id="line-season-button" type="button" class="line-rail-button">
+        <svg class="dr-icon" aria-hidden="true"><use href="/images/ui/icons.svg#season"></use></svg>
+        <span class="line-rail-label" data-i18n="line.season">Season</span>
+        <span class="line-nav-badge" aria-hidden="true" hidden></span>
+      </button>
+      <button id="line-side-games-button" type="button" class="line-rail-button">
+        <svg class="dr-icon" aria-hidden="true"><use href="/images/ui/icons.svg#island"></use></svg>
+        <span class="line-rail-label" data-i18n="line.merge">Merge</span>
+        <span class="line-nav-badge" aria-hidden="true" hidden></span>
+      </button>
+      <button id="line-shop-button" type="button" class="line-rail-button">
+        <svg class="dr-icon" aria-hidden="true"><use href="/images/ui/icons.svg#shop"></use></svg>
+        <span class="line-rail-label" data-i18n="line.shop">Shop</span>
+        <span class="line-nav-badge" aria-hidden="true" hidden></span>
+      </button>
+    </nav>
+
+    <button id="strike-button" class="strike-button" type="button" aria-describedby="strike-hint">
+      <span class="strike-ring" aria-hidden="true"></span>
+      <span class="strike-face" aria-hidden="true">
+        <svg class="strike-icon" aria-hidden="true"><use href="/images/ui/icons.svg#tap"></use></svg>
+        <span id="strike-label" class="strike-label" data-i18n="strike.label">STRIKE</span>
+      </span>
+      <span id="strike-hint" class="visually-hidden" data-i18n="strike.hint">Press to strike the next stone. Hold to strike automatically.</span>
+    </button>
+    <button type="button" id="strike-multiplier" class="strike-multiplier" aria-label="Bet multiplier x1" data-i18n="strike.multiplier">x1</button>
+    <p id="line-status" class="line-status" role="status" aria-live="polite"></p>
+  </section>
+
+  <div id="line-fte" class="line-fte" hidden>
+    <section class="line-fte-card" role="dialog" aria-modal="true" aria-labelledby="line-fte-title">
+      <div id="line-fte-rocco" class="line-fte-rocco" aria-hidden="true"></div>
+      <h2 id="line-fte-title" class="line-fte-title" data-i18n="fte.title">Meet Rocco!</h2>
+      <p id="line-fte-text" class="line-fte-text" data-i18n="fte.intro">Rocco is your line buddy. He will show you the first three taps.</p>
+      <div id="line-fte-dots" class="line-fte-dots" aria-hidden="true"></div>
+      <div class="line-fte-actions">
+        <button id="line-fte-next" class="dr-btn dr-btn-green" type="button" data-i18n="fte.next">Next</button>
+        <button id="line-fte-skip" class="line-fte-skip" type="button" data-i18n="fte.skip">Skip</button>
+      </div>
+    </section>
+  </div>
+
+  <section id="line-page" class="line-page" aria-labelledby="line-page-title" hidden>
+    <header class="line-page-head">
+      <button id="line-page-back" class="line-page-back" type="button" aria-label="Back to the line">
+        <svg class="dr-icon" aria-hidden="true"><use href="/images/ui/icons.svg#back"></use></svg>
+      </button>
+      <h2 id="line-page-title" class="line-page-title"></h2>
+      <div id="line-page-actions" class="line-page-actions"></div>
+    </header>
+    <div id="line-page-body" class="line-page-body"></div>
   </section>
 
   <main class="stage">
-    <section class="track-panel" aria-labelledby="track-title">
-      <h1 id="track-title" class="visually-hidden">Domino track</h1>
+    <section class="track-panel" aria-labelledby="track-title">      <h1 id="track-title" class="visually-hidden">Domino track</h1>
       <canvas id="track" class="track" width="960" height="320" role="img" aria-label="Domino sequence"></canvas>
       <div id="sequence-panel" class="sequence-panel">
         <div class="sequence-head">
           <button id="sequence-toggle" class="sequence-toggle" type="button" aria-expanded="false" aria-controls="sequence-pop" disabled>
             <span class="sequence-chevron" aria-hidden="true"></span>
-            <span>All stones</span>
+            <span data-i18n="sequence.allStones">All stones</span>
             <span id="sequence-count" class="sequence-count">0</span>
           </button>
           <ul id="sequence-types" class="sequence-types" aria-label="Placed stones by type"></ul>
@@ -124,22 +306,24 @@
       <p id="sequence-caption" class="caption visually-hidden"></p>
     </section>
 
+    </section>
+
     <!-- Left rail: the game's own panels. Each opens a sheet over the game. -->
     <nav id="game-rail" class="rail rail-left" aria-label="Game panels">
       <button id="rail-level" type="button" class="rail-button rail-level" data-panel="panel-level" data-tip="Level road: what the next levels give" hidden>
-        <span class="rail-glyph" aria-hidden="true"></span><span id="rail-level-value" class="rail-badge">1</span><span class="rail-label">Level</span>
+        <span class="rail-glyph" aria-hidden="true"></span><span id="rail-level-value" class="rail-badge">1</span><span class="rail-label" data-i18n="rail.level">Level</span>
       </button>
       <button id="rail-cards" type="button" class="rail-button rail-cards" data-panel="panel-cards" data-tip="Legacy cards: bonuses in your 3 slots" hidden>
-        <span class="rail-glyph" aria-hidden="true"></span><span id="rail-cards-value" class="rail-badge" hidden></span><span class="rail-label">Cards</span>
+        <span class="rail-glyph" aria-hidden="true"></span><span id="rail-cards-value" class="rail-badge" hidden></span><span class="rail-label" data-i18n="rail.cards">Cards</span>
       </button>
       <button id="rail-perfect" type="button" class="rail-button rail-perfect" data-panel="panel-perfect" data-tip="Perfect target: meet it, then TOPPLE for a bonus" hidden>
-        <span class="rail-glyph" aria-hidden="true"></span><span id="rail-perfect-value" class="rail-badge" hidden></span><span class="rail-label">Perfect</span>
+        <span class="rail-glyph" aria-hidden="true"></span><span id="rail-perfect-value" class="rail-badge" hidden></span><span class="rail-label" data-i18n="rail.perfect">Perfect</span>
       </button>
       <button id="rail-preview" type="button" class="rail-button rail-preview" data-panel="panel-preview" data-tip="What a TOPPLE now would pay">
-        <span class="rail-glyph" aria-hidden="true"></span><span class="rail-label">Bonus</span>
+        <span class="rail-glyph" aria-hidden="true"></span><span class="rail-label" data-i18n="rail.bonus">Bonus</span>
       </button>
       <button id="rail-settings" type="button" class="rail-button rail-settings" data-panel="panel-settings" data-tip="Sound, graphics and speed">
-        <span class="rail-glyph" aria-hidden="true"></span><span class="rail-label">Settings</span>
+        <span class="rail-glyph" aria-hidden="true"></span><span class="rail-label" data-i18n="rail.settings">Settings</span>
       </button>
     </nav>
 
@@ -150,8 +334,8 @@
   <div class="console">
     <div id="retry-bar" class="retry-bar" role="alert" hidden>
       <span id="retry-message"></span>
-      <button id="retry-button" type="button">Retry</button>
-      <button id="dismiss-button" type="button" class="secondary">Dismiss</button>
+      <button id="retry-button" type="button" data-i18n="console.retry">Retry</button>
+      <button id="dismiss-button" type="button" class="secondary" data-i18n="console.dismiss">Dismiss</button>
     </div>
 
     <p id="status" class="status" role="status" aria-live="polite"></p>
@@ -159,14 +343,8 @@
     <div id="flash" class="flash" aria-hidden="true" hidden></div>
 
     <section class="controls" aria-label="Actions">
-      <button id="place-button" class="primary place" type="button" aria-describedby="place-description"><span id="place-label" class="place-label">PLACE</span><span id="place-hint" class="place-hint" aria-hidden="true">HOLD = AUTO</span><span id="place-description" class="visually-hidden">Press to place one stone. Hold to place automatically.</span></button>
-      <button id="topple-button" class="primary topple" type="button">TOPPLE</button>
-      <fieldset class="modes" data-tip="Topple animation: normal, fast or skip. Results are the same">
-        <legend class="visually-hidden">Animation</legend>
-        <label><input type="radio" name="animation-mode" value="Normal" aria-label="Normal" checked><span class="mode-normal"></span></label>
-        <label><input type="radio" name="animation-mode" value="Fast" aria-label="Fast"><span class="mode-fast"></span></label>
-        <label><input type="radio" name="animation-mode" value="Skip" aria-label="Skip"><span class="mode-skip"></span></label>
-      </fieldset>
+      <button id="place-button" class="primary place" type="button" aria-describedby="place-description"><span id="place-label" class="place-label" data-i18n="console.place">PLACE</span><span id="place-hint" class="place-hint" aria-hidden="true" data-i18n="console.holdAuto">HOLD = AUTO</span><span id="place-description" class="visually-hidden" data-i18n="console.placeDesc">Press to place one stone. Hold to place automatically.</span></button>
+      <button id="topple-button" class="primary topple" type="button" data-i18n="console.topple">TOPPLE</button>
     </section>
   </div>
 
@@ -175,12 +353,12 @@
     <section id="panel-sheet" class="feature-sheet panel-sheet" role="dialog" aria-modal="true" aria-labelledby="panel-sheet-title">
       <header class="feature-sheet-head">
         <h2 id="panel-sheet-title" class="feature-title"></h2>
-        <button id="panel-close" type="button" class="close-x" aria-label="Close"></button>
+        <button id="panel-close" type="button" class="close-x close-icon-button" aria-label="Close"><svg class="dr-icon close-icon" aria-hidden="true"><use href="/images/ui/icons.svg#close"></use></svg></button>
       </header>
       <div class="feature-body panel-body">
         <section id="panel-level" class="panel-screen" aria-labelledby="progress-title" data-title="Level" hidden>
           <div id="progress-panel" class="progress-panel" hidden>
-            <h3 id="progress-title" class="visually-hidden">Level and upgrades</h3>
+            <h3 id="progress-title" class="visually-hidden" data-i18n="panel.levelAndUpgrades">Level and upgrades</h3>
             <div class="progress-grid">
               <div class="preview-card progress-card level-card">
                 <h3>Level <span id="level-value" class="level-badge">1</span></h3>
@@ -193,7 +371,7 @@
               <div class="preview-card progress-card upgrade-card">
                 <h3>Turn capacity <span id="capacity-value" class="level-badge">30</span></h3>
                 <p id="upgrade-note" class="progress-note"></p>
-                <button id="upgrade-button" class="primary small" type="button" disabled>Upgrade</button>
+                <button id="upgrade-button" class="primary small" type="button" disabled data-i18n="panel.upgrade">Upgrade</button>
               </div>
             </div>
           </div>
@@ -202,13 +380,13 @@
         <section id="panel-perfect" class="panel-screen" aria-labelledby="perfect-title" data-title="Perfect Topple" hidden>
           <div class="progress-grid">
             <div class="preview-card progress-card perfect-card">
-              <h3 id="perfect-title">Perfect Topple</h3>
+              <h3 id="perfect-title" data-i18n="panel.perfectTopple">Perfect Topple</h3>
               <p id="perfect-target" class="perfect-target"></p>
               <p id="perfect-progress" class="progress-note"></p>
               <p id="perfect-reward" class="progress-note"></p>
             </div>
             <div class="preview-card progress-card frozen-card" id="frozen-card" hidden>
-              <h3>Freeze bank</h3>
+              <h3 data-i18n="panel.freezeBank">Freeze bank</h3>
               <p id="frozen-note" class="progress-note"></p>
             </div>
           </div>
@@ -216,58 +394,67 @@
 
         <section id="panel-cards" class="panel-screen" aria-labelledby="cards-title" data-title="Legacy cards" hidden>
           <div class="legacy-area" id="legacy-area" hidden>
-            <h3 id="cards-title" class="visually-hidden">Legacy cards</h3>
+            <h3 id="cards-title" class="visually-hidden" data-i18n="panel.legacyCards">Legacy cards</h3>
             <ul class="cards-help">
-              <li>Cards work only in your slots.</li>
-              <li>Legacy stones (5+ stone TOPPLE) give cards.</li>
-              <li>Copies level a card up, without end.</li>
+              <li data-i18n="panel.cardsHelp1">Cards work only in your slots.</li>
+              <li data-i18n="panel.cardsHelp2">Legacy stones (5+ stone TOPPLE) give cards.</li>
+              <li data-i18n="panel.cardsHelp3">Copies level a card up, without end.</li>
             </ul>
-            <h3 id="loadout-title">Slots</h3>
+            <h3 id="loadout-title" data-i18n="panel.slots">Slots</h3>
             <p id="loadout-note" class="progress-note"></p>
             <ul id="loadout-slots" class="loadout-slots" aria-labelledby="loadout-title"></ul>
-            <h3 id="inventory-title">Your cards</h3>
+            <h3 id="inventory-title" data-i18n="panel.yourCards">Your cards</h3>
             <ul id="legacy-inventory" class="legacy-inventory" aria-labelledby="inventory-title"></ul>
           </div>
         </section>
 
         <section id="panel-preview" class="panel-screen" aria-labelledby="preview-title" data-title="Sequence bonus" hidden>
-          <h3 id="preview-title" class="visually-hidden">Sequence preview</h3>
+          <h3 id="preview-title" class="visually-hidden" data-i18n="panel.sequencePreview">Sequence preview</h3>
           <div class="preview-columns">
             <div class="preview-card">
-              <h3>Guaranteed</h3>
+              <h3 data-i18n="panel.guaranteed">Guaranteed</h3>
               <ul id="preview-guaranteed" class="reward-list"></ul>
             </div>
             <div class="preview-card possible-card">
-              <h3>Possible bonus</h3>
+              <h3 data-i18n="panel.possibleBonus">Possible bonus</h3>
               <ul id="preview-possible" class="reward-list"></ul>
             </div>
           </div>
         </section>
 
         <section id="panel-settings" class="panel-screen settings" aria-label="Presentation settings" data-title="Settings" hidden>
-          <label class="toggle"><input type="checkbox" id="sound-toggle"><span>Sound effects</span></label>
+          <label class="toggle"><input type="checkbox" id="sound-toggle"><span data-i18n="panel.sound">Sound effects</span></label>
           <label class="select">
-            <span>Graphics</span>
+            <span data-i18n="panel.graphics">Graphics</span>
             <select id="quality-select">
-              <option value="auto">Auto</option>
-              <option value="high">High</option>
-              <option value="medium">Medium</option>
-              <option value="low">Low</option>
+              <option value="auto" data-i18n="panel.qualityAuto">Auto</option>
+              <option value="high" data-i18n="panel.qualityHigh">High</option>
+              <option value="medium" data-i18n="panel.qualityMedium">Medium</option>
+              <option value="low" data-i18n="panel.qualityLow">Low</option>
             </select>
           </label>
+          <div class="settings-modes">
+            <span data-i18n="panel.animation">Animation</span>
+            <fieldset class="modes" data-tip="Topple animation: normal, fast or skip. Results are the same">
+              <legend class="visually-hidden" data-i18n="panel.animation">Animation</legend>
+              <label><input type="radio" name="animation-mode" value="Normal" aria-label="Normal" checked><span class="mode-normal"></span></label>
+              <label><input type="radio" name="animation-mode" value="Fast" aria-label="Fast"><span class="mode-fast"></span></label>
+              <label><input type="radio" name="animation-mode" value="Skip" aria-label="Skip"><span class="mode-skip"></span></label>
+            </fieldset>
+          </div>
           <span id="session-note" class="settings-note session-note" hidden></span>
-          <span class="settings-note">Settings never change results.</span>
+          <span class="settings-note" data-i18n="panel.settingsNeverChange">Settings never change results.</span>
         </section>
       </div>
     </section>
   </div>
 
   <dialog id="summary-dialog" aria-labelledby="summary-title">
-    <form method="dialog" class="dialog-close"><button type="submit" class="close-x" aria-label="Close"></button></form>
-    <h2 id="summary-title">Topple summary</h2>
+    <form method="dialog" class="dialog-close"><button type="submit" class="close-x close-icon-button" aria-label="Close"><svg class="dr-icon close-icon" aria-hidden="true"><use href="/images/ui/icons.svg#close"></use></svg></button></form>
+    <h2 id="summary-title" data-i18n="dialog.toppleSummary">Topple summary</h2>
     <div id="summary-body"></div>
     <div class="dialog-actions">
-      <button id="summary-close" type="button" class="primary small" autofocus>Continue</button>
+      <button id="summary-close" type="button" class="primary small" autofocus data-i18n="dialog.continue">Continue</button>
     </div>
   </dialog>
 
@@ -275,7 +462,7 @@
     <section id="feature-sheet" class="feature-sheet" role="dialog" aria-modal="true" aria-labelledby="feature-title">
       <header class="feature-sheet-head">
         <h2 id="feature-title" class="feature-title"></h2>
-        <button id="feature-close" type="button" class="close-x" aria-label="Close"></button>
+        <button id="feature-close" type="button" class="close-x close-icon-button" aria-label="Close"><svg class="dr-icon close-icon" aria-hidden="true"><use href="/images/ui/icons.svg#close"></use></svg></button>
       </header>
       <div id="feature-body" class="feature-body"></div>
     </section>

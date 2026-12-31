@@ -76,3 +76,59 @@ body.offline {
     color: CanvasText;
   }
 }
+
+/* Golden Boardwalk offline polish: the same card, gold frame and Rocco companion as the boot error. */
+body.offline {
+  background:
+    radial-gradient(circle at 50% 12%, rgba(255, 248, 214, 0.5), transparent 46%),
+    linear-gradient(180deg, var(--dr-sky-1) 0%, var(--dr-sky-2) 48%, var(--dr-sky-3) 100%);
+}
+
+.offline-brand {
+  font-family: var(--dr-font-display);
+  color: var(--dr-gold-1);
+  -webkit-text-stroke: 5px var(--dr-ink);
+  paint-order: stroke fill;
+  text-shadow: 0 4px 0 rgba(122, 60, 0, 0.45);
+}
+
+.offline-card {
+  border: 4px solid var(--dr-gold-4);
+  border-radius: var(--dr-radius-card);
+  background:
+    radial-gradient(circle at 18% 0%, rgba(255, 255, 255, 0.95), transparent 55%),
+    linear-gradient(180deg, var(--dr-cream) 0%, var(--dr-cream-2) 100%);
+  box-shadow: 0 10px 0 rgba(100, 48, 0, 0.5), 0 24px 46px rgba(5, 35, 70, 0.38), inset 0 3px 0 #fff;
+}
+
+.offline-art {
+  width: 7rem;
+  height: 7rem;
+  display: block;
+  margin: 0 auto 0.2rem;
+}
+
+.offline-title {
+  margin: 0 0 0.4rem;
+  font-family: var(--dr-font-display);
+  font-size: clamp(1.4rem, 6vw, 1.8rem);
+  color: var(--dr-ink);
+}
+
+.offline-note {
+  color: var(--dr-ink-soft);
+  font-family: var(--dr-font-body);
+  font-weight: 700;
+}
+
+.offline-status {
+  color: var(--dr-ink-soft);
+  font-family: var(--dr-font-body);
+  font-weight: 700;
+}
+
+#offline-retry {
+  min-height: 2.9rem;
+  border-radius: var(--dr-radius-button);
+  font-family: var(--dr-font-display);
+}

@@ -10,12 +10,15 @@ import daily from './daily.js';
 import notifications from './notifications.js';
 import economy from './economy.js';
 import sideGames from './side-games.js';
+import { icon } from '../ui/art.js';
 
 const FEATURES = [battle, machine, empire, season, daily, notifications, economy, sideGames];
+const TOAST_ICONS = { success: 'check', error: 'warning', info: 'sparkle' };
 
 // A lost answer is retried with the same key and body, so the server applies the intent at most once.
 const RETRY_DELAYS_MS = [400, 1200];
-const TOAST_MS = 4200;
+const TOAST_MS = 2600;
+const TOAST_FADE_MS = 180;
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -36,13 +39,25 @@ export function createFeatures({ api, ApiError, newKey, getBoot, refresh, setSta
     setStatus,
     newKey,
 
-    /** Short message over the game; never the only place a result is shown. */
-    toast(text, kind = 'info') {
+    /** Short, non-blocking message; never the only place a result is shown. */
+    toast(text, kind = 'info', iconId = null) {
+      if (!toasts) {
+        return;
+      }
+      while (toasts.children.length >= 2) {
+        toasts.firstElementChild.remove();
+      }
       const item = document.createElement('div');
       item.className = `toast toast-${kind}`;
-      item.textContent = text;
+      item.append(icon(iconId || TOAST_ICONS[kind] || 'sparkle', 'dr-icon'));
+      const label = document.createElement('span');
+      label.textContent = text;
+      item.append(label);
       toasts.append(item);
-      setTimeout(() => item.remove(), TOAST_MS);
+      setTimeout(() => {
+        item.classList.add('toast-out');
+        setTimeout(() => item.remove(), TOAST_FADE_MS);
+      }, TOAST_MS);
     },
 
     open,
@@ -128,6 +143,7 @@ export function createFeatures({ api, ApiError, newKey, getBoot, refresh, setSta
       other.button.classList.toggle('active', other === entry);
     }
     title.textContent = entry.feature.title;
+    layer.dataset.feature = id;
     layer.hidden = false;
     const boot = getBoot();
     if (boot) {
@@ -149,6 +165,7 @@ export function createFeatures({ api, ApiError, newKey, getBoot, refresh, setSta
     }
     openId = null;
     layer.hidden = true;
+    delete layer.dataset.feature;
     for (const other of entries.values()) {
       other.button.classList.remove('active');
     }
@@ -185,7 +202,7 @@ export function createFeatures({ api, ApiError, newKey, getBoot, refresh, setSta
     nav.hidden = !any;
   }
 
-  return { update, host, isOpen: () => openId !== null };
+  return { update, host, isOpen: () => openId !== null, open };
 }
 
 /** Small DOM helper shared by the feature modules. */

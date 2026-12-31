@@ -2,6 +2,7 @@
 // The server queues messages (caps and quiet hours apply there); this module lists them, announces new unread ones
 // with a toast (never the silent quiet-hours ones), marks them read through intents, and runs a gentle break reminder.
 import { el, formatNumber } from './registry.js';
+import { emptyState } from '../ui/art.js';
 
 const READ_PATH = '/api/v1/notifications/read';
 const MAX_TOASTS_PER_RENDER = 2;
@@ -170,7 +171,11 @@ export default {
       return el('li', { class: `inbox-item${item.read ? ' inbox-read-item' : ' inbox-unread'}` }, children);
     }));
     if (view.items.length === 0) {
-      list.append(el('li', { class: 'feature-note inbox-empty', text: 'No messages yet.' }));
+      list.append(el('li', { class: 'state-li' }, [emptyState({
+        art: 'empty-chest',
+        title: 'Inbox is empty',
+        text: 'Gift, quest and event messages will wait for you here.',
+      })]));
     }
   },
 };

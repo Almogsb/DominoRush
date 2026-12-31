@@ -3,7 +3,7 @@
 // Every spec drives the presentation with a deterministic clock; none depends on display timing.
 
 import { CueKind, PresentationError, buildPlaceCue, buildToppleScript, deepFreeze, speedFor } from '/js/presentation/cues.js';
-import { Director } from '/js/presentation/director.js';
+import { Director, formatHudAmount } from '/js/presentation/director.js';
 import { componentNames } from '/js/presentation/effects.js';
 import { normalizeTheme, presetFor } from '/js/presentation/theme.js';
 import { QualityController } from '/js/presentation/quality.js';
@@ -169,6 +169,14 @@ async function main() {
       check(known.has(component), `${where} uses unknown component ${component}`);
     }
     check(Object.isFrozen(theme) && Object.isFrozen(theme.presets['stone-gold'].power), 'the normalized theme is frozen');
+  });
+
+  spec('JS-HUD-01', 'HUD amounts stay short enough for four pills: exact below a million, compact above', () => {
+    equal('999,999', formatHudAmount(999_999), 'a six-digit amount stays exact');
+    equal('1M', formatHudAmount(1_000_000), 'a round million drops the fraction');
+    equal('1.2M', formatHudAmount(1_234_567), 'a fractional million keeps one digit');
+    equal('123M', formatHudAmount(123_456_789), 'three digits drop the fraction');
+    equal('1.2B', formatHudAmount(1_234_567_890), 'billions use their own suffix');
   });
 
   spec('JS-THEME-02', 'Unknown stone types get a distinguishable fallback; invalid theme values are clamped or dropped', () => {
