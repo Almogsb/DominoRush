@@ -1,5 +1,9 @@
 ﻿# Domino Rush
 
+Two games live here: the **Unity game** (Tumble Kingdoms, `unity/`, start with [unity/README.md](unity/README.md)) and the
+**web game with its .NET server** (`src/`, described below). Rules, commands and checks for contributors and coding
+agents are in [AGENTS.md](AGENTS.md).
+
 ## Play the 2.0 build & topple preview
 
 The new core is server-authoritative build & topple. With any local server running, open
@@ -13,7 +17,7 @@ Offline, dependency-free prototype of the Domino Rush PLACE / TOPPLE loop: Phase
 ## Read order
 
 1. `COPILOT_BUILD_SPEC_HE.md`: product, game rules, architecture, security and acceptance criteria.
-2. `.github/copilot-instructions.md`: permanent coding guardrails.
+2. `AGENTS.md`: rules, commands and checks for every contributor and agent.
 3. `LICENSE_AND_APPROVALS.md`: mandatory approval gate and the dependency inventory.
 4. `TASKS.md`: phased backlog.
 5. `docs/DECISIONS_AND_ASSUMPTIONS.md`: decided, configurable and deferred items.
