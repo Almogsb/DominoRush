@@ -2,6 +2,7 @@
 // Each feature module draws its own screen from the bootstrap and sends intents through the host below; the server
 // decides every result. A module exports { id, title, available(boot), badge?(boot), mount(el, host), update(el, boot, host) }.
 
+import { submitWithRetry } from '../api.js';
 import battle from './battle.js';
 import machine from './machine.js';
 import empire from './empire.js';
@@ -15,12 +16,8 @@ import { icon } from '../ui/art.js';
 const FEATURES = [battle, machine, empire, season, daily, notifications, economy, sideGames];
 const TOAST_ICONS = { success: 'check', error: 'warning', info: 'sparkle' };
 
-// A lost answer is retried with the same key and body, so the server applies the intent at most once.
-const RETRY_DELAYS_MS = [400, 1200];
 const TOAST_MS = 2600;
 const TOAST_FADE_MS = 180;
-
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export function createFeatures({ api, ApiError, newKey, getBoot, refresh, setStatus }) {
   const nav = document.getElementById('feature-nav');
@@ -74,21 +71,15 @@ export function createFeatures({ api, ApiError, newKey, getBoot, refresh, setSta
       }
       const key = newKey();
       const requestBody = { expectedRevision: boot.revision, ...payload };
-      for (let attempt = 0; ; attempt++) {
-        try {
-          const result = await api.submit({ kind: 'meta', path, key, body: requestBody });
+      try {
+        const result = await submitWithRetry(api, { kind: 'meta', path, key, body: requestBody });
+        await refresh(true);
+        return result;
+      } catch (error) {
+        if (error instanceof ApiError && (error.status === 409 || error.status === 422)) {
           await refresh(true);
-          return result;
-        } catch (error) {
-          if (error instanceof ApiError && error.retryable && attempt < RETRY_DELAYS_MS.length) {
-            await sleep(RETRY_DELAYS_MS[attempt]);
-            continue;
-          }
-          if (error instanceof ApiError && (error.status === 409 || error.status === 422)) {
-            await refresh(true);
-          }
-          throw error;
         }
+        throw error;
       }
     },
 

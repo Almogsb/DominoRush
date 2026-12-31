@@ -1,5 +1,6 @@
 ﻿// Full-screen Raid page: pick a real rival, pick a tower zone, then strike when the comet crosses the golden ring.
 // The server judges the elapsed tap; this module only sends the tap time and presents the committed result.
+import { submitWithRetry } from '../api.js';
 import { lineEl as el } from './line-page.js';
 import { createRaidScene } from './attack-scene.js';
 import { errorState, emptyState, icon, loadingState } from '../ui/art.js';
@@ -315,7 +316,7 @@ export function createAttackPage({ page, api, intents, host }) {
     panel.append(zones);
   }
 
-  async function startAttack(rival, zoneId) {
+  async function startAttack(rival, zoneId, intent = intents.start(host.getRevision(), rival.targetId, zoneId, rival.revengeOf ?? undefined)) {
     if (busy) return;
     busy = true;
     currentZone = zoneId;
@@ -323,7 +324,7 @@ export function createAttackPage({ page, api, intents, host }) {
     for (const button of shell.panel.querySelectorAll('button')) button.disabled = true;
     shell.panel.append(el('p', 'raid-wait', 'Arming the raid...'));
     try {
-      const result = await api.submit(intents.start(host.getRevision(), rival.targetId, zoneId, rival.revengeOf ?? undefined));
+      const result = await submitWithRetry(api, intent);
       host.setRevision(result.revision);
       host.setCharges?.(result.chargesLeft, result.session);
       host.setActiveSession?.(result.session);
@@ -332,7 +333,8 @@ export function createAttackPage({ page, api, intents, host }) {
       beginTiming(result.session, rival.displayName, zoneId, performance.now());
     } catch (error) {
       busy = false;
-      renderError(error.message || 'The raid could not start.', () => loadRivals(generation));
+      // Without an answer the raid may already have started, so the retry resends the same intent.
+      renderError(error.message || 'The raid could not start.', () => (error?.retryable ? startAttack(rival, zoneId, intent) : loadRivals(generation)));
     }
   }
 
@@ -429,13 +431,13 @@ export function createAttackPage({ page, api, intents, host }) {
     submitSession(timing.session, tapMs, timing);
   }
 
-  async function submitSession(session, tapMs, timingRef) {
+  async function submitSession(session, tapMs, timingRef, intent = intents.submit(host.getRevision(), session.sessionId, tapMs)) {
     const myTiming = timingRef;
     const token = generation;
     if (!shell) return;
     busy = true;
     try {
-      const response = await api.submit(intents.submit(host.getRevision(), session.sessionId, tapMs));
+      const response = await submitWithRetry(api, intent);
       if (token !== generation || !page.isOpen()) return;
       host.setRevision(response.revision);
       host.applyWallet(response.wallet);
@@ -462,6 +464,11 @@ export function createAttackPage({ page, api, intents, host }) {
       }
       timing = null;
       busy = false;
+      if (error?.retryable) {
+        // Without an answer the strike may already count, so the session stays and the retry resends the same intent.
+        renderError(error.message, () => submitSession(session, tapMs, null, intent));
+        return;
+      }
       host.setActiveSession?.(null);
       renderError(error.message || 'The attack was refused.', () => loadRivals(generation));
     }

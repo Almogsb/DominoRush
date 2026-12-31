@@ -1,4 +1,5 @@
 // Full-screen Tower page: a growing procedural tower, zone cards, and only the actions that make sense right now.
+import { submitWithRetry } from '../api.js';
 import { lineEl as el } from './line-page.js';
 import { createTowerScene } from './tower-scene.js';
 import { icon, errorState, loadingState, setBusy } from '../ui/art.js';
@@ -226,7 +227,7 @@ export function createTowerPage({ page, api, intents, host }) {
         : kind === 'repair'
           ? intents.repair(host.getRevision(), zoneId)
           : intents.collect(host.getRevision());
-      const result = await api.submit(intent);
+      const result = await submitWithRetry(api, intent);
       host.setRevision(result.revision);
       host.applyWallet(result.wallet);
       view = result.tower;
