@@ -316,7 +316,7 @@ internal static class DatabaseReadinessSpecs
         }
     }
 
-    [Spec("MIG-01", "A file data directory migrates into SQLite byte-for-byte: players, runs, build state, the pointer and the audit ledger")]
+    [Spec("MIG-01", "A file data directory migrates into SQLite byte-for-byte: players, runs, build state, the pointer and the audit ledger; the command also moves identities and build ledgers, can run again, and refuses instead of reporting clean")]
     public static async Task FileToSqliteMigration()
     {
         string root = Path.Combine(Path.GetTempPath(), "DominoRushSpecs", Guid.NewGuid().ToString("N"));
@@ -378,6 +378,56 @@ internal static class DatabaseReadinessSpecs
             Check.Equal(SpecJson.Serialize(run), SpecJson.Serialize((await target.LoadRunAsync(SpecData.PlayerId, run.RunId, ct))!), "the run migrates byte-for-byte");
             Check.Equal(SpecData.PlayerId, await target.GetLocalPlayerIdAsync(ct), "the pointer migrates");
             Check.True(File.Exists(Path.Combine(Path.GetDirectoryName(target.StatePath(SpecData.PlayerId))!, "audit.jsonl")), "the audit ledger is copied");
+
+            // The command line, into another data directory. The second player has crowns but no star and no commit.
+            string from = Path.Combine(root, "data");
+            string to = Path.Combine(root, "moved");
+            const string crownsOnly = "player_crowns_only";
+            var second = new PlayerDocument(PlayerDocument.CurrentSchemaVersion, PlayerFactory.Create(crownsOnly, "seq_crowns", config, TestWorld.Epoch), []);
+            await source.SaveAsync(second, null, ct);
+            sourceAudit.Append(null, second);
+            await sourceBuild.SaveProgressAsync(crownsOnly, BuildProgressDocument.Initial(crownsOnly) with { Crowns = 70, LastDailyDay = "2026-01-01" }, ct);
+            await new FileBuildEconomyAudit(from, new SystemClock()).AppendAsync(crownsOnly, "daily", 70, 70, ct);
+            await new FileBuildAudit(from, new SystemClock()).AppendAsync(SpecData.PlayerId, buildResult, ct);
+            var identity = new PlayerIdentity("dev", "alice");
+            await new FilePlayerDirectory(from, new SystemClock()).BindPlayerAsync(identity, crownsOnly, ct);
+
+            string Fingerprint() => string.Join("\n", Directory.GetFiles(from, "*", SearchOption.AllDirectories)
+                .Order(StringComparer.Ordinal).Select(f => f + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(f)))));
+            string before = Fingerprint();
+            string[] command = ["--migrate-from", from, "--store", "sqlite", "--data", to];
+
+            Check.Equal(0, await DominoRush.Server.MigrationCli.RunAsync(command), "the migration is clean");
+            Check.Equal(crownsOnly, await new FilePlayerDirectory(to, new SystemClock()).FindPlayerAsync(identity, ct), "the identity still names its player");
+            Check.Equal(1, (await new FileBuildEconomyAudit(to, new SystemClock()).ReadAsync(crownsOnly, ct)).Count, "the crown ledger moves");
+            Check.Equal(1, (await new FileBuildAudit(to, new SystemClock()).ReadAsync(SpecData.PlayerId, ct)).Count, "the build ledger moves");
+            var movedBuild = new SqliteBuildStore(Path.Combine(to, "dominorush.db"));
+            Check.Equal(70, (await movedBuild.LoadProgressAsync(crownsOnly, ct)).Crowns, "crowns without stars or commits move");
+
+            Check.Equal(0, await DominoRush.Server.MigrationCli.RunAsync(command), "the same migration can run again");
+            await new FilePlayerDirectory(from, new SystemClock()).BindPlayerAsync(new PlayerIdentity("dev", "bob"), SpecData.PlayerId, ct);
+            Check.Equal(0, await DominoRush.Server.MigrationCli.RunAsync(command), "a repeated migration picks up what was added");
+            Check.Equal(SpecData.PlayerId, await new FilePlayerDirectory(to, new SystemClock()).FindPlayerAsync(new PlayerIdentity("dev", "bob"), ct), "the later identity moves too");
+            File.Delete(new FilePlayerDirectory(from, new SystemClock()).PathFor(new PlayerIdentity("dev", "bob")));
+            Check.Equal(before, Fingerprint(), "the source is untouched");
+
+            await movedBuild.SaveProgressAsync(crownsOnly, BuildProgressDocument.Initial(crownsOnly) with { Crowns = 5 }, ct);
+            Check.Equal(1, await DominoRush.Server.MigrationCli.RunAsync(command), "a target with other build progress is not reported clean");
+            Check.Equal(5, (await movedBuild.LoadProgressAsync(crownsOnly, ct)).Crowns, "and is not overwritten");
+
+            string movedLedger = Path.Combine(to, "players", crownsOnly, "build", "economy.jsonl");
+            File.AppendAllText(movedLedger, "other\n");
+            Check.Equal(1, await DominoRush.Server.MigrationCli.RunAsync(command), "a target file with other content is refused");
+            Check.True(File.ReadAllText(movedLedger).EndsWith("other\n", StringComparison.Ordinal), "and is not overwritten");
+
+            using (DataDirectoryLock.Acquire(from))
+            {
+                Check.Equal(2, await DominoRush.Server.MigrationCli.RunAsync(command), "a source that a server is using is refused");
+            }
+
+            string orphan = Path.Combine(root, "orphan");
+            Directory.CreateDirectory(Path.Combine(orphan, "players", "player_orphan", "build"));
+            Check.Equal(1, await DominoRush.Server.MigrationCli.RunAsync(["--migrate-from", orphan, "--store", "sqlite"]), "build data without a player document is not reported clean");
         }
         finally
         {

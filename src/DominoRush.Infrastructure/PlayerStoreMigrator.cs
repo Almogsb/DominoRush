@@ -1,3 +1,5 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using DominoRush.Application;
 using DominoRush.Domain;
 
@@ -21,7 +23,7 @@ public sealed record MigrationReport(
 /// <summary>
 /// Copies a file data directory into a database store through the repository contract. It never deletes the
 /// source, skips existing immutable runs, copies the audit ledger and the build sessions/progress/runs when build
-/// stores are supplied, reloads every document and run to compare the canonical bytes, and verifies the migrated
+/// stores are supplied, reloads every document and run to compare it with the source, and verifies the migrated
 /// audit ledger.
 /// </summary>
 public sealed class PlayerStoreMigrator(
@@ -108,13 +110,22 @@ public sealed class PlayerStoreMigrator(
                     buildSessions++;
                 }
 
+                if (session is not null && !Same(session, await targetBuild.LoadSessionAsync(playerId, cancellationToken)))
+                {
+                    failures++;
+                }
+
                 var sourceProgress = await sourceBuild.LoadProgressAsync(playerId, cancellationToken);
                 var targetProgress = await targetBuild.LoadProgressAsync(playerId, cancellationToken);
-                if ((sourceProgress.Stars.Count > 0 || sourceProgress.Commits.Count > 0)
-                    && targetProgress.Stars.Count == 0
-                    && targetProgress.Commits.Count == 0)
+                if (Same(targetProgress, BuildProgressDocument.Initial(playerId)) && !Same(sourceProgress, targetProgress))
                 {
                     await targetBuild.SaveProgressAsync(playerId, sourceProgress, cancellationToken);
+                    targetProgress = await targetBuild.LoadProgressAsync(playerId, cancellationToken);
+                }
+
+                if (!Same(sourceProgress, targetProgress))
+                {
+                    failures++;
                 }
 
                 foreach (string runId in await sourceBuild.ListRunIdsAsync(playerId, cancellationToken))
@@ -133,6 +144,11 @@ public sealed class PlayerStoreMigrator(
                     catch (IOException)
                     {
                         skippedBuildRuns++;
+                    }
+
+                    if (!Same(buildRun, await targetBuild.LoadRunAsync(playerId, runId, cancellationToken)))
+                    {
+                        failures++;
                     }
                 }
             }
@@ -166,6 +182,10 @@ public sealed class PlayerStoreMigrator(
 
         return new MigrationReport(players, runs, skippedRuns, missing, failures, auditFiles, auditsVerified, buildSessions, buildRuns, skippedBuildRuns);
     }
+
+    /// <summary>Compared as JSON trees: PostgreSQL's jsonb does not keep the member order.</summary>
+    private static bool Same<T>(T expected, T? actual) =>
+        JsonNode.DeepEquals(JsonSerializer.SerializeToNode(expected, PersistenceJson.Options), JsonSerializer.SerializeToNode(actual, PersistenceJson.Options));
 
     private static string AuditPath(IStorageLayout layout, string playerId) =>
         Path.Combine(Path.GetDirectoryName(layout.StatePath(playerId))!, "audit.jsonl");

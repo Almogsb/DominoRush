@@ -4,9 +4,15 @@ using DominoRush.Infrastructure;
 
 namespace DominoRush.Server;
 
-/// <summary>One-way migration from a file data directory into a database store.</summary>
+/// <summary>
+/// One-way migration from a file data directory into a database store. It never changes the source or overwrites a
+/// target file, can run again, and refuses (non-zero exit) instead of reporting clean when something was not copied.
+/// </summary>
 public static class MigrationCli
 {
+    /// <summary>Data directories that stay files with a database store.</summary>
+    private static readonly string[] FileDirectories = ["config-snapshots", "secrets", FilePlayerDirectory.DirectoryName, "analytics"];
+
     public static async Task<int> RunAsync(string[] args)
     {
         var values = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -24,7 +30,7 @@ public static class MigrationCli
             return 2;
         }
 
-        string source = Path.GetFullPath(from);
+        string source = Path.TrimEndingDirectorySeparator(Path.GetFullPath(from));
         if (!Directory.Exists(source))
         {
             Console.Error.WriteLine($"FAIL  Source data directory not found: {source}");
@@ -32,7 +38,7 @@ public static class MigrationCli
         }
 
         string store = values.GetValueOrDefault("--store", "sqlite").ToLowerInvariant();
-        string data = Path.GetFullPath(values.GetValueOrDefault("--data", source));
+        string data = Path.TrimEndingDirectorySeparator(Path.GetFullPath(values.GetValueOrDefault("--data", source)));
         if (store is not ("sqlite" or "postgres" or "postgresql"))
         {
             Console.Error.WriteLine("FAIL  --store must be sqlite or postgres for migration.");
@@ -46,14 +52,36 @@ public static class MigrationCli
             return 2;
         }
 
-        Directory.CreateDirectory(data);
-        if (!string.Equals(source, data, StringComparison.OrdinalIgnoreCase))
+        bool move = !string.Equals(source, data, StringComparison.OrdinalIgnoreCase);
+        try
         {
-            CopyTree(Path.Combine(source, "config-snapshots"), Path.Combine(data, "config-snapshots"));
-            CopyTree(Path.Combine(source, "secrets"), Path.Combine(data, "secrets"));
+            // A running server would keep writing behind the copy.
+            using var sourceLock = DataDirectoryLock.Acquire(source);
+            using var targetLock = move ? DataDirectoryLock.Acquire(data) : null;
+            return await CopyAsync(source, data, move, store, database);
+        }
+        catch (IOException ex)
+        {
+            Console.Error.WriteLine("FAIL  " + ex.Message);
+            return 2;
+        }
+    }
+
+    private static async Task<int> CopyAsync(string source, string data, bool move, string store, string? database)
+    {
+        var file = new FileGameRepository(source, new AtomicFileWriter());
+        var problems = (await UnlistedBuildsAsync(file, source)).ToList();
+        if (move)
+        {
+            problems.AddRange(CopyFiles(source, data));
         }
 
-        var file = new FileGameRepository(source, new AtomicFileWriter());
+        if (problems.Count > 0)
+        {
+            problems.ForEach(problem => Console.Error.WriteLine("FAIL  " + problem));
+            return 1;
+        }
+
         string sqlitePath = database ?? Path.Combine(data, "dominorush.db");
         IGameRepository target = store == "sqlite"
             ? new SqliteGameRepository(sqlitePath)
@@ -90,17 +118,51 @@ public static class MigrationCli
         return path;
     }
 
-    private static void CopyTree(string source, string target)
+    /// <summary>Build data without a player document: the store migration lists players by document and would skip it.</summary>
+    private static async Task<IEnumerable<string>> UnlistedBuildsAsync(FileGameRepository file, string source)
     {
-        if (!Directory.Exists(source) || Directory.Exists(target)) { return; }
-        Directory.CreateDirectory(target);
-        foreach (string file in Directory.GetFiles(source, "*", SearchOption.AllDirectories))
+        string players = Path.Combine(source, "players");
+        var listed = await file.ListPlayerIdsAsync(CancellationToken.None);
+        return Directory.Exists(players)
+            ? Directory.GetDirectories(players)
+                .Where(d => Directory.Exists(Path.Combine(d, "build")) && !listed.Contains(Path.GetFileName(d), StringComparer.Ordinal))
+                .Select(d => $"{Path.GetFileName(d)} has build data but no player document; restore or remove it first.")
+            : [];
+    }
+
+    /// <summary>Copies what is missing in the target and returns the files it holds with other content.</summary>
+    private static List<string> CopyFiles(string source, string data)
+    {
+        var files = FileDirectories
+            .Select(name => Path.Combine(source, name))
+            .Where(Directory.Exists)
+            .SelectMany(directory => Directory.GetFiles(directory, "*", SearchOption.AllDirectories))
+            .ToList();
+        string players = Path.Combine(source, "players");
+        if (Directory.Exists(players))
         {
-            string relative = Path.GetRelativePath(source, file);
-            string destination = Path.Combine(target, relative);
-            Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
-            File.Copy(file, destination);
+            files.AddRange(Directory.GetDirectories(players)
+                .SelectMany(player => new[] { "audit.jsonl", "economy.jsonl" }.Select(ledger => Path.Combine(player, "build", ledger)))
+                .Where(File.Exists));
         }
+
+        var conflicts = new List<string>();
+        foreach (string file in files)
+        {
+            string destination = Path.Combine(data, Path.GetRelativePath(source, file));
+            if (!File.Exists(destination))
+            {
+                // Renamed into place, so an interrupted copy never looks like other content to the next run.
+                Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+                File.Copy(file, destination + AtomicFileWriter.TempSuffix, overwrite: true);
+                File.Move(destination + AtomicFileWriter.TempSuffix, destination);
+            }
+            else if (!File.ReadAllBytes(file).AsSpan().SequenceEqual(File.ReadAllBytes(destination)))
+            {
+                conflicts.Add($"{destination} exists with other content; it was not overwritten.");
+            }
+        }
+
+        return conflicts;
     }
 }
-
