@@ -228,7 +228,7 @@ internal static class SharedHostSpecs
         Check.True(anonymous.Contains(401) && anonymous.Contains(429), "requests without an identity share a smaller bucket: " + string.Join(",", anonymous));
     }
 
-    [Spec("HOST-05", "Environment configuration: DOMINORUSH_* settings form the same fail-closed options as the command line, the command line wins, and DOMINORUSH_RNG_KEY supplies the random key without a key file")]
+    [Spec("HOST-05", "Environment configuration: DOMINORUSH_* settings form the same fail-closed options as the command line, the command line wins, DOMINORUSH_RNG_KEY supplies the random key without a key file, and the shipped production compose and .env.example start with browser sign-in")]
     public static void EnvironmentConfiguration()
     {
         string root = Path.Combine(Path.GetTempPath(), "DominoRushSpecs", "host05-" + Guid.NewGuid().ToString("N")[..8]);
@@ -269,6 +269,37 @@ internal static class SharedHostSpecs
 
         var badKey = new Dictionary<string, string?>(environment, StringComparer.Ordinal) { ["DOMINORUSH_RNG_KEY"] = "not base64" };
         Check.Throws<ServerConfigurationException>(() => ServerOptions.FromArgs([.. paths], badKey), "a key that is not base64 is refused");
+
+        // The shipped production files, with only the blanks of .env.example filled in, must start and sign browsers in.
+        var shipped = new Dictionary<string, string?>(StringComparer.Ordinal);
+        foreach (string line in File.ReadAllLines(Path.Combine(RepoPaths.Root, ".env.example")))
+        {
+            if (!line.StartsWith('#') && line.Split('=', 2) is [var name, var value])
+            {
+                shipped[name] = value;
+            }
+        }
+
+        foreach (string line in File.ReadAllLines(Path.Combine(RepoPaths.Root, "docker-compose.prod.yml")).Select(l => l.Trim()))
+        {
+            if (line.StartsWith("DOMINORUSH_", StringComparison.Ordinal) && line.Split(": ", 2) is [var name, var value])
+            {
+                shipped[name] = value.Trim('"').Replace("${DOMAIN}", shipped["DOMAIN"], StringComparison.Ordinal);
+            }
+        }
+
+        shipped["DOMINORUSH_RNG_KEY"] = Convert.ToBase64String(key);
+        shipped["DOMINORUSH_JWT_ISSUER"] = "https://id.example";
+        shipped["DOMINORUSH_JWT_AUDIENCE"] = "client-1";
+        shipped["DOMINORUSH_OIDC_CLIENT_ID"] = "client-1";
+        var production = ServerOptions.FromArgs([.. paths], shipped);
+        Check.Equal(AuthMode.Oidc, production.Auth, "the production compose uses the browser sign-in");
+        Check.Equal(BffPaths.CallbackPath, production.Jwt!.RedirectUri, "the sign-in callback");
+        Check.Equal("openid profile email", string.Join(' ', production.Jwt.Scopes), "the configured scopes");
+        Check.Equal("DOMINORUSH_OIDC_CLIENT_SECRET", production.Jwt.ClientSecretVariable, "the client secret variable");
+
+        shipped["DOMINORUSH_AUTH"] = "dev-users";
+        Check.Throws<ServerConfigurationException>(() => ServerOptions.FromArgs([.. paths], shipped), "OIDC options without jwt or oidc are still refused");
     }
 }
 

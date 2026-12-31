@@ -14,7 +14,7 @@ services:
       - .env
     environment:
       DOMINORUSH_HOST_MODE: InternalShared
-      DOMINORUSH_AUTH: jwt
+      DOMINORUSH_AUTH: oidc
       DOMINORUSH_LISTEN: 0.0.0.0:5080
       DOMINORUSH_ALLOWED_HOSTS: ${DOMAIN}
       DOMINORUSH_BEHIND_PROXY: "1"

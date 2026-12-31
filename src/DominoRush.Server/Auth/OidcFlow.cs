@@ -111,6 +111,8 @@ public sealed class OidcClient(
     private OidcEndpoints? _cached;
     private DateTimeOffset _cachedAt;
 
+    public IReadOnlyList<string> Scopes { get; init; } = ["openid", "profile", "email"];
+
     /// <summary>Creates the state, nonce, verifier and redirect; the caller stores the transaction cookie.</summary>
     public async Task<LoginRedirect> BeginAsync(string redirectUri, string? returnUrl, CancellationToken cancellationToken)
     {
@@ -130,7 +132,7 @@ public sealed class OidcClient(
             ["response_type"] = "code",
             ["client_id"] = clientId!,
             ["redirect_uri"] = redirectUri,
-            ["scope"] = "openid profile email",
+            ["scope"] = string.Join(' ', Scopes),
             ["state"] = state,
             ["nonce"] = nonce,
             ["code_challenge"] = Pkce.Challenge(verifier),

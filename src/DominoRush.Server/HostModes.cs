@@ -498,9 +498,9 @@ internal sealed class SharedHostArguments
         {
             throw new ServerConfigurationException("--oidc-client-id requires --jwt-issuer and --jwt-audience (with --auth oidc).");
         }
-        if ((OidcScopes.Count > 0 || OidcRedirectUri is not null || OidcAuthorizeEndpoint is not null || OidcTokenEndpoint is not null) && Auth != AuthMode.Jwt)
+        if ((OidcScopes.Count > 0 || OidcRedirectUri is not null || OidcAuthorizeEndpoint is not null || OidcTokenEndpoint is not null) && Auth is not (AuthMode.Jwt or AuthMode.Oidc))
         {
-            throw new ServerConfigurationException("--oidc-* options require --auth jwt.");
+            throw new ServerConfigurationException("--oidc-* options require --auth jwt or --auth oidc.");
         }
     }
 

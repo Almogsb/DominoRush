@@ -28,7 +28,9 @@ In the examples below `DominoRush.Server.exe` stands for the server binary. A re
 - Container/platform settings: every start option has a `DOMINORUSH_*` environment form (HOST-05), and
   `DOMINORUSH_RNG_KEY` supplies the random-stream key instead of a key file on a host without DPAPI.
 - Migrate once with `scripts\migrate-data-to-store.ps1` (or `DominoRush.Server.dll --migrate-from`); stop the
-  source server first.
+  source server first (a running one is refused). With another `--data` it also copies identities, config snapshots,
+  secrets, analytics and build ledgers. It never changes the source or overwrites a target file, can run again, and exits
+  non-zero, naming the file, when the target already holds other content.
 - Backup: stop the server before copying a SQLite data root; use `scripts\backup-postgres.ps1` /
   `scripts\restore-postgres.ps1` for PostgreSQL.
 
@@ -90,9 +92,11 @@ Start the server with `--auth oidc`, the JWT issuer/audience/keys and the OIDC c
 ```powershell
 dotnet app\DominoRush.Server.dll --host-mode InternalShared --listen 10.0.0.5:443 `
   --allowed-hosts pilot.example --tls-cert-thumbprint <40 hex> `
-  --auth oidc --jwt-issuer https://login.example/<tenant>/v2.0 --jwt-audience api://domino-rush --jwt-keys keys\jwks.json `
+  --auth oidc --jwt-issuer https://login.example/<tenant>/v2.0 --jwt-audience <client-id> --jwt-keys keys\jwks.json `
   --oidc-client-id <client-id> --oidc-scopes "openid,profile,email" --oidc-client-secret-env DOMINORUSH_OIDC_CLIENT_SECRET
 ```
+
+The audience is the client id: the server validates the provider's id token, whose `aud` is the client.
 
 1. The browser opens `/auth/login`; the server creates state, nonce and an S256 PKCE verifier and redirects to the provider.
 2. Without explicit `--oidc-authorize-endpoint`/`--oidc-token-endpoint`, the server reads the issuer discovery document.
@@ -161,7 +165,7 @@ DominoRush.Server.exe --host-mode InternalShared --auth jwt --listen 10.0.0.5:44
 | Option | Applies to | Meaning |
 |---|---|---|
 | `--host-mode LocalPrototype\|InternalShared` | All | Default `LocalPrototype` |
-| `--auth local\|dev-users\|jwt` | All | Default `local`; `dev-users` only in `LocalPrototype` on loopback; `InternalShared` requires `jwt` |
+| `--auth local\|dev-users\|jwt\|oidc` | All | Default `local`; `dev-users` only in `LocalPrototype` on loopback; `InternalShared` requires `jwt` or `oidc` (browser sign-in, section 3a) |
 | `--listen <IP>:<port>` | `InternalShared`, required | The address Kestrel listens on |
 | `--allowed-hosts <names>` | `InternalShared`, required | Comma separated exact DNS names or IP addresses, no wildcards or ports; any other `Host` is 400 |
 | `--tls-cert-thumbprint <40 hex>` | `InternalShared`, TLS option 1 | Server certificate from the Windows certificate store |
