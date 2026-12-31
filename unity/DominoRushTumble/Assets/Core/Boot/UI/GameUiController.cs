@@ -2349,18 +2349,52 @@ namespace DominoRush.Core.UI
             var hc = AccessibilitySettings.HighContrast;
             AddHeroCard(content, "chest", session.Shop.IsOwned("starter-pack") ? "FEATURED: ROYAL CHEST" : "FEATURED: STARTER PACK", "1,500 coins + 3 relic cards + 1 shield", 162f);
             AddInfoRow(content, "Preview shop: purchases are simulated and no real money is charged. Every pack shows exactly what is inside. Daily gem spend cap " + game.Config.shop.dailySpendCapGems + "; spent today " + session.Shop.SpendTodayGems + ". Gems: " + session.Gems + ".");
+            // Store-style grid: two cards a row, each with a big reward icon, what is inside and a price button.
+            RectTransform gridRow = null;
+            var column = 0;
             foreach (var sku in game.Config.shop.skus)
             {
                 if (sku == null) continue;
                 var id = sku.id;
-                var row = AddRow(content, 158f);
+                if (column == 0)
+                {
+                    gridRow = UiFactory.CreateRect("ShopGridRow", content);
+                    UiFactory.PreferredHeight(gridRow.gameObject, 338f);
+                }
+
+                var fill = UiFactory.Card(gridRow, "Row", 26);
+                var row = (RectTransform)fill.transform.parent;
+                row.anchorMin = new Vector2(column == 0 ? 0f : 0.5f, 0f);
+                row.anchorMax = new Vector2(column == 0 ? 0.5f : 1f, 1f);
+                row.offsetMin = new Vector2(column == 0 ? 0f : 6f, 0f);
+                row.offsetMax = new Vector2(column == 0 ? -6f : 0f, 0f);
+                column = 1 - column;
+
                 var contents = RewardText(sku.coins, sku.cards, sku.shields, sku.pushes);
                 if (!string.IsNullOrEmpty(sku.cosmetic)) contents = "Cosmetic";
                 if (sku.unlocksPass) contents = "Premium pass track";
-                var status = session.Shop.IsOwned(sku.id) ? " (owned)" : (!session.Shop.IsAvailable(sku, session.FirstSocialWin) ? (sku.requiresFirstSocialWin ? " (after your first raid)" : " (locked)") : string.Empty);
+                var owned = sku.oneTime && session.Shop.IsOwned(sku.id);
+                var available = session.Shop.IsAvailable(sku, session.FirstSocialWin);
+                var iconKind = RewardIconKind(contents) ?? (sku.unlocksPass ? "card" : "gem");
+                var icon = UiFactory.RichIcon(row, "RewardIcon", iconKind, 104f);
+                UiFactory.Anchor(icon.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f));
+                icon.rectTransform.anchoredPosition = new Vector2(0f, -34f);
+
+                var title = UiFactory.Label(row, "Text", sku.name, 27, UiTheme.Text, TextAnchor.MiddleCenter, true, false);
+                UiFactory.Anchor(title.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f));
+                title.rectTransform.anchoredPosition = new Vector2(0f, -144f);
+                title.rectTransform.sizeDelta = new Vector2(-20f, 36f);
+                title.enableAutoSizing = true; // long names shrink to fit one line
+                title.fontSizeMin = 18f;
+                title.fontSizeMax = 27f;
+                title.textWrappingMode = TMPro.TextWrappingModes.NoWrap;
+
+                var inside = UiFactory.Label(row, "Contents", available || owned ? contents : (sku.requiresFirstSocialWin ? "Unlocks after your first raid" : "Locked"), 21, UiTheme.Muted, TextAnchor.MiddleCenter, true, false);
+                UiFactory.Anchor(inside.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f));
+                inside.rectTransform.anchoredPosition = new Vector2(0f, -182f);
+                inside.rectTransform.sizeDelta = new Vector2(-20f, 52f);
+
                 var badge = UiContent.ShopBadge(sku.id);
-                var shopLabel = sku.name + status + "\n" + contents + "  -  " + sku.priceLabel;
-                RowText(row, shopLabel, 23, 268f, contents); // icon shows what you get, not the price
                 if (!string.IsNullOrEmpty(badge))
                 {
                     Color ribbonFill;
@@ -2369,18 +2403,24 @@ namespace DominoRush.Core.UI
                     else if (sku.id == "pass-premium") ribbonFill = hc ? UiTheme.Accent : UiTheme.Purple;
                     else ribbonFill = hc ? UiTheme.Accent : UiTheme.Teal;
                     Color ribbonText = hc ? Color.black : Color.white;
-                    var ribbonWidth = Mathf.Max(104f, 32f + badge.Length * 12f);
-                    var ribbon = AddPill(row, "Ribbon", badge, ribbonFill, ribbonText, 19, ribbonWidth, 34f);
-                    UiFactory.Anchor(ribbon, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f));
-                    ribbon.anchoredPosition = new Vector2(-10f, -3f);
+                    var ribbonWidth = Mathf.Min(228f, Mathf.Max(104f, 32f + badge.Length * 11f));
+                    var ribbon = AddPill(row, "Ribbon", badge, ribbonFill, ribbonText, 17, ribbonWidth, 32f);
+                    UiFactory.Anchor(ribbon, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f));
+                    ribbon.anchoredPosition = new Vector2(0f, 6f);
                 }
 
-                var button = RowButton(row, session.Shop.IsOwned(sku.oneTime ? sku.id : "none") && sku.oneTime ? "OWNED" : "BUY", () =>
+                // The button is the price tag, as in a store; the preview note above says nothing is charged.
+                var price = (sku.priceLabel ?? string.Empty).Replace(" (simulated)", string.Empty).ToUpperInvariant();
+                var button = RowButton(row, owned ? "OWNED" : price, () =>
                 {
                     var result = game.Session.PurchaseSku(id);
                     ShowBanner(result.ok ? "Simulated purchase: " + sku.name : "Purchase refused: " + result.error);
-                }, 240f, true);
-                UiFactory.SetButtonInteractable(button, session.Shop.IsAvailable(sku, session.FirstSocialWin));
+                }, 200f, true);
+                var buttonRect = button.GetComponent<RectTransform>();
+                UiFactory.Anchor(buttonRect, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0f));
+                buttonRect.sizeDelta = new Vector2(-28f, 80f);
+                buttonRect.anchoredPosition = new Vector2(0f, 14f);
+                UiFactory.SetButtonInteractable(button, available && !owned);
             }
 
             AddInfoRow(content, "Rewarded ads (" + session.Ads.Label + ") - no interstitials:");
