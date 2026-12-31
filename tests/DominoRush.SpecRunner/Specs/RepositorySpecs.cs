@@ -52,7 +52,7 @@ internal static class RepositorySpecs
         }
     }
 
-    [Spec("REPO-02", "A leftover temporary file is ignored and removed")]
+    [Spec("REPO-02", "A leftover temporary file is ignored and overwritten by the next save, and a reader never deletes the temporary file of a save in progress")]
     public static async Task LeftoverTempIgnored()
     {
         using var world = TestWorld.Create();
@@ -60,8 +60,23 @@ internal static class RepositorySpecs
         File.WriteAllText(world.StatePath + AtomicFileWriter.TempSuffix, "{ \"schemaVersion\": 1, \"state\": { truncated");
         world.Restart();
         Check.Equal(1, world.State().ActiveSequence.Stones.Count, "the committed state is used");
-        Check.False(File.Exists(world.StatePath + AtomicFileWriter.TempSuffix), "the temporary file is removed");
-        Check.True(world.Diagnostics.Any(d => d.Contains("incomplete temporary file", StringComparison.Ordinal)), "a diagnostic is emitted");
+
+        // Another player's screen (rivals, leaderboard) reads this player without the lock while the save is about to rename.
+        var reader = new FileGameRepository(world.DataDirectory, new AtomicFileWriter());
+        int reads = 0;
+        world.FaultHook = (path, phase) =>
+        {
+            if (phase is AtomicWritePhase.TempWritten or AtomicWritePhase.BackupWritten && path == world.StatePath)
+            {
+                reads++;
+                reader.LoadAsync(world.PlayerId, CancellationToken.None).GetAwaiter().GetResult();
+            }
+        };
+        Check.Ok(await world.PlaceAsync(), "a save survives an unlocked read just before its rename");
+        world.FaultHook = null;
+        Check.Equal(2, reads, "the reads happened inside the save");
+        Check.Equal(2, world.State().ActiveSequence.Stones.Count, "the save is committed");
+        Check.False(File.Exists(world.StatePath + AtomicFileWriter.TempSuffix), "the save replaced the leftover");
     }
 
     [Spec("REPO-03", "A corrupt state file is restored from the single backup")]

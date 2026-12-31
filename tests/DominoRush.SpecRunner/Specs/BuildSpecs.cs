@@ -690,6 +690,38 @@ internal static class BuildSpecs
         var progress = await world.Host.Build.WorldAsync(world.PlayerId, CancellationToken.None);
         var level = Check.Ok(progress, "world").Worlds.Single(w => w.WorldId == "sunny-valley").Levels.Single(l => l.LevelId == "sv-01");
         Check.Equal(3, level.Stars, "the stars survive");
+
+        // The process dies after the stars are saved and before the session file is deleted.
+        async Task PlaceOneAsync(string key) =>
+            Check.Ok(await world.Host.Build.PlaceAsync(world.PlayerId, new BuildPlaceCommand(key, 0, "sv-01", 0, BuildStones.Gold, BuildPlacement.Forward, Remove: false), CancellationToken.None), key);
+        async Task<int> CommitsAsync() => (await world.Host.Context.BuildStore.LoadProgressAsync(world.PlayerId, CancellationToken.None)).Commits.Count;
+
+        await PlaceOneAsync("crash-build-place");
+        world.CrashOnce("progress.json", AtomicWritePhase.Replaced);
+        await Check.ThrowsAsync<SimulatedCrashException>(
+            () => world.Host.Build.ToppleAsync(world.PlayerId, new BuildToppleCommand("crash-build-topple", 1, "sv-01"), CancellationToken.None), "crash before the session is cleared");
+        world.Restart();
+        Check.Equal(2, await CommitsAsync(), "the crashed topple is committed");
+        Check.Fails(
+            await world.Host.Build.ToppleAsync(world.PlayerId, new BuildToppleCommand("crash-build-again", 1, "sv-01"), CancellationToken.None),
+            GameErrorCode.ValidationFailed, "a new key cannot commit the same build twice");
+        Check.Equal(2, await CommitsAsync(), "and nothing is counted twice");
+        Check.Ok(await world.Host.Build.ToppleAsync(world.PlayerId, new BuildToppleCommand("crash-build-topple", 1, "sv-01"), CancellationToken.None), "the original key gets its answer");
+
+        // The client disconnects at the same point: the commit finishes and the next build starts clean.
+        await PlaceOneAsync("disconnect-build-place");
+        using var disconnect = new CancellationTokenSource();
+        world.FaultHook = (path, phase) =>
+        {
+            if (phase == AtomicWritePhase.Replaced && path.EndsWith("progress.json", StringComparison.Ordinal))
+            {
+                disconnect.Cancel();
+            }
+        };
+        Check.Ok(await world.Host.Build.ToppleAsync(world.PlayerId, new BuildToppleCommand("disconnect-build-topple", 1, "sv-01"), disconnect.Token), "a disconnect after the commit");
+        world.FaultHook = null;
+        Check.True(await world.Host.Context.BuildStore.LoadSessionAsync(world.PlayerId, CancellationToken.None) is null, "the session is cleared");
+        Check.Equal(3, await CommitsAsync(), "one commit per build");
     }
 
     [Spec("BLD-24", "Build sessions, runs and stars are isolated per player")]
@@ -774,6 +806,16 @@ internal static class BuildSpecs
             var restarted = new SqliteBuildStore(database);
             Check.Equal(result.Hash, (await restarted.LoadRunAsync(player, runId, CancellationToken.None))!.Result.Hash, "a restart reads the run");
             Check.Equal(3, (await restarted.LoadProgressAsync(player, CancellationToken.None)).Stars[level.LevelId], "a restart reads the stars");
+
+            await using (var connection = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={database}"))
+            {
+                await connection.OpenAsync();
+                await using var damage = connection.CreateCommand();
+                damage.CommandText = "INSERT INTO build_progress (player_id, document) VALUES ('player_broken', '{ truncated');";
+                await damage.ExecuteNonQueryAsync();
+            }
+
+            Check.Equal(player, (await restarted.ListProgressAsync(CancellationToken.None)).Single().PlayerId, "a damaged row is skipped, not fatal for everybody");
 
             var other = BuildSolver.Resolve(level, [new BuildPlacement(0, BuildStones.Gold)], seed, runId);
             Check.False(string.Equals(other.Hash, result.Hash, StringComparison.Ordinal), "the second outcome differs");
@@ -963,6 +1005,21 @@ internal static class BuildSpecs
         var withTorn = await world.Host.BuildAudit.ReadAsync(world.PlayerId, CancellationToken.None);
         Check.Equal(1, withTorn.Count, "a torn last line is ignored");
         Check.False(BuildAuditCanonical.Verify(withTorn), "the edited record is still refused");
+
+        // A crash tail must not stop later commits: the first append lands after it, the next one reads past it.
+        for (int i = 1; i <= 2; i++)
+        {
+            Check.Ok(
+                await world.Host.Build.PlaceAsync(world.PlayerId, new BuildPlaceCommand($"audit-after-place-{i}", 0, "sv-01", 0, BuildStones.Gold, BuildPlacement.Forward, Remove: false), CancellationToken.None),
+                $"placement {i} after the torn line");
+            Check.Ok(
+                await world.Host.Build.ToppleAsync(world.PlayerId, new BuildToppleCommand($"audit-after-topple-{i}", 1, "sv-01"), CancellationToken.None),
+                $"topple {i} after the torn line");
+        }
+
+        var continued = await world.Host.BuildAudit.ReadAsync(world.PlayerId, CancellationToken.None);
+        Check.Equal(3, continued.Count, "both later commits are recorded after the torn line");
+        Check.Equal(continued[1].Hash, continued[2].PreviousHash, "and stay chained");
     }
 
     [Spec("BLD-28", "Backup and restore keep the build session, committed run, stars and build audit")]
@@ -1281,6 +1338,17 @@ internal static class BuildSpecs
 
         var myWorld = Check.Ok(await world.Host.Build.WorldAsync(world.PlayerId, CancellationToken.None), "world");
         Check.Equal(93, myWorld.Worlds.Single(w => w.WorldId == "sunny-valley").Levels.Single(l => l.LevelId == "sv-01").BestScore, "the world shows the best score");
+
+        // One damaged file must not close the shared screens for everybody.
+        string brokenDir = Path.Combine(world.DataDirectory, "players", "player_broken", "build");
+        Directory.CreateDirectory(brokenDir);
+        File.WriteAllText(Path.Combine(brokenDir, "progress.json"), "{ truncated");
+        Check.Equal(2, Check.Ok(await world.Host.Build.LeaderboardAsync(other, "sv-01", CancellationToken.None), "leaderboard beside a damaged player").Participants, "the damaged player is skipped");
+
+        Check.Ok(await world.Host.Build.DailyClaimAsync(world.PlayerId, "rank-a-daily", CancellationToken.None), "a second save leaves a backup");
+        File.WriteAllText(Path.Combine(world.DataDirectory, "players", world.PlayerId, "build", "progress.json"), "{ truncated");
+        var fromBackup = Check.Ok(await world.Host.Build.LeaderboardAsync(world.PlayerId, "sv-01", CancellationToken.None), "my own damaged file");
+        Check.Equal(93, fromBackup.Entries[0].Score, "is read from its backup");
     }
 
     [Spec("BLD-34", "A daily rival bounty targets the next real best score, pays once, and costs the rival nothing")]
@@ -1880,6 +1948,30 @@ internal static class BuildSpecs
         Check.Equal(50, legacyEntries[0].Amount, "the opening line carries the pre-existing 50 crowns");
         Check.Equal(70, legacyEntries[1].Balance, "the claim lands on 70");
         Check.True(BuildEconomyCanonical.Verify(legacyEntries), "the returning wallet's ledger verifies");
+
+        // A crash tail must not turn later, already committed payouts into failures.
+        File.AppendAllText(Path.Combine(legacyDir, "economy.jsonl"), "{torn");
+        for (int i = 2; i <= 3; i++)
+        {
+            legacy.Clock.Advance(TimeSpan.FromDays(1));
+            Check.Ok(await legacy.Host.Build.DailyClaimAsync(legacy.PlayerId, $"legacy-daily-0{i}", CancellationToken.None), $"daily {i} after the torn line");
+        }
+
+        // A client that disconnects right after the payout is saved still leaves its ledger line.
+        using var disconnect = new CancellationTokenSource();
+        legacy.FaultHook = (file, phase) =>
+        {
+            if (phase == AtomicWritePhase.Replaced && file.EndsWith("progress.json", StringComparison.Ordinal))
+            {
+                disconnect.Cancel();
+            }
+        };
+        legacy.Clock.Advance(TimeSpan.FromDays(1));
+        var last = Check.Ok(await legacy.Host.Build.DailyClaimAsync(legacy.PlayerId, "legacy-daily-04", disconnect.Token), "a disconnect after the commit");
+        var recovered = await legacy.Host.BuildEconomyAudit.ReadAsync(legacy.PlayerId, CancellationToken.None);
+        Check.Equal("opening,daily,daily,daily,daily", string.Join(",", recovered.Select(e => e.Reason)), "every payout is recorded");
+        Check.True(BuildEconomyCanonical.Verify(recovered), "the ledger verifies past the torn line");
+        Check.Equal(last.Crowns, BuildEconomyCanonical.BalanceOf(recovered), "and ends on the wallet balance");
     }
 
     [Spec("BLD-42", "Committed build runs feed toppled and stuck-run counters without double counting, and the client error beacon accepts only allow-listed labels")]

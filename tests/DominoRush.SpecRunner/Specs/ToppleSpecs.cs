@@ -160,13 +160,14 @@ internal static class ToppleSpecs
         await Check.ThrowsAsync<SimulatedCrashException>(() => world.ToppleAsync("torn-write"), "torn write");
         Check.True(File.Exists(world.StatePath + AtomicFileWriter.TempSuffix), "a partial temporary file was left behind");
         world.Restart();
-        Check.False(File.Exists(world.StatePath + AtomicFileWriter.TempSuffix), "the partial file is discarded on load");
+        Check.True(File.Exists(world.StatePath + AtomicFileWriter.TempSuffix), "reading leaves the temporary file alone: it may belong to a save in progress");
         var after = world.State();
         Check.True(before.Wallet.SequenceEqual(after.Wallet), "balances unchanged");
         Check.Equal(before.ActiveSequence.Stones.Count, after.ActiveSequence.Stones.Count, "sequence intact");
         Check.Equal(0, after.ToppleHistory.Count, "nothing committed");
         var response = Check.Ok(await world.ToppleAsync(), "topple after recovery");
         CheckWalletDelta(before.Wallet, world.State().Wallet, response.LedgerSummary.Totals, "granted once after recovery");
+        Check.False(File.Exists(world.StatePath + AtomicFileWriter.TempSuffix), "the next save overwrites the partial file");
     }
 
     [Spec("TOP-08", "TOPPLE is free: the turn wallet is untouched")]

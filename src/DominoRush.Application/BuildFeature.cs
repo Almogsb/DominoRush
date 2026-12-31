@@ -549,7 +549,7 @@ public sealed class BuildFeature(GameContext context)
             },
             cancellationToken);
 
-        await AuditCrownsAsync(playerId, "daily", reward, progress.Crowns + reward, cancellationToken);
+        await AuditCrownsAsync(playerId, "daily", reward, progress.Crowns + reward);
         return GameResult<BuildDailyClaimResponse>.Ok(
             new BuildDailyClaimResponse(progress.Crowns + reward, reward, streak, today));
     }
@@ -636,7 +636,7 @@ public sealed class BuildFeature(GameContext context)
 
         if (spent > 0)
         {
-            await AuditCrownsAsync(playerId, "shop:" + item.Id, -spent, crowns, cancellationToken);
+            await AuditCrownsAsync(playerId, "shop:" + item.Id, -spent, crowns);
         }
 
         return GameResult<BuildShopBuyResponse>.Ok(
@@ -709,7 +709,7 @@ public sealed class BuildFeature(GameContext context)
             progress with { Crowns = crowns, WeeklyClaims = claims },
             cancellationToken);
 
-        await AuditCrownsAsync(playerId, "weekly:" + goal.Id, goal.Crowns, crowns, cancellationToken);
+        await AuditCrownsAsync(playerId, "weekly:" + goal.Id, goal.Crowns, crowns);
         return GameResult<BuildWeeklyClaimResponse>.Ok(
             new BuildWeeklyClaimResponse(crowns, goal.Crowns, goal.Id, Math.Min(count, goal.Target), goal.Target));
     }
@@ -794,8 +794,7 @@ public sealed class BuildFeature(GameContext context)
             playerId,
             "pass:" + tier.Tier.ToString(System.Globalization.CultureInfo.InvariantCulture),
             tier.Crowns,
-            crowns,
-            cancellationToken);
+            crowns);
         bool nowOwned = tier.ItemId is not null && unlocked.Contains(tier.ItemId, StringComparer.Ordinal);
         return GameResult<BuildPassClaimResponse>.Ok(
             new BuildPassClaimResponse(crowns, tier.Crowns, tier.Tier, tier.ItemId, nowOwned, totalStars));
@@ -863,7 +862,7 @@ public sealed class BuildFeature(GameContext context)
             },
             cancellationToken);
 
-        await AuditCrownsAsync(playerId, "ad", ads.Crowns, crowns, cancellationToken);
+        await AuditCrownsAsync(playerId, "ad", ads.Crowns, crowns);
         return GameResult<BuildAdClaimResponse>.Ok(
             new BuildAdClaimResponse(crowns, ads.Crowns, Math.Max(0, ads.DailyCap - nextWatched), nextWatched));
     }
@@ -1058,7 +1057,7 @@ public sealed class BuildFeature(GameContext context)
             return GameErrors.Validation("Level is locked; earn a star on the previous level.");
         }
 
-        var session = await context.BuildStore.LoadSessionAsync(playerId, cancellationToken);
+        var session = await LoadOpenSessionAsync(playerId, progress, cancellationToken);
         if (session is null || !string.Equals(session.LevelId, levelId, StringComparison.Ordinal))
         {
             return GameResult<BuildSessionView>.Ok(
@@ -1125,7 +1124,7 @@ public sealed class BuildFeature(GameContext context)
             return GameErrors.Validation("Level is locked; earn a star on the previous level.");
         }
 
-        var session = await context.BuildStore.LoadSessionAsync(playerId, cancellationToken);
+        var session = await LoadOpenSessionAsync(playerId, progress, cancellationToken);
         if (session is not null && !string.Equals(session.LevelId, level.LevelId, StringComparison.Ordinal))
         {
             return GameErrors.Validation($"A build for level '{session.LevelId}' is active; finish it or start a new one.");
@@ -1254,7 +1253,7 @@ public sealed class BuildFeature(GameContext context)
             return GameErrors.Validation("Level is locked; earn a star on the previous level.");
         }
 
-        var session = await context.BuildStore.LoadSessionAsync(playerId, cancellationToken);
+        var session = await LoadOpenSessionAsync(playerId, progress, cancellationToken);
         if (session is null)
         {
             return GameErrors.Validation("There is no active build to topple. Place a stone first.");
@@ -1377,12 +1376,9 @@ public sealed class BuildFeature(GameContext context)
         // a commit the player already earned.
         try
         {
-            await context.BuildAudit.AppendAsync(playerId, result, cancellationToken);
+            await context.BuildAudit.AppendAsync(playerId, result, CancellationToken.None);
         }
-        catch (IOException)
-        {
-        }
-        catch (UnauthorizedAccessException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
         {
         }
 
@@ -1392,26 +1388,36 @@ public sealed class BuildFeature(GameContext context)
         if (crownsAwarded > 0)
         {
             ledgerBalance += crownsAwarded;
-            await AuditCrownsAsync(playerId, "topple:chests", crownsAwarded, ledgerBalance, cancellationToken);
+            await AuditCrownsAsync(playerId, "topple:chests", crownsAwarded, ledgerBalance);
         }
 
         if (collectionBonus > 0)
         {
             ledgerBalance += collectionBonus;
-            await AuditCrownsAsync(playerId, "topple:collection", collectionBonus, ledgerBalance, cancellationToken);
+            await AuditCrownsAsync(playerId, "topple:collection", collectionBonus, ledgerBalance);
         }
 
         if (rivalReward > 0)
         {
             ledgerBalance += rivalReward;
-            await AuditCrownsAsync(playerId, "topple:rival", rivalReward, ledgerBalance, cancellationToken);
+            await AuditCrownsAsync(playerId, "topple:rival", rivalReward, ledgerBalance);
         }
 
         return GameResult<BuildToppleResponse>.Ok(
             new BuildToppleResponse(session.Revision + 1, result, result.Stars, stars, crowns, crownsAwarded, chestsOpened, newStones, justCompleted, collectionBonus, rivalWon, rivalReward, rivalName));
     }
 
-    private async Task AuditCrownsAsync(string playerId, string reason, int amount, int balance, CancellationToken cancellationToken)
+    /// <summary>
+    /// The active build. A session whose run is already committed (the process stopped before the session file was
+    /// deleted) is finished, so it can neither pay again nor block the next build.
+    /// </summary>
+    private async Task<BuildSessionDocument?> LoadOpenSessionAsync(string playerId, BuildProgressDocument progress, CancellationToken cancellationToken)
+    {
+        var session = await context.BuildStore.LoadSessionAsync(playerId, cancellationToken);
+        return session is not null && progress.Commits.Any(c => string.Equals(c.RunId, session.RunId, StringComparison.Ordinal)) ? null : session;
+    }
+
+    private async Task AuditCrownsAsync(string playerId, string reason, int amount, int balance)
     {
         if (amount == 0)
         {
@@ -1420,14 +1426,12 @@ public sealed class BuildFeature(GameContext context)
 
         // The crown ledger is an audit aid, never a gate: a disk problem is reported by its verifier, not by failing
         // a payout the player already earned.
+        // Not the request token: the payout is saved, so a client that disconnects must not lose its line.
         try
         {
-            await context.BuildEconomyAudit.AppendAsync(playerId, reason, amount, balance, cancellationToken);
+            await context.BuildEconomyAudit.AppendAsync(playerId, reason, amount, balance, CancellationToken.None);
         }
-        catch (IOException)
-        {
-        }
-        catch (UnauthorizedAccessException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
         {
         }
     }
