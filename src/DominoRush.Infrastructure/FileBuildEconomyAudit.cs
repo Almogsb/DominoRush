@@ -91,9 +91,9 @@ public sealed class FileBuildEconomyAudit : IBuildEconomyAudit
 
         string[] lines = File.ReadAllText(path, Encoding.UTF8).Split('\n');
         var entries = new List<BuildEconomyEntry>();
-        for (int i = 0; i < lines.Length; i++)
+        foreach (string raw in lines)
         {
-            string line = lines[i].Trim();
+            string line = raw.Trim();
             if (line.Length == 0)
             {
                 continue;
@@ -110,13 +110,9 @@ public sealed class FileBuildEconomyAudit : IBuildEconomyAudit
 
                 entries.Add(entry);
             }
-            catch (JsonException) when (i == lines.Length - 1)
+            catch (JsonException)
             {
-                // A torn last line is a crash tail: it was never a committed record.
-            }
-            catch (JsonException ex)
-            {
-                throw new InvalidDataException("The build crown ledger is not valid JSON.", ex);
+                // A crash tail was never a committed record; later appends follow it. A damaged committed record breaks the chain.
             }
         }
 

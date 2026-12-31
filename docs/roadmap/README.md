@@ -27,6 +27,9 @@ After every task:
 2. Run `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\roadmap-sync.ps1 -Update`.
 3. `offline-check` runs `-Check`; drift fails the build.
 
+The `progress` folder is `C:\DominoRush\progress`, or the folder in the environment variable
+`DOMINORUSH_PROGRESS`. If it does not exist, `-Update` writes only the generated markdown.
+
 Never hand-edit `progress\status.json`, `docs\ROADMAP.generated.md` or the `roadmap` block of the
 dashboard. If the site is stale, run `-Update`; if the source is wrong, fix `roadmap.json`.
 

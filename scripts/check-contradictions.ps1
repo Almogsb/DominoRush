@@ -380,13 +380,19 @@ if ((Test-Path -LiteralPath $routesFile) -and (Test-Path -LiteralPath $openApiFi
     }
 }
 
-$manifestPath = Join-Path $Root 'tools\client\manifest.json'
-if (Test-Path -LiteralPath $manifestPath) {
+$manifestName = 'tools\client\generated\client-manifest.json'
+$manifestPath = Join-Path $Root $manifestName
+if (-not (Test-Path -LiteralPath $routesFile)) { Add-Problem 'contracts\api-routes.txt is missing.' }
+elseif (-not (Test-Path -LiteralPath $manifestPath)) { Add-Problem "$manifestName is missing." }
+else {
     try { $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json } catch { $manifest = $null }
-    if ($manifest -and $manifest.routes -and $declaredRoutes -gt 0) {
-        $manifestCount = @($manifest.routes).Count
-        if ($manifestCount -ne $declaredRoutes) {
-            Add-Problem ("tools\client\manifest.json lists $manifestCount routes; contracts\api-routes.txt has $declaredRoutes.")
+    $clientRoutes = @($manifest.routes | Where-Object { $_ } | ForEach-Object { "$($_.method) $($_.path)" })
+    $contractRoutes = @([System.IO.File]::ReadAllLines($routesFile) | Where-Object { $_ -and -not $_.StartsWith('#') })
+    if ($clientRoutes.Count -eq 0) { Add-Problem "$manifestName has no routes." }
+    else {
+        foreach ($difference in @(Compare-Object $contractRoutes $clientRoutes -CaseSensitive)) {
+            $side = if ($difference.SideIndicator -eq '=>') { "$manifestName only" } else { 'contracts\api-routes.txt only' }
+            Add-Problem "Route '$($difference.InputObject)' is in $side."
         }
     }
 }

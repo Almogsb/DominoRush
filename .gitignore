@@ -37,3 +37,7 @@ unity/tests/**/bin/
 unity/tests/**/obj/
 unity/tests/.artifacts/
 Builds/
+# Local screenshots and build logs (scripts/g0-ui-shots.ps1, Unity builds).
+/artifacts/
+# Claude Code worktrees.
+.claude/worktrees/

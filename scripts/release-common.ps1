@@ -628,6 +628,8 @@ function Get-ServerHealth([int]$Port, [int]$TimeoutMilliseconds = 2000) {
         try { $body = $reader.ReadToEnd() } finally { $reader.Dispose() }
         return [pscustomobject]@{ Reachable = $true; Status = [int]$response.StatusCode; Body = $body; Error = $null }
     }
+    # A busy machine can stall the answer half-way; the caller tries again until its own timeout.
+    catch { return [pscustomobject]@{ Reachable = $false; Status = 0; Body = $null; Error = (Get-InnermostException $_.Exception).Message } }
     finally { $response.Close() }
 }
 

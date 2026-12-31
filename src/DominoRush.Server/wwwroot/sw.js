@@ -20,7 +20,6 @@ const SHELL = [
   '/css/combos.css',
   '/css/progression.css',
   '/css/features.css',
-  '/css/features/economy.css',
   '/css/features/battle.css',
   '/css/features/daily.css',
   '/css/features/machine.css',
@@ -143,7 +142,8 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  event.respondWith(cacheFirst(request));
+  // Modules import each other without ?v=, so after a release only the network has the matching file.
+  event.respondWith(url.searchParams.has('v') ? cacheFirst(request) : networkFirstAsset(request));
 });
 
 async function networkFirst(request) {
@@ -163,6 +163,23 @@ async function networkFirst(request) {
 function isAppShell(rawUrl) {
   const url = new URL(rawUrl);
   return url.pathname === '/' || url.pathname === '/index.html';
+}
+
+async function networkFirstAsset(request) {
+  const cache = await caches.open(CACHE);
+  try {
+    const response = await fetch(request);
+    if (response.ok && response.type === 'basic') {
+      cache.put(request, response.clone());
+    }
+    return response;
+  } catch (error) {
+    const cached = await cache.match(request);
+    if (cached) {
+      return cached;
+    }
+    throw error;
+  }
 }
 
 async function cacheFirst(request) {

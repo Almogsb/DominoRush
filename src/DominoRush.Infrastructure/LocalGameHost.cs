@@ -41,12 +41,12 @@ public sealed class LocalGameHost
         IGameRepository store;
         if (options.Store == PlayerStoreKind.Postgres)
         {
-            store = new PostgresGameRepository(options.DatabasePath!, options.DataDirectory, options.Diagnostics);
+            store = new PostgresGameRepository(options.DatabasePath!, options.DataDirectory);
         }
         else if (options.Store == PlayerStoreKind.Sqlite)
         {
             string databasePath = options.DatabasePath ?? Path.Combine(options.DataDirectory, "dominorush.db");
-            store = new SqliteGameRepository(databasePath, options.Diagnostics);
+            store = new SqliteGameRepository(databasePath);
         }
         else
         {

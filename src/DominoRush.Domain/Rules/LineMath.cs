@@ -98,8 +98,6 @@ public static class LineMath
 
     public static bool IsWild(LineTile tile) => tile.IsType(WildStone);
 
-    public static bool IsKey(LineTile tile) => tile.IsType(KeyStone);
-
     /// <summary>Whether either end matches the open pip; a Wild always matches.</summary>
     public static bool Matches(int? openPip, LineTile tile) =>
         openPip is null || IsWild(tile) || tile.LeftPip == openPip || tile.RightPip == openPip;
@@ -163,9 +161,6 @@ public static class LineMath
             .Select(r => new RewardAmount(r.RewardType, Scale(r.Amount, factor)))
             .ToList();
     }
-
-    public static string? FamilyOf(GameConfig config, string typeId) =>
-        config.FindStone(typeId)?.Family;
 
     /// <summary>The Mystery outcome type and range chosen by a token; the client never sees this before run end.</summary>
     public sealed record MysteryPick(string RewardType, long Min, long Max);

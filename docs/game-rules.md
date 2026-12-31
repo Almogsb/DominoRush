@@ -45,7 +45,7 @@ and v16 with its fixed x1/x2/x3/x5 list. See ADR-0046.
 | Key bridge | a matched non-replay Key arms `KeyArmed`; the next non-replay mismatch counts as matched at its 75% share (v18; 50% in v16/v17), the far edge becomes the open pip and the Key is consumed (Key takes precedence over Skip) |
 | Patterns | Value Run 3/5 = 12/30 Coins (+1 Gem at 5), Perfect Line 5/10, Reaction Duo 15 Coins, Armed Run, Mystery at run end (streak +1,500 bp, cap 3,000 Coins in v18; v16/v17: cap 2,500 and x5 v15) |
 | Tokens / shields | at most 1 each per knock; no time regeneration in line mode; never multiplied by the bet |
-| Armed attack | fires at run end; a second Attack tile pays its overflow Coins ֳ— the bet |
+| Armed attack | fires at run end and brings one raid token if the player has none; a second Attack tile pays its overflow Coins ֳ— the bet |
 
 v16 is calibrated as v15 with every non-line Coin and Gem price or flow multiplied by 5 (tower upgrade, tribute and daily
 floor, Machine and Empire base costs, level-up and season rewards, attack rewards, shield overflow, defender caps, rival

@@ -17,14 +17,12 @@ public sealed class SqliteGameRepository : IGameRepository, IStorageLayout
     private const string LocalPlayerKey = "local-player";
     private readonly string _databasePath;
     private readonly string _dataDirectory;
-    private readonly Action<string> _diagnostics;
     private readonly ConcurrentDictionary<string, SemaphoreSlim> _locks = new(StringComparer.Ordinal);
 
-    public SqliteGameRepository(string databasePath, Action<string>? diagnostics = null)
+    public SqliteGameRepository(string databasePath)
     {
         _databasePath = Path.GetFullPath(databasePath);
         _dataDirectory = Path.GetDirectoryName(_databasePath)!;
-        _diagnostics = diagnostics ?? (_ => { });
         Directory.CreateDirectory(_dataDirectory);
         using var connection = new SqliteConnection(ConnectionString);
         connection.Open();

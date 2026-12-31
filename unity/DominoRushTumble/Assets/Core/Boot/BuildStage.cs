@@ -21,9 +21,6 @@ namespace DominoRush.Core.Boot
         private readonly Dictionary<int, Quaternion> fallRotations = new Dictionary<int, Quaternion>();
         private readonly Dictionary<int, bool> fallen = new Dictionary<int, bool>();
         private readonly Dictionary<int, GameObject> gems = new Dictionary<int, GameObject>();
-        private readonly Dictionary<int, Renderer> slotRenders = new Dictionary<int, Renderer>();
-        private Transform selectedRing;
-        private int selectedSlot = -1;
 
         public Transform Root => root;
 
@@ -68,9 +65,6 @@ namespace DominoRush.Core.Boot
             fallRotations.Clear();
             fallen.Clear();
             gems.Clear();
-            slotRenders.Clear();
-            selectedRing = null;
-            selectedSlot = -1;
             if (root != null)
             {
                 Object.Destroy(root.gameObject);
@@ -143,7 +137,6 @@ namespace DominoRush.Core.Boot
                 var padColor = isGem ? padGem : (edge.Gate ? padGate : (edge.Hazard ? padHazard : (edge.Branch ? padBranch : padNormal)));
                 var pad = GreyboxWorldBuilder.AddPrimitive(root, PrimitiveType.Cylinder, "SlotPad_" + edge.Slot, p, new Vector3(0.74f, 0.03f, 0.74f), padColor);
                 pad.transform.localRotation = Quaternion.identity;
-                slotRenders[edge.Slot] = pad.GetComponent<Renderer>();
                 GreyboxWorldBuilder.AddPrimitive(root, PrimitiveType.Cylinder, "SlotRim_" + edge.Slot, p + new Vector3(0f, -0.012f, 0f), new Vector3(0.9f, 0.025f, 0.9f), GreyboxWorldBuilder.MakeMaterial(new Color(1f, 0.82f, 0.32f), 0f, 0.5f));
                 if (isGem)
                 {
@@ -164,27 +157,6 @@ namespace DominoRush.Core.Boot
                     GreyboxWorldBuilder.AddPrimitive(root, PrimitiveType.Cube, "HazardSpikeB_" + edge.Slot, p + new Vector3(0.3f, 0.28f, 0f), new Vector3(0.16f, 0.42f, 0.16f), padHazard).transform.localRotation = Quaternion.Euler(0f, 0f, -28f);
                 }
             }
-
-            selectedRing = GreyboxWorldBuilder.AddPrimitive(root, PrimitiveType.Cylinder, "SelectedRing", new Vector3(0f, -50f, 0f), new Vector3(1.05f, 0.03f, 1.05f), GreyboxWorldBuilder.MakeMaterial(new Color(1f, 0.86f, 0.25f), 0.2f, 0.7f, true)).transform;
-            selectedRing.gameObject.SetActive(false);
-        }
-
-        public void SetSelectedSlot(int slot)
-        {
-            selectedSlot = slot;
-            if (selectedRing == null) return;
-            if (slot >= 0 && level != null)
-            {
-                var edge = level.FindEdge(slot);
-                if (edge != null)
-                {
-                    selectedRing.gameObject.SetActive(true);
-                    selectedRing.position = SlotWorld(level, edge) + new Vector3(0f, -0.03f, 0f);
-                    return;
-                }
-            }
-
-            selectedRing.gameObject.SetActive(false);
         }
 
         public void UpdateIdle(float time)
@@ -198,18 +170,6 @@ namespace DominoRush.Core.Boot
                     pair.Value.transform.localRotation = Quaternion.Euler(0f, time * 70f + pair.Key * 30f, 45f);
                 }
             }
-
-            if (selectedRing != null && selectedRing.gameObject.activeSelf)
-            {
-                var s = 1f + Mathf.Sin(time * 5f) * 0.05f;
-                selectedRing.localScale = new Vector3(1.05f * s, 0.03f, 1.05f * s);
-            }
-        }
-
-        public bool IsFallen(int slot)
-        {
-            bool value;
-            return fallen.TryGetValue(slot, out value) && value;
         }
 
         public void PlaceStone(int slot, string stoneId)
@@ -291,26 +251,6 @@ namespace DominoRush.Core.Boot
             pivot.rotation = fallRotations[slot];
         }
 
-        public void RestoreStanding()
-        {
-            foreach (var pair in stonePivots)
-            {
-                if (pair.Value == null) continue;
-                fallen[pair.Key] = false;
-                pair.Value.rotation = standRotations[pair.Key];
-            }
-        }
-
-        public void FlashSlot(int slot)
-        {
-            Renderer renderer;
-            if (slotRenders.TryGetValue(slot, out renderer) && renderer != null)
-            {
-                var tr = renderer.transform;
-                tr.localScale = new Vector3(0.95f, 0.05f, 0.95f);
-            }
-        }
-
         public void GemCollect(int slot)
         {
             GameObject gem;
@@ -325,12 +265,6 @@ namespace DominoRush.Core.Boot
         {
             GameObject gem;
             return gems.TryGetValue(slot, out gem) && gem != null && gem.activeSelf;
-        }
-
-        public Transform StoneTransform(int slot)
-        {
-            Transform pivot;
-            return stonePivots.TryGetValue(slot, out pivot) ? pivot : null;
         }
 
         public static Color StoneColor(string stoneId)

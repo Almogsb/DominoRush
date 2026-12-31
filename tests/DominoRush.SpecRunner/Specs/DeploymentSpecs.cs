@@ -188,6 +188,8 @@ internal static class DeploymentSpecs
     [Spec("DEP-03", "A failed health check rolls the install back: the previous version runs again; data the failed version did not touch is kept byte for byte, data it wrote is restored from the pre-upgrade backup and kept aside")]
     public static async Task AutomaticRollback()
     {
+        await ExpectStalledHealthAnswerIsRetriedAsync();
+
         var package = ReleaseFixture.Prebuilt;
         var broken = ReleaseFixture.Broken;
         await using var deployment = new Deployment(Port);
@@ -497,6 +499,24 @@ internal static class DeploymentSpecs
 
         files.Sort(StringComparer.Ordinal);
         return files;
+    }
+
+    /// <summary>A busy machine can stall the first health answer half-way: that is "not healthy yet", never an aborted install.</summary>
+    private static async Task ExpectStalledHealthAnswerIsRetriedAsync()
+    {
+        using var listener = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var accepted = listener.AcceptTcpClientAsync();
+        string common = Path.Combine(RepoPaths.Root, "scripts", "release-common.ps1");
+        int port = ((IPEndPoint)listener.LocalEndpoint).Port;
+        using var probe = ChildProcess.Start(
+            Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe"),
+            "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command",
+            $"$ErrorActionPreference = 'Stop'; . '{common}'; 'reachable=' + (Get-ServerHealth {port} 1500).Reachable");
+        using var client = await accepted.WaitAsync(TimeSpan.FromSeconds(60));
+        await client.GetStream().WriteAsync(Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\n{"));
+        var (_, output) = await probe.WaitAsync(TimeSpan.FromSeconds(60));
+        Check.True(output.Contains("reachable=False", StringComparison.Ordinal), "a stalled health answer is retried: " + output);
     }
 
     private static async Task ExpectRolledBack(Deployment deployment, string version, string what)

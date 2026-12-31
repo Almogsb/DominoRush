@@ -42,6 +42,22 @@ jobs:
         shell: powershell
         run: .\scripts\check-web.ps1
 
+      - name: Node tool tests
+        shell: powershell
+        run: node --test (Get-ChildItem tools\greybox, tools\economy -Filter *.test.mjs).FullName
+
+      - name: Generated API client
+        shell: powershell
+        run: node tools\client\generate-client.mjs --check
+
+      - name: Unity core tests
+        shell: powershell
+        run: dotnet run --project unity\tests\DominoRushTumble.CoreTests -c Release -- --repo .
+
+      - name: Dashboard truth
+        shell: powershell
+        run: .\scripts\sync-dashboard.ps1 -ValidateOnly
+
       - name: Verify
         shell: powershell
         run: .\scripts\offline-check.ps1

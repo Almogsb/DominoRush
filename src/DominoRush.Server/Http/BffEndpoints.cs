@@ -64,7 +64,16 @@ public static class BffEndpoints
 
             string redirectUri = AbsoluteCallback(http, jwt.RedirectUri);
             OidcSignIn? signIn;
-            try { signIn = await oidc.CompleteAsync(code[0]!, redirectUri, transaction, http.RequestAborted); } catch (Exception ex) { return Results.Text(ex.ToString(), statusCode: 500); }
+            try
+            {
+                signIn = await oidc.CompleteAsync(code[0]!, redirectUri, transaction, http.RequestAborted);
+            }
+            catch (Exception ex)
+            {
+                app.Logger.LogError(ex, "OIDC sign-in failed (correlation id {CorrelationId}).", http.TraceIdentifier);
+                return Results.Redirect(FailedReturn);
+            }
+
             if (signIn is null)
             {
                 return Results.Redirect(FailedReturn);

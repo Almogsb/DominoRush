@@ -785,7 +785,8 @@ namespace DominoRush.Core.UI
             foreach (var placement in game.Config.ads.placements)
             {
                 var id = placement.id;
-                var name = placement.name.Replace("Reward: ", string.Empty);
+                // Built from the amount that is paid: the config's own label says 150 coins but pays 120.
+                var name = placement.rewardType == "coins" ? "+" + RewardText(placement.amount, 0, 0, 0) : placement.name.Replace("Reward: ", string.Empty);
                 var left = session.Ads.Remaining(id);
                 var line = Row(content, placement.rewardType == "coins" ? "coin" : placement.rewardType == "push" ? "push" : "quests", UiTheme.Coral, name.Substring(0, 1).ToUpperInvariant() + name.Substring(1), left > 0 ? left + " of " + placement.dailyCap + " left today" : "All used. Back tomorrow.", 260f);
                 if (left <= 0) { DoneMark(line, "Used"); continue; }
@@ -793,7 +794,7 @@ namespace DominoRush.Core.UI
                 {
                     var claim = game.Session.WatchAd(id);
                     if (game.AudioDirector != null) game.AudioDirector.PlayRedeem(claim.ok);
-                    ShowBanner(claim.ok ? "Simulated ad finished. Reward added!" : "No ad available right now.");
+                    ShowBanner(claim.ok ? "Simulated ad finished. Reward added!" : claim.error == "PushesFull" ? PushesFullText : "No ad available right now.");
                 }));
             }
 
@@ -844,11 +845,14 @@ namespace DominoRush.Core.UI
             }));
         }
 
+        private const string PushesFullText = "Your pushes are already full. Use one first.";
+
         private static string PurchaseError(string error)
         {
             switch (error)
             {
                 case "NotEnoughGems": return "You need more gems for this.";
+                case "PushesFull": return PushesFullText;
                 case "SpendCapReached": return "You reached today's gem limit. Come back tomorrow.";
                 case "AlreadyOwned": return "You already own this.";
                 case "LockedUntilFirstSocialWin": return "This opens after your first raid or wreck.";

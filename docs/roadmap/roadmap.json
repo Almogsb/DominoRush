@@ -1,6 +1,6 @@
 ﻿{
     "schemaVersion":  1,
-    "updatedAt":  "2026-12-31T22:20:00+02:00",
+    "updatedAt":  "2026-12-31T22:30:00+02:00",
     "product":  "Domino Rush 2.0 - Tumble Kingdoms (Unity 6 client + .NET server)",
     "currentPhase":  "phase-0",
     "phaseWeights":  {
@@ -383,7 +383,7 @@
                                        ],
                       "evidence":  [
                                        "BuildModeController + BuildStage: 60-level trail, 3D board and slot pads, ten stone models, tap-to-place/remove, CLEAR/AUTO/TOPPLE, committed replay, SPEED x1/x2/INSTANT, STONE CODEX and result sheet (STATUS.md 2026-12-27)",
-                                       "Build screenshots reviewed in artifacts/ui-shots/build-*.png (build-select, build-level, build-auto, build-topple, build-codex)"
+                                       "Build screenshots reviewed locally, not kept in git (build-select, build-level, build-auto, build-topple, build-codex)"
                                    ],
                       "blockedBy":  null,
                       "updatedAt":  "2026-12-29T00:35:00+02:00"
@@ -1405,9 +1405,19 @@
                  ],
     "log":  [
                 {
+                  "at":  "2026-12-31T22:30:00+02:00",
+                  "title":  "ATTACK token and big-win order",
+                  "detail":  "Owner-approved rule fixes. A fired ATTACK brings a raid token when the player has none (LIN-07, LIN-13; v18 about 11.7 to 15.0 tokens per 100 knocks for a player who raids at once). The Unity big-win guarantee is checked first (PITY-UNITY-01; simulation bands pass, longest gap 8 to 7)."
+                },
+                {
                   "at": "2026-12-31T22:20:00+02:00",
                   "title": "DEP-02 and PERF-02 no longer flaky",
                   "detail": "DEP-02 failed about half the time because it assumed every TOPPLE pays coins or gems; a random hand of utility stones (Bomb, Shield, Key) rightly pays nothing. It now checks that the wallet grows by exactly the rewards the TOPPLE reports. PERF-02 keeps its 200 ms limit and gets the same three attempts as LOAD-01. The install specs (DEP) pick free ports, so two test runs on one PC no longer break each other. No game or server code changed."
+                },
+                {
+                  "at":  "2026-12-31T21:50:00+02:00",
+                  "title":  "Repository cleanup and bug fixes",
+                  "detail":  "Unused files and dead code removed, AGENTS.md rewritten. Save, sign-in, migration, double-payout, AUTO, offline-cache and Unity save/luck/gift bugs fixed with tests. Three Unity display fixes have no automated test. Core 31/31, EditMode 11/11, PlayMode 2/2. Not verified: a real identity provider, Docker, a real PostgreSQL backup, a phone."
                 },
                 {
                   "at": "2026-12-31T21:40:00+02:00",

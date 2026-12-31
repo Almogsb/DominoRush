@@ -209,16 +209,6 @@ namespace DominoRush.Features.Album
             CompletedSetMask = completedSetMask;
         }
 
-        private bool AllLiveCollected()
-        {
-            for (var i = 0; i < liveSets * cardsPerSet; i++)
-            {
-                if (!cards[i]) return false;
-            }
-
-            return true;
-        }
-
         private int FindFirstMissing()
         {
             for (var i = 0; i < cards.Length; i++)

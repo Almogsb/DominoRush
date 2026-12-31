@@ -7,7 +7,6 @@ namespace DominoRush.Core.Boot
     {
         private GameUiController controller;
 
-        public bool UsingLegacyImGui => false;
         public string OpenSheetName => controller != null ? controller.OpenSheetName : null;
         public GameUiController Controller => controller;
         public bool Visible => controller != null && controller.IsVisible;

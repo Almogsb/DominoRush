@@ -67,21 +67,17 @@ namespace DominoRush.Features.Tumble
                 return TumbleOutcomes.Shield;
             }
 
-            if (state.pushesSinceMeaningful >= config.pity.meaningfulWithinPushes - 1)
-            {
-                return PickWeighted(Restrict(weights, TumbleOutcomes.Meaningful), rng);
-            }
-
+            // Before the visible-progress rule: every big moment is also visible progress, but not the other way round.
             if (state.pushesSinceBigMoment >= config.pity.bigMomentWithinPushes - 1)
             {
                 return PickWeighted(Restrict(weights, config.pity.bigMoments), rng);
             }
 
-            return PickWeighted(AllWeights(weights), rng);
-        }
+            if (state.pushesSinceMeaningful >= config.pity.meaningfulWithinPushes - 1)
+            {
+                return PickWeighted(Restrict(weights, TumbleOutcomes.Meaningful), rng);
+            }
 
-        public static string PickFromWeights(LaneWeights weights, SeededRng rng)
-        {
             return PickWeighted(AllWeights(weights), rng);
         }
 

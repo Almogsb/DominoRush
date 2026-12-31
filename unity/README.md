@@ -19,7 +19,7 @@ Status: **licensed (Unity Personal), imported and compiled in the real Editor; E
 
 This is the runnable greybox prototype from `docs/g0/unity-greybox-prototype.md`, built code-first so it needs no hand-authored scene assets:
 
-- **Runtime bootstrap:** `Assets/Core/Boot/GreyboxGame.cs` uses `[RuntimeInitializeOnLoadMethod]` to build the whole greybox scene at runtime from `SampleScene.unity` (or any loaded scene), loads `Resources/tumble-config.v1.json`, and creates camera, lights, island, 48-stone domino course, six landmarks, Rocco stand-in, three Sparring rival plots, coin pool and HUD.
+- **Runtime bootstrap:** `Assets/Core/Boot/GreyboxGame.cs` uses `[RuntimeInitializeOnLoadMethod]` to build the whole greybox scene at runtime from `SampleScene.unity` (or any loaded scene), loads `Resources/tumble-config.v2.json`, and creates camera, lights, island, 48-stone domino course, six landmarks, Rocco stand-in, three Sparring rival plots, coin pool and HUD.
 - **Tumble:** three lanes (Fortune / Relics / Guard), one-tap Push, server-style committed result + ordered timeline (`TumbleResult`, `TumbleTimelineBuilder`, `TumbleOutcomeResolver`), scripted five-push FTUE, pity (meaningful ג‰₪3 pushes, big moment ג‰₪10, early raid/shield), capped raids, labeled Sparring rivals, shields, relic cards, chain bonanza.
 - **Kingdom:** Sunny Valley, six landmarks ֳ— four steps, ruin ג†’ repaired ג†’ grand visual states via primitive stacks plus shape emblem and state text, one-tap upgrade cost chips anchored to each landmark, damage and discounted repair, world completion banner.
 - **Raid/Wreck:** labeled **Sparring** rivals only, capped 15% / 1,000-coin vault steal (never a wallet), vault stack, rival shields, wreck breaks a shield first else damages a landmark, Raid/Wreck action cards after a Tumble result.
@@ -39,7 +39,7 @@ Implemented in 2026-12-25 from the Unity upgrade plan (see `docs/g0/unity-v2-ver
 
 - Config `Resources/tumble-config.v2.json` (byte-identical to `config/g0/tumble-config.v2.json`): Chain Charge every 5 pushes with per-lane charged tables, raid target choice (3 labeled Sparring rivals) + 12h 20% Revenge, world 2 Candy Harbor, quests/streak/events/pass/levels/league/guild/shop/ads.
 - Runtime UGUI HUD in `Assets/Core/Boot/UI/` (charge meter, push timer, next-goal pill, lane cards, PUSH/SKIP, world-anchored landmark buttons, side rail with Raid/Album/Quests/Events/Pass/Shop/Guild/League/How/Settings, 3-target picker, FTUE bubbles, invite + Starter Pack value-modals, sheets, DEV sheet, F3 perf overlay). Keyboard: 1/2/3 lane, Space push, Esc close, F3 perf.
-- Saves to `Application.persistentDataPath/DominoRush/profile.json` (versioned + checksummed, atomic write, corrupt file quarantined with a fresh-profile warning).
+- Saves to `Application.persistentDataPath/DominoRush/profile.json` (versioned + checksummed, atomic write, corrupt file quarantined with a fresh-profile warning). A save that cannot be read or comes from a newer version stays in place and is never overwritten; that session is not saved. PlayMode tests use a temporary save folder.
 - Procedural audio `AudioDirector` (no binary assets: SFX/UI pools, ambient, 76.8s music loop, Android haptics) and first-party URP shaders `ToonDiorama`, `Water`, `SkyGradient`, `AdditiveBeam`.
 - Scripts: `scripts\g0-unity-verify.ps1 [-EditorTests]`, `scripts\g0-unity-build.ps1 [-Target Windows|Android|All] [-Smoke]`, `scripts\g0-economy-simulation-v2.ps1`.
 - Tests: core 23/23, EditMode 8/8, PlayMode 1/1, compile check 0 warnings/0 errors, Windows player smoke (10s, no exceptions), Android ARM64 APK built (29,815,690 bytes); v2 simulation all acceptance bands PASS.
@@ -59,21 +59,23 @@ External gates still open: physical-device performance/thermal measurements, hum
 | `Assets/Core/State` | `PrototypeSession` ג€” the deterministic mock-server commit loop (pure C#) |
 | `Assets/Core/Accessibility` | reduced motion / high contrast / haptics / audio flags |
 | `Assets/Core/Analytics` | `FtueTimeline` |
-| `Assets/Core/Audio` | `PrototypeAudio` procedural clips + pooled sources (Unity) |
+| `Assets/Core/Audio` | `AudioDirector` procedural clips + pooled sources (Unity) |
 | `Assets/Core/Boot` | `GreyboxGame`, `GreyboxHud`, `GreyboxWorldBuilder`, `TumblePresentationDirector`, `CameraRig`, `TumbleConfigLoader` (Unity) |
 | `Assets/Features/Tumble` | seeded RNG, outcomes, resolver, timeline builder, result models (pure C#) |
 | `Assets/Features/Kingdom` | landmark state, upgrades, damage/repair (pure C#) |
 | `Assets/Features/Raid` | Sparring rivals, vault steal, shields, wrecks (pure C#) |
 | `Assets/Features/Album` | cards, duplicates, dust, crafting (pure C#) |
-| `Assets/Features/{Guild,League,Events,Shop,Pass}` | module asmdefs + placeholders for G1/G2 |
-| `Assets/Resources/tumble-config.v1.json` | runtime copy of `config/g0/tumble-config.v1.json` (must stay byte-identical; a test enforces it) |
-| `Assets/StreamingAssets/tumble-config.v1.json` | same config for StreamingAssets consumers; also test-locked |
+| `Assets/Features/Progression` | quests, streak, events, pass, league, achievements (pure C#) |
+| `Assets/Features/Guild`, `Assets/Features/Shop` | guild preview; shop SKUs, gem spend cap and simulated ads (pure C#) |
+| `Assets/Features/Build` | Build & Topple levels, solver, campaign and auto planner (pure C#) |
+| `Assets/Resources/tumble-config.v2.json` | runtime copy of `config/g0/tumble-config.v2.json`, the only config the game loads (must stay byte-identical; a test enforces it) |
+| `Assets/StreamingAssets/tumble-config.v2.json` | same config, not loaded at runtime; also test-locked |
 | `Assets/Scenes/SampleScene.unity` | URP template scene; code bootstrap builds the greybox on load |
 | `Assets/Tests/EditMode` | NUnit EditMode tests (`DominoRush.Tests.EditMode`, 8 tests): JsonUtility config load, repo/Resources parity, FTUE, determinism, Raid/Wreck/Sparring, timeline ordering, accessibility, 80-player ֳ— 14-day economy |
 | `Assets/Tests/PlayMode` | PlayMode test (`DominoRush.Tests.PlayMode`, 1 test): real runtime bootstrap, world/camera/HUD creation, scripted 5-push FTUE, upgrade, Raid prompt, shield, ledger reconcile, incoming wreck, reset |
 | `Assets/Editor/G0Build.cs` | Editor build entry points: `BuildAndroidArm64` (default project setting now ARM64 + IL2CPP), `BuildAndroidEmulatorX64` (x86_64 + IL2CPP for emulator) |
 
-Each module has one `.asmdef`; pure logic assemblies set `noEngineReferences: true`, only `Core.Audio` and `Core.Boot` reference `UnityEngine`. No G0 code references `Assets/Features/Guild`, `League`, `Events`, `Shop` or `Pass`.
+Each module has one `.asmdef`; pure logic assemblies set `noEngineReferences: true`, only `Core.Audio` and `Core.Boot` reference `UnityEngine`. `Core.State` uses every feature module except `Build`, which `Core.Boot` drives directly.
 
 ## Verification without a Unity license (kept as a fast pre-check)
 
@@ -138,7 +140,7 @@ No physical Android/iOS device or cloud device farm is attached (`adb devices` s
 ## Known G0 limitations (by design)
 
 - No real server, accounts, IAP, ads, live events, guilds, trading, leagues or final art/audio; outcomes are committed by the mock `PrototypeSession` inside the client.
-- `JsonUtility` loads the config from `Resources`; the config DTO uses only fields/arrays (no dictionaries) to stay `JsonUtility`-compatible. The Resources/StreamingAssets copies are test-locked to `config/g0/tumble-config.v1.json`.
+- `JsonUtility` loads the config from `Resources`; the config DTO uses only fields/arrays (no dictionaries) to stay `JsonUtility`-compatible. The Resources/StreamingAssets copies are test-locked to `config/g0/tumble-config.v2.json`.
 - Greybox UI strings use the legacy built-in font; final UI uses TextMeshPro with localization at G1.
 - Haptics is a Settings flag only in G0; final haptics wiring lands with G1 polish.
 - The Sparring rival plots exist in the world and in the Raid panel/prompt, but are mostly outside the startup camera frame in the current Windows window; the Raid panel and prompt carry the Sparring flow.

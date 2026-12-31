@@ -1,4 +1,5 @@
 using System.Collections;
+using System.IO;
 using DominoRush.Core.Boot;
 using DominoRush.Features.Tumble;
 using NUnit.Framework;
@@ -9,6 +10,25 @@ namespace DominoRush.Tests.PlayMode
 {
     public sealed class GreyboxPlayModeTests
     {
+        private string saveDirectory;
+
+        [OneTimeSetUp]
+        public void UseTemporarySaveFolder()
+        {
+            Assert.IsNull(Object.FindFirstObjectByType<GreyboxGame>(), "the game must not start before the temporary save folder is set");
+            saveDirectory = Path.Combine(Path.GetTempPath(), "domino-playmode-" + System.Guid.NewGuid().ToString("N"));
+            GreyboxGame.SaveDirectoryOverride = saveDirectory;
+        }
+
+        [OneTimeTearDown]
+        public void RemoveTemporarySaveFolder()
+        {
+            // The game goes first: a live one would write into the folder again on quit.
+            foreach (var game in Object.FindObjectsByType<GreyboxGame>(FindObjectsSortMode.None)) Object.DestroyImmediate(game.gameObject);
+            GreyboxGame.SaveDirectoryOverride = null;
+            if (saveDirectory != null && Directory.Exists(saveDirectory)) Directory.Delete(saveDirectory, true);
+        }
+
         [UnityTest]
         public IEnumerator BootstrapCommitsFtueWithChoiceSkipAndSave()
         {
@@ -24,6 +44,7 @@ namespace DominoRush.Tests.PlayMode
                     yield return null;
                 }
 
+                Assert.AreEqual(saveDirectory, game.SaveStore.DirectoryPath, "tests never use the player's save");
                 game.RequestReset();
                 yield return null;
 
@@ -180,6 +201,7 @@ namespace DominoRush.Tests.PlayMode
                     yield return null;
                 }
 
+                Assert.AreEqual(saveDirectory, game.SaveStore.DirectoryPath, "tests never use the player's save");
                 game.RequestReset();
                 yield return null;
                 Assert.IsNotNull(game.BuildMode, "Build mode controller missing");

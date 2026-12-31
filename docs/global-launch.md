@@ -56,7 +56,7 @@ Using it is possible but adds a browser client adapter and a separate test pass;
 launch. Pick a standard OIDC provider first, keep the existing flow, and revisit Supabase Auth only if
 its pricing at high monthly-active-user counts justifies the adapter.
 
-Configuration: issuer, API audience, client id, redirect URI `.../auth/callback`, and the
+Configuration: issuer, audience (the client id), client id, redirect URI `.../auth/callback`, and the
 provider's public keys exported to `keys/jwks.json` (mounted read-only; never committed).
 
 ## 5. Hosting options

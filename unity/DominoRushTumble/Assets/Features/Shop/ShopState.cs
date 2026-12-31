@@ -66,7 +66,7 @@ namespace DominoRush.Features.Shop
             return true;
         }
 
-        public ShopPurchase Purchase(string id, bool firstSocialWin, int currentGems, DateTime nowUtc)
+        public ShopPurchase Purchase(string id, bool firstSocialWin, int currentGems, DateTime nowUtc, bool pushesFull)
         {
             EnsureDay(nowUtc);
             var sku = Find(id);
@@ -77,9 +77,11 @@ namespace DominoRush.Features.Shop
             {
                 if (currentGems < sku.gems) return new ShopPurchase { ok = false, error = "NotEnoughGems" };
                 if (spendTodayGems + sku.gems > config.shop.dailySpendCapGems) return new ShopPurchase { ok = false, error = "SpendCapReached" };
-                spendTodayGems += sku.gems;
             }
 
+            var onlyPushes = sku.pushes > 0 && sku.coins <= 0 && sku.cards <= 0 && sku.shields <= 0 && !sku.unlocksPass && string.IsNullOrEmpty(sku.cosmetic);
+            if (pushesFull && onlyPushes) return new ShopPurchase { ok = false, error = "PushesFull" };
+            if (sku.gems > 0) spendTodayGems += sku.gems;
             if (sku.oneTime) owned.Add(sku.id);
             return new ShopPurchase
             {
@@ -178,13 +180,14 @@ namespace DominoRush.Features.Shop
             return -1;
         }
 
-        public AdClaim Watch(string placementId, DateTime nowUtc)
+        public AdClaim Watch(string placementId, DateTime nowUtc, bool pushesFull)
         {
             EnsureDay(nowUtc);
             var index = PlacementIndex(placementId);
             if (index < 0) return new AdClaim { ok = false, error = "UnknownPlacement" };
             var placement = config.ads.placements[index];
             if (counts[index] >= placement.dailyCap) return new AdClaim { ok = false, error = "DailyCapReached" };
+            if (pushesFull && placement.rewardType == "push") return new AdClaim { ok = false, error = "PushesFull" };
             counts[index]++;
             if (placement.rewardType == "questDouble") questDoublePending = true;
             return new AdClaim

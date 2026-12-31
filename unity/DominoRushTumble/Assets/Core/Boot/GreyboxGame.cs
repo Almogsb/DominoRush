@@ -20,8 +20,6 @@ namespace DominoRush.Core.Boot
     [DefaultExecutionOrder(-100)]
     public sealed partial class GreyboxGame : MonoBehaviour
     {
-        public const uint DefaultSeed = 20261224u;
-
         public TumbleConfig Config { get; private set; }
         public PrototypeSession Session { get; private set; }
         public GreyboxWorld World { get; private set; }
@@ -35,7 +33,7 @@ namespace DominoRush.Core.Boot
         public LocalSaveStore SaveStore { get; private set; }
         public FtueTimeline Ftue { get; } = new FtueTimeline();
         public Camera MainCamera { get; private set; }
-        public uint Seed { get; private set; } = DefaultSeed;
+        public static string SaveDirectoryOverride; // tests only: keeps them away from the player's save
         public string SelectedLane { get; private set; } = LaneIds.Fortune;
         public bool Busy { get; private set; }
         public bool BusyCompleted { get; private set; }
@@ -67,6 +65,8 @@ namespace DominoRush.Core.Boot
         private static void Bootstrap()
         {
             if (FindFirstObjectByType<GreyboxGame>() != null) return;
+            // The Unity test runner's scene: tests create the game themselves, after choosing a temporary save folder.
+            if (UnityEngine.SceneManagement.SceneManager.GetActiveScene().name.StartsWith("InitTestScene", StringComparison.Ordinal)) return;
             var go = new GameObject("DominoRushGreybox");
             go.AddComponent<GreyboxGame>();
         }
@@ -90,7 +90,7 @@ namespace DominoRush.Core.Boot
 
             if (Application.isBatchMode) { AudioDirector.Silent = true; AudioListener.volume = 0f; }
             SetupScene();
-            CreateSession(Seed);
+            CreateSession();
             Hud = gameObject.AddComponent<GreyboxHud>();
             Hud.Configure(this);
             BuildMode = gameObject.AddComponent<BuildModeController>();
@@ -384,12 +384,11 @@ namespace DominoRush.Core.Boot
 
         public void SetPersistenceEnabled(bool enabled)
         {
-            SaveStore = enabled ? new LocalSaveStore(Path.Combine(Application.persistentDataPath, "DominoRush")) : null;
+            SaveStore = enabled ? new LocalSaveStore(SaveDirectoryOverride ?? Path.Combine(Application.persistentDataPath, "DominoRush")) : null;
         }
 
-        private void CreateSession(uint seed)
+        private void CreateSession()
         {
-            Seed = seed;
             SetPersistenceEnabled(true);
             PrototypeSession loadedSession = null;
             if (SaveStore != null)
@@ -399,11 +398,10 @@ namespace DominoRush.Core.Boot
                 if (!loaded.fresh && loaded.data != null)
                 {
                     loadedSession = PrototypeSession.FromSave(Config, loaded.data);
-                    Seed = loadedSession.SeedValue != 0 ? loadedSession.SeedValue : seed;
                 }
             }
 
-            Session = loadedSession ?? new PrototypeSession(Config, SeededRng.MixSeed(seed, 0));
+            Session = loadedSession ?? new PrototypeSession(Config, SeededRng.NewSeed());
             Ftue.Reset();
             Busy = false;
             PromptKind = null;
@@ -418,13 +416,16 @@ namespace DominoRush.Core.Boot
             }
 
             Session.ApplyRegen();
-            if (Session.TryDailyGift())
-            {
-                SetBanner("Daily gift: +" + Config.dailies.giftPushes + (Config.dailies.giftPushes == 1 ? " push" : " pushes"));
-            }
+            GrantDailyGift();
 
             FtueStageKey = null;
             UpdateFtueStage();
+        }
+
+        private void GrantDailyGift()
+        {
+            if (!Session.TryDailyGift()) return;
+            SetBanner("Daily gift: +" + Config.dailies.giftPushes + (Config.dailies.giftPushes == 1 ? " push" : " pushes"));
         }
 
         private void SetupScene()
@@ -654,6 +655,7 @@ namespace DominoRush.Core.Boot
         {
             Busy = false;
             BusyCompleted = true;
+            GrantDailyGift(); // a gift that found the pushes full at launch fits after the first push
             RefreshWorld();
             SaveNow();
             UpdateFtueStage();
@@ -840,9 +842,8 @@ namespace DominoRush.Core.Boot
             }
 
             if (SaveStore == null) SetPersistenceEnabled(true);
-            Session = new PrototypeSession(Config, SeededRng.MixSeed(DefaultSeed, 0));
+            Session = new PrototypeSession(Config, SeededRng.NewSeed());
             Session.ApplyRegen();
-            Seed = DefaultSeed;
             Ftue.Reset();
             PromptKind = null;
             PromptResult = null;
@@ -909,7 +910,7 @@ namespace DominoRush.Core.Boot
             if (Session == null || Config == null) return "no session";
             var inactive = 0;
             foreach (var slot in Session.Events.Slots(Session.Clock())) if (!slot.active) inactive++;
-            return "config " + Config.configVersion + " | seed " + Seed + " | rev " + Session.Revision + " | total pushes " + Session.TotalPushes +
+            return "config " + Config.configVersion + " | seed " + Session.SeedValue + " | rev " + Session.Revision + " | total pushes " + Session.TotalPushes +
                    "\nwallet " + Session.Coins + "c | faucets T" + Session.FaucetTumble + " R" + Session.FaucetRaid + " Q" + Session.FaucetQuestsEvents + " G" + Session.FaucetGiftsAds +
                    " | sinks " + Session.SinkCoins + " | delta " + Session.Reconcile() +
                    "\npush " + Session.Pushes + "/" + Config.pushes.capacity + " next " + ProfileService.FormatTimer(Session.SecondsToNextPush()) +
@@ -940,34 +941,6 @@ namespace DominoRush.Core.Boot
         {
             if (Session == null || index < 0 || index >= Session.Kingdom.Landmarks.Count) return null;
             return Session.Kingdom.Landmarks[index];
-        }
-
-        public string NextGoalText()
-        {
-            if (Session == null) return string.Empty;
-            var index = -1;
-            var bestCost = int.MaxValue;
-            for (var i = 0; i < Session.Kingdom.Landmarks.Count; i++)
-            {
-                var landmark = Session.Kingdom.Landmarks[i];
-                if (landmark.damaged)
-                {
-                    return "Repair " + landmark.name + " (" + Config.incoming.repairCoins + "c)";
-                }
-
-                if (landmark.step >= landmark.steps.Length) continue;
-                var cost = landmark.steps[landmark.step];
-                if (cost < bestCost)
-                {
-                    bestCost = cost;
-                    index = i;
-                }
-            }
-
-            if (index < 0) return Session.Kingdom.WorldName + " complete";
-            var target = Session.Kingdom.Landmarks[index];
-            var nextCost = target.steps[target.step];
-            return target.name + " " + nextCost + "c (" + Mathf.Max(0, nextCost - Session.Coins) + "c to go)";
         }
 
         public void UpdateFtueStage()

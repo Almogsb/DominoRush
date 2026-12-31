@@ -43,6 +43,21 @@ try {
     throw new Error('the shell was not cached before going offline');
   }
 
+  // After a release an old copy of an unversioned module may sit in the cache; online, the server's copy must win.
+  await page.reload({ waitUntil: 'load', timeout: 30000 });
+  const stale = await page.evaluate(async () => {
+    if (!navigator.serviceWorker.controller) {
+      return 'the worker does not control the page';
+    }
+    for (const name of await caches.keys()) {
+      await (await caches.open(name)).put('/js/api.js', new Response('stale', { headers: { 'Content-Type': 'text/javascript' } }));
+    }
+    return (await (await fetch('/js/api.js')).text()) === 'stale' ? 'a stale module was served from the cache' : null;
+  });
+  if (stale) {
+    throw new Error(stale);
+  }
+
   await context.setOffline(true);
   await page.reload({ waitUntil: 'domcontentloaded', timeout: 30000 });
   await page.waitForSelector('#place-button', { timeout: 20000 });

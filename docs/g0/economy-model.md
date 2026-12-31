@@ -55,7 +55,7 @@ Each lane weights the same eight outcomes and totals 100. Raid, wreck and jackpo
 | Rule | G0 value | Purpose |
 |---|---|---|
 | Meaningful outcome within | 3 pushes | Guarantees visible progress; meaningful = large coins, relic, shield, raid, wreck, jackpot |
-| Big moment within | 10 pushes | Guarantees excitement and social touchpoints |
+| Big moment within | 10 pushes | Guarantees excitement and social touchpoints; checked before the meaningful window, since every big moment is also meaningful |
 | First raid within | 6 pushes | Introduces raid/revenge early (FTUE scripts it on push 3) |
 | First shield within | 5 pushes | Introduces protection early (FTUE scripts it on push 5) |
 | First relic card within first session | 5 pushes | FTUE scripts it on push 4 |

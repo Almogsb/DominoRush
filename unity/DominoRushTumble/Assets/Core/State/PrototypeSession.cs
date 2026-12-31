@@ -642,7 +642,7 @@ namespace DominoRush.Core.State
         public AdClaim WatchAd(string placementId)
         {
             var now = Clock();
-            var claim = Ads.Watch(placementId, now);
+            var claim = Ads.Watch(placementId, now, Pushes >= Config.pushes.capacity);
             if (!claim.ok) return claim;
             if (claim.rewardType == "push") Pushes = Math.Min(Config.pushes.capacity, Pushes + claim.amount);
             else if (claim.rewardType == "coins") AddCoins(claim.amount, Faucet.GiftsAds);
@@ -657,7 +657,7 @@ namespace DominoRush.Core.State
             var now = Clock();
             EnsureDay(now);
             Shop.EnsureDay(now);
-            var purchase = Shop.Purchase(id, FirstSocialWin, Gems, now);
+            var purchase = Shop.Purchase(id, FirstSocialWin, Gems, now, Pushes >= Config.pushes.capacity);
             if (!purchase.ok) return purchase;
             if (purchase.gemsCost > 0) Gems -= purchase.gemsCost;
             ApplyRewards(purchase.coins, purchase.cards, purchase.shields, purchase.pushes, Faucet.GiftsAds);
@@ -815,14 +815,6 @@ namespace DominoRush.Core.State
             TodayKey = DayKey(Clock());
         }
 
-        public void BeginNewDay(DateTime nowUtc)
-        {
-            TodayKey = DayKey(nowUtc);
-            PushesToday = 0;
-            UpgradesToday = 0;
-            RaidsOrWrecksToday = 0;
-        }
-
         public void RefillPushes()
         {
             Pushes = Config.pushes.start;
@@ -854,6 +846,7 @@ namespace DominoRush.Core.State
         {
             var data = new SaveData();
             data.SetLong("seed", SeedValue);
+            data.SetLong("rngState", Rng.State);
             data.SetInt("coins", Coins);
             data.SetInt("gems", Gems);
             data.SetInt("pushes", Pushes);
@@ -962,6 +955,8 @@ namespace DominoRush.Core.State
         {
             if (data == null) return;
             SeedValue = (uint)Math.Max(0L, data.GetLong("seed", 0L));
+            var rngState = data.GetLong("rngState", -1L);
+            Rng.State = rngState >= 0 && rngState <= uint.MaxValue ? (uint)rngState : SeedValue; // saves from before rngState existed
             Coins = data.GetInt("coins");
             Gems = data.GetInt("gems");
             Pushes = Math.Min(Config.pushes.capacity, Math.Max(0, data.GetInt("pushes")));

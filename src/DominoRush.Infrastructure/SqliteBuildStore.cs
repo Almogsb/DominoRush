@@ -153,7 +153,14 @@ public sealed class SqliteBuildStore : IBuildStore
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
         while (await reader.ReadAsync(cancellationToken))
         {
-            documents.Add(Read<BuildProgressDocument>(reader.GetString(0), string.Empty));
+            try
+            {
+                documents.Add(Read<BuildProgressDocument>(reader.GetString(0), string.Empty));
+            }
+            catch (InvalidDataException)
+            {
+                // One damaged player must not close the shared screens for everybody.
+            }
         }
 
         return documents;

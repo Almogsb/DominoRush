@@ -183,7 +183,10 @@ public static class ServerApp
                     jwt.TokenEndpoint,
                     hosting.Jwt!,
                     new HttpClient(new SocketsHttpHandler { UseProxy = false }) { Timeout = TimeSpan.FromSeconds(10) },
-                    hostingLogger);
+                    hostingLogger)
+                {
+                    Scopes = jwt.Scopes,
+                };
             }
 
             RequestAuthenticator? authenticator = options.Auth == AuthMode.Local

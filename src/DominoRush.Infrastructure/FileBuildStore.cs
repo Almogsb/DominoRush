@@ -141,8 +141,9 @@ public sealed class FileBuildStore : IBuildStore
             {
                 documents.Add(await LoadProgressAsync(playerId, cancellationToken));
             }
-            catch (IOException)
+            catch (Exception ex) when (ex is IOException or InvalidDataException)
             {
+                // One damaged player must not close the shared screens for everybody.
             }
         }
 
@@ -195,8 +196,9 @@ public sealed class FileBuildStore : IBuildStore
             }
         }
 
-        await SaveProgressAsync(playerId, progress, cancellationToken);
-        await DeleteSessionAsync(playerId, cancellationToken);
+        // The run is on disk: a client that disconnects now must not leave the commit half done.
+        await SaveProgressAsync(playerId, progress, CancellationToken.None);
+        await DeleteSessionAsync(playerId, CancellationToken.None);
     }
 
     private static T Read<T>(string path, string playerId)
@@ -212,6 +214,10 @@ public sealed class FileBuildStore : IBuildStore
         try
         {
             document = JsonSerializer.Deserialize<T>(File.ReadAllBytes(path), PersistenceJson.Options);
+        }
+        catch (JsonException) when (path != backup && File.Exists(backup))
+        {
+            return Read<T>(backup, playerId);
         }
         catch (JsonException ex)
         {

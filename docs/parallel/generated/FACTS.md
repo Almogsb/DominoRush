@@ -8,7 +8,7 @@
 | C# specs | 352 |
 | spec source files | 53 |
 | spec groups | 68 |
-| browser presentation specs | 33 |
+| browser presentation specs | 35 |
 | active config | v18 |
 | installed configs | 18 |
 | ADRs | 48 |
@@ -17,7 +17,7 @@
 
 <!-- facts:json -->
 ```json
-{"specCount":352,"specFiles":53,"specGroups":68,"browserSpecCount":33,"activeConfig":"v18","configVersions":18,"adrCount":48,"adrHighest":48,"adrNext":"0049"}
+{"specCount":352,"specFiles":53,"specGroups":68,"browserSpecCount":35,"activeConfig":"v18","configVersions":18,"adrCount":48,"adrHighest":48,"adrNext":"0049"}
 ```
 <!-- /facts:json -->
 

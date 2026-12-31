@@ -76,7 +76,7 @@ namespace DominoRush.Core.UI
         private Transform worldLayer;
         private Transform hudLayer;
         private string pendingPromptKind;
-        private bool promptDismissed;
+        private string dismissedTokenId; // "Later" hides this raid or wreck only, not the next one
         private bool inviteDismissed;
         private bool invitePreview; // screenshot tool only
         private bool valueOfferShown;
@@ -183,6 +183,7 @@ namespace DominoRush.Core.UI
                 return;
             }
 
+            lastLevelSeen = game.Session.Level; // a loaded level is not a level-up
             BuildHud();
             UpdateHud();
             var fxRoot = UiFactory.CreateRect("HudFx", toastLayer);
@@ -284,7 +285,7 @@ namespace DominoRush.Core.UI
             bannerUntil = 0f;
             inviteDismissed = false;
             valueOfferShown = false;
-            promptDismissed = false;
+            dismissedTokenId = null;
             pendingPromptKind = null;
         }
 
@@ -982,7 +983,7 @@ namespace DominoRush.Core.UI
         {
             UpdateStoke();
             var session = game.Session;
-            if (game.PromptKind != null && game.PromptResult != null && !game.Busy && session.HasPendingToken && openSheet == null && !promptDismissed)
+            if (game.PromptKind != null && game.PromptResult != null && !game.Busy && session.HasPendingToken && openSheet == null && session.PendingTokenId != dismissedTokenId)
             {
                 if (pendingPromptKind != game.PromptKind || targetRoot == null)
                 {
@@ -1028,7 +1029,7 @@ namespace DominoRush.Core.UI
         {
             if (!game.Session.HasPendingToken || game.Busy) return;
             CloseSheet();
-            promptDismissed = false;
+            dismissedTokenId = null;
             pendingPromptKind = null;
             game.ShowPrompt(game.Session.PendingTokenKind, game.PromptResult ?? new DominoRush.Features.Tumble.TumbleResult());
         }
@@ -1036,7 +1037,7 @@ namespace DominoRush.Core.UI
         private void ClosePrompt()
         {
             Drop(ref targetRoot);
-            promptDismissed = false;
+            dismissedTokenId = null;
             pendingPromptKind = null;
         }
 
@@ -1044,7 +1045,7 @@ namespace DominoRush.Core.UI
         {
             game.DismissPrompt();
             Drop(ref targetRoot);
-            promptDismissed = true;
+            dismissedTokenId = game.Session.PendingTokenId;
         }
 
         private void BuildFtueTip()

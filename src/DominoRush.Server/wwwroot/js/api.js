@@ -125,11 +125,29 @@ function transportError(error) {
 export const api = {
   bootstrap: () => request('GET', '/api/v1/bootstrap'),
   submit: (intent) => request(intent.method || 'POST', intent.path, intent.body, intent.key),
+  submitWithRetry: (intent) => submitWithRetry(api, intent),
   // Dev sandbox shortcuts (revision checked); only a server started with --dev maps them.
   dev: (path, body) => request('POST', path, body),
   // Read-only endpoints of the feature screens (attack log, season, leaderboard); the server picks the player.
   read: (path) => request('GET', path),
 };
+
+const RETRY_DELAYS_MS = [400, 1200];
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Sends one intent; a lost answer is resent with the same key and body, so the server applies it at most once. */
+export async function submitWithRetry(client, intent, wait = sleep) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await client.submit(intent);
+    } catch (error) {
+      if (!(error instanceof ApiError) || !error.retryable || attempt >= RETRY_DELAYS_MS.length) {
+        throw error;
+      }
+      await wait(RETRY_DELAYS_MS[attempt]);
+    }
+  }
+}
 
 export function placeIntent(expectedRevision) {
   return { kind: 'place', path: '/api/v1/place', key: newIdempotencyKey(), body: { expectedRevision } };

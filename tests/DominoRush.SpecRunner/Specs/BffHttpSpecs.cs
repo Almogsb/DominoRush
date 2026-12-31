@@ -118,6 +118,7 @@ internal static class BffHttpSpecs
         await SharedServer.StartAsync(SharedServer.Options(world, AuthMode.Oidc, jwt: issuer.Settings(issuer.WriteJwks(Path.Combine(world.Root, "keys"))) with
         {
             ClientId = "client-1",
+            Scopes = ["openid", "profile", "email", "offline_access"],
             RedirectUri = BffPaths.CallbackPath,
             AuthorizationEndpoint = "https://id.example/authorize",
             TokenEndpoint = stub.Url,
@@ -140,7 +141,7 @@ internal static class BffHttpSpecs
             Check.Equal("S256", query["code_challenge_method"], "PKCE S256");
             Check.True(query["code_challenge"].Length == 43, "a 43-character S256 challenge");
             Check.True(query["state"].Length == 43 && query["nonce"].Length == 43, "fresh 256-bit state and nonce");
-            Check.Equal("openid profile email", query["scope"], "the OIDC scopes");
+            Check.Equal("openid profile email offline_access", query["scope"], "the configured OIDC scopes");
             Check.True(query["redirect_uri"].EndsWith(BffPaths.CallbackPath, StringComparison.Ordinal), "the absolute callback");
             Check.Equal("no-store", login.Headers.GetValueOrDefault("Cache-Control"), "the redirect is not cached");
 
@@ -159,7 +160,7 @@ internal static class BffHttpSpecs
         Check.Equal(404, (await SendAsync(local, HttpMethod.Post, "/auth/logout")).Status, "no logout outside --auth oidc");
     }
 
-    [Spec("AUTH-10", "BFF callback refuses a missing or mismatched state and a refused exchange, setting no session")]
+    [Spec("AUTH-10", "BFF callback refuses a missing or mismatched state and a refused exchange or an unreachable provider, setting no session and showing no error detail")]
     public static async Task CallbackRefusals()
     {
         using var issuer = new TestIssuer();
@@ -196,6 +197,14 @@ internal static class BffHttpSpecs
         var refused = await SendAsync(server, HttpMethod.Get, $"/auth/callback?code=good-code&state={Uri.EscapeDataString(query2["state"])}", cookie: $"{LoginTransactions.CookieName}={Cookie(login2, LoginTransactions.CookieName)}");
         Check.Equal(BffEndpoints.FailedReturn, refused.Location, "a refused token exchange returns to the board");
         Check.True(Cookie(refused, SessionCookies.SessionName) is null, "and grants no session");
+
+        var login3 = await SendAsync(server, HttpMethod.Get, "/auth/login");
+        await stub.DisposeAsync();
+        var unreachable = await SendAsync(server, HttpMethod.Get, $"/auth/callback?code=good-code&state={Uri.EscapeDataString(Query(login3.Location!)["state"])}", cookie: $"{LoginTransactions.CookieName}={Cookie(login3, LoginTransactions.CookieName)}");
+        Check.Equal(302, unreachable.Status, "an unreachable provider redirects: " + unreachable.Body);
+        Check.Equal(BffEndpoints.FailedReturn, unreachable.Location, "to the failure notice");
+        Check.Equal(string.Empty, unreachable.Body, "without any exception detail");
+        Check.True(Cookie(unreachable, SessionCookies.SessionName) is null, "and grants no session");
     }
 
     [Spec("AUTH-11", "BFF success: the callback binds the player, bootstrap reports the oidc session, and no token or subject reaches the cookie or page")]

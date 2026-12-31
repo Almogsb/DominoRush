@@ -4,7 +4,7 @@
 #
 # Captures the named screens at a phone and a desktop width with installed Microsoft Edge (headless),
 # writes flat preview-<stamp>-<screen>-<width>.png files plus preview-<stamp>.json into the dashboard
-# folder (serve.ps1 serves top-level files only), and keeps the newest three sets.
+# folder (C:\DominoRush\progress, or DOMINORUSH_PROGRESS; serve.ps1 serves top-level files only), and keeps the newest three sets.
 #
 # The run is GET-only: it opens the home page and read-only feature sheets and never presses PLACE,
 # TOPPLE or a dev action, so game data is not touched. Screens that need a mutation or an attack
@@ -13,7 +13,7 @@
 param(
     [string]$BaseUrl = 'http://localhost:5081',
     [string]$Root = '',
-    [string]$OutputDirectory = 'C:\DominoRush\progress',
+    [string]$OutputDirectory = $(if ($env:DOMINORUSH_PROGRESS) { $env:DOMINORUSH_PROGRESS } else { 'C:\DominoRush\progress' }),
     [int]$Keep = 3,
     [int]$Port = 9333
 )
@@ -22,6 +22,10 @@ $ErrorActionPreference = 'Stop'
 if (-not $Root) { $Root = Split-Path -Parent $PSScriptRoot }
 $BaseUrl = $BaseUrl.TrimEnd('/')
 if ($Keep -lt 1) { Write-Host 'FAIL  -Keep must be at least 1.'; exit 1 }
+if (-not $PSBoundParameters.ContainsKey('OutputDirectory') -and -not (Test-Path -LiteralPath $OutputDirectory -PathType Container)) {
+    Write-Host "FAIL  No dashboard folder at $OutputDirectory; nothing was captured. Pass -OutputDirectory or set DOMINORUSH_PROGRESS."
+    exit 1
+}
 $Invariant = [System.Globalization.CultureInfo]::InvariantCulture
 
 function Find-Edge {

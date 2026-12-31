@@ -17,6 +17,8 @@ import {
 } from '/js/render/sequence-strip.js';
 import { depthOf, distanceOf, project } from '/js/shared/projection.js';
 import { QUALITY_TIERS, REQUIRED_STONE_TOKENS } from '/js/shared/vocabulary.js';
+import { ApiError, submitWithRetry } from '/js/api.js';
+import { startLine } from '/js/line/line-mode.js';
 import { AutoPlace } from '/js/ui/auto-place.js';
 import { SequencePanel } from '/js/ui/sequence-panel.js';
 import { RecordingRenderer } from './recording-renderer.js';
@@ -140,6 +142,23 @@ function runToEnd(director, start, onFrame) {
 
 function timing(theme) {
   return theme.timing;
+}
+
+/** Sends one intent through submitWithRetry against scripted answers, without waiting between attempts. */
+async function collectRetries(answers) {
+  const sent = [];
+  const api = {
+    submit: (intent) => {
+      sent.push(intent);
+      const answer = answers[sent.length - 1];
+      return answer instanceof Error ? Promise.reject(answer) : Promise.resolve(answer);
+    },
+  };
+  try {
+    return { sent, result: await submitWithRetry(api, { key: 'k' }, () => Promise.resolve()) };
+  } catch (error) {
+    return { sent, error };
+  }
 }
 
 async function main() {
@@ -1095,6 +1114,77 @@ async function main() {
     } finally {
       root.remove();
     }
+  });
+
+  const lostAnswer = () => new ApiError(0, 'NetworkError', 'lost', true);
+  const retried = await collectRetries([lostAnswer(), lostAnswer(), 'ok']);
+  const refused = await collectRetries([new ApiError(409, 'RevisionConflict', 'stale', false), 'ok']);
+  const givenUp = await collectRetries([lostAnswer(), lostAnswer(), lostAnswer(), 'ok']);
+  spec('JS-NET-01', 'A lost answer is resent as the same intent and key; a refusal is never resent and retries end', () => {
+    equal('ok', retried.result, 'the third attempt answers');
+    equal(3, retried.sent.length, 'two retries');
+    check(retried.sent.every((intent) => intent === retried.sent[0]), 'every attempt sends the same intent object, so the same key');
+    equal(1, refused.sent.length, 'a refusal is final');
+    equal('RevisionConflict', refused.error && refused.error.code, 'the refusal reaches the caller');
+    equal(3, givenUp.sent.length, 'the retries end');
+    equal('NetworkError', givenUp.error && givenUp.error.code, 'the last error reaches the caller');
+  });
+
+  const strikeButton = document.createElement('button');
+  strikeButton.id = 'strike-button';
+  document.body.append(strikeButton);
+  const strikes = [];
+  const lineGame = startLine({
+    boot: { revision: 1, turnWallet: { current: 100, capacity: 100 }, line: { bets: [1], strikeCost: 1, autoKnockMs: 250 }, meta: {} },
+    api: {
+      submitWithRetry: (intent) => { strikes.push(intent); return Promise.reject(new ApiError(422, 'Refused', 'refused', false)); },
+      bootstrap: () => Promise.reject(lostAnswer()),
+    },
+    intents: { knock: (revision, bet) => ({ revision, bet }) },
+  });
+  const press = (type) => strikeButton.dispatchEvent(new PointerEvent(type, { button: 0, bubbles: true }));
+  const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  const holdStrike = async () => {
+    press('pointerdown');
+    for (let i = 0; i < 100 && !strikeButton.classList.contains('is-auto'); i++) await wait(50);
+  };
+  await holdStrike();
+  const latched = strikeButton.classList.contains('is-auto') || strikes.length > 0;
+  press('pointerup');
+  strikeButton.click();
+  await wait(600);
+  const afterError = strikes.length;
+  const autoAfterError = strikeButton.classList.contains('is-auto');
+  lineGame.dispose();
+
+  const stopStrikes = [];
+  const stopGame = startLine({
+    boot: { revision: 1, turnWallet: { current: 100, capacity: 100 }, line: { bets: [1], strikeCost: 1, autoKnockMs: 60000 }, meta: {} },
+    api: { submitWithRetry: (intent) => { stopStrikes.push(intent); return Promise.resolve({ revision: 2, knocks: [], turnWallet: { current: 99, capacity: 100 }, line: { bets: [1], strikeCost: 1, autoKnockMs: 60000 } }); } },
+    intents: { knock: (revision, bet) => ({ revision, bet }) },
+  });
+  await holdStrike();
+  press('pointerup');
+  strikeButton.click();
+  await wait(100);
+  const beforeStop = stopStrikes.length;
+  const autoBeforeStop = strikeButton.classList.contains('is-auto');
+  press('pointerdown');
+  press('pointerup');
+  strikeButton.click();
+  await wait(100);
+  const afterStop = stopStrikes.length;
+  const autoAfterStop = strikeButton.classList.contains('is-auto');
+  stopGame.dispose();
+  strikeButton.remove();
+  spec('JS-LINE-01', 'STRIKE AUTO: the press that stops AUTO spends no strike, and an error ends AUTO', () => {
+    check(latched, 'holding STRIKE latches AUTO');
+    equal(1, afterError, 'no further strike is sent after an error');
+    check(!autoAfterError, 'the error ends AUTO');
+    equal(1, beforeStop, 'AUTO sent its first strike');
+    check(autoBeforeStop, 'AUTO is on before the stop press');
+    check(!autoAfterStop, 'pressing STRIKE stops AUTO');
+    equal(1, afterStop, 'the stop press spends no strike');
   });
 
   spec('JS-QUAL-01', 'Auto quality degrades on sustained slow frames, ignores throttled gaps and never exceeds its ceiling', () => {

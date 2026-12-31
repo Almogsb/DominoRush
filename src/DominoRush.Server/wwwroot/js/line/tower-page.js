@@ -226,7 +226,7 @@ export function createTowerPage({ page, api, intents, host }) {
         : kind === 'repair'
           ? intents.repair(host.getRevision(), zoneId)
           : intents.collect(host.getRevision());
-      const result = await api.submit(intent);
+      const result = await api.submitWithRetry(intent);
       host.setRevision(result.revision);
       host.applyWallet(result.wallet);
       view = result.tower;

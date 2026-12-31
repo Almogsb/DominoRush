@@ -5,6 +5,7 @@ set "LOCAL_EXE=%ROOT%Builds\Windows\DominoRushTumble.exe"
 set "WORK_EXE=C:\UnityWork\Builds\Windows\DominoRushTumble.exe"
 set "PROJECT=%ROOT%unity\DominoRushTumble"
 set "UNITY_EXE=D:\Unity\Hub\Editor\6000.3.31f1\Editor\Unity.exe"
+if not exist "%UNITY_EXE%" set "UNITY_EXE=%ProgramFiles%\Unity\Hub\Editor\6000.3.31f1\Editor\Unity.exe"
 if exist "%LOCAL_EXE%" (
   start "" "%LOCAL_EXE%"
   exit /b 0

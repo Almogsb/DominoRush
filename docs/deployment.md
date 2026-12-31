@@ -157,7 +157,8 @@ powershell -ExecutionPolicy Bypass -File scripts\rollback-release.ps1 -DeployRoo
 
 - A per-user Startup shortcut starts the release at logon without admin rights:
   `powershell -ExecutionPolicy Bypass -File scripts\install-autostart.ps1 -DeployRoot D:\DominoRush` (or `-Source`).
-  Remove it with `scripts\uninstall-autostart.ps1`. It runs in the user session, so a reboot or logoff still stops it.
+  It runs `start-release.ps1` from the version folder that is current when you install the shortcut; run the command
+  again before you delete that folder. Remove it with `scripts\uninstall-autostart.ps1`. It runs in the user session, so a reboot or logoff still stops it.
 - A real Windows Service or a Task Scheduler task at boot needs admin rights, a locked service account and a choice of
   service host. Those remain external operational choices; the Startup shortcut is the tested no-admin path.
 

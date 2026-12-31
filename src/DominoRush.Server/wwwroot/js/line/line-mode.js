@@ -578,7 +578,7 @@ export function startLine({ boot, api, features, sheets, onBoot, intents }) {
     tone(150, 0.07, 'triangle', 0.05);
     scene?.press();
     try {
-      const result = await api.submit(intents.knock(current.revision, bet));
+      const result = await api.submitWithRetry(intents.knock(current.revision, bet));
       applyKnockResult(result);
       const knocks = result.knocks ?? [result.knock];
       for (let i = 0; i < knocks.length; i++) {
@@ -591,8 +591,10 @@ export function startLine({ boot, api, features, sheets, onBoot, intents }) {
         openAttackPage();
       }
     } catch (error) {
+      stopAuto();
       if (error?.code === 'RevisionConflict') {
-        await refresh(true);
+        // refresh reports its own failure in the status line.
+        await refresh(true).catch(() => {});
       }
       setStatus(error?.message || 'The strike was refused.');
     } finally {
@@ -624,7 +626,7 @@ export function startLine({ boot, api, features, sheets, onBoot, intents }) {
   function startAuto() {
     auto = true;
     button?.classList.add('is-auto');
-    setStatus('AUTO on  -  tap anywhere to stop.');
+    setStatus('AUTO on  -  tap STRIKE to stop.');
     if (!busy) {
       strike();
     }
@@ -739,6 +741,7 @@ export function startLine({ boot, api, features, sheets, onBoot, intents }) {
     if (!button || event.button !== undefined && event.button !== 0) return;
     if (auto) {
       stopAuto();
+      holdFired = true; // the click that ends this press must not strike
       return;
     }
     holdFired = false;

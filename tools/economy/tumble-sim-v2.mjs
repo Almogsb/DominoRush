@@ -291,8 +291,8 @@ function chooseOutcome(config, p, laneId, ftuePush, charged) {
   const table = laneTable(config, laneId, charged);
   if (!p.everRaid && p.pushes >= config.pity.firstRaidWithinPushes - 1) return 'raid';
   if (!p.everShield && p.pushes >= config.pity.firstShieldWithinPushes - 1) return 'shield';
-  if (p.psMeaningful >= config.pity.meaningfulWithinPushes - 1) return pickWeighted(restricted(table, MEANINGFUL), p.rng);
   if (p.psBig >= config.pity.bigMomentWithinPushes - 1) return pickWeighted(restricted(table, config.pity.bigMoments), p.rng);
+  if (p.psMeaningful >= config.pity.meaningfulWithinPushes - 1) return pickWeighted(restricted(table, MEANINGFUL), p.rng);
   return pickWeighted(table, p.rng);
 }
 

@@ -57,10 +57,4 @@ public sealed class FileBuildLevelCatalog : IBuildLevels
 
     public BuildLevel? Find(string levelId) =>
         _levels.FirstOrDefault(l => string.Equals(l.LevelId, levelId, StringComparison.Ordinal));
-
-    public IReadOnlyList<BuildLevel> ForWorld(string worldId) =>
-        _levels.Where(l => string.Equals(l.WorldId, worldId, StringComparison.Ordinal))
-            .OrderBy(l => l.Chapter)
-            .ThenBy(l => l.LevelId, StringComparer.Ordinal)
-            .ToList();
 }

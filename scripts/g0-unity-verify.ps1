@@ -17,22 +17,8 @@ $dotnet = & (Join-Path $Root 'scripts\find-dotnet.ps1') -Root $Root
 if (-not $dotnet -or -not (Test-Path -LiteralPath $dotnet)) { Write-Host 'FAIL  .NET SDK 10.0.403 was not found.'; exit 2 }
 
 if (-not $UnityManagedDir) {
-    $unityCli = Get-Command unity -ErrorAction SilentlyContinue
-    $installRoot = ''
-    if ($unityCli) {
-        try {
-            $printed = & $unityCli.Source --no-banner install-path --get 2>$null | Out-String
-            if ($printed -match '(?m)^path\t(.+)$') { $installRoot = $Matches[1].Trim() }
-        } catch { }
-    }
-    if ($installRoot) {
-        $candidate = Join-Path $installRoot (Join-Path $UnityVersion 'Editor\Data\Managed')
-        if (Test-Path -LiteralPath $candidate) { $UnityManagedDir = $candidate }
-    }
-    if (-not $UnityManagedDir) {
-        $fallback = "D:\Unity\Hub\Editor\$UnityVersion\Editor\Data\Managed"
-        if (Test-Path -LiteralPath $fallback) { $UnityManagedDir = $fallback }
-    }
+    $editor = & (Join-Path $PSScriptRoot 'find-unity.ps1') -UnityVersion $UnityVersion
+    if ($editor) { $UnityManagedDir = Join-Path $editor 'Data\Managed' }
 }
 
 $failed = $false
@@ -56,7 +42,10 @@ $unityCli = Get-Command unity -ErrorAction SilentlyContinue
 if (-not $unityCli) {
     Write-Host 'SKIP  Unity CLI not on PATH; project structure verify skipped.'
 } else {
+    # The CLI writes hints to stderr; under 'Stop', Windows PowerShell 5.1 turns those into a terminating error.
+    $ErrorActionPreference = 'Continue'
     $verify = & $unityCli.Source --no-banner projects verify $Project 2>&1 | Out-String
+    $ErrorActionPreference = 'Stop'
     if ($verify -match '(?m)\terror\t') {
         Write-Host $verify
         $failed = $true

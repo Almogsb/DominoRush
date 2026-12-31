@@ -55,7 +55,6 @@ public sealed class FileGameRepository : IGameRepository, IStorageLayout
     {
         string path = StatePath(playerId);
         string backup = path + AtomicFileWriter.BackupSuffix;
-        RemoveIncompleteTemp(path);
 
         if (!File.Exists(path) && !File.Exists(backup))
         {
@@ -217,26 +216,6 @@ public sealed class FileGameRepository : IGameRepository, IStorageLayout
         }
 
         return full;
-    }
-
-    private void RemoveIncompleteTemp(string path)
-    {
-        string temp = path + AtomicFileWriter.TempSuffix;
-        if (!File.Exists(temp))
-        {
-            return;
-        }
-
-        // The target was never replaced by this file, so it is safe to discard; it is ignored either way.
-        try
-        {
-            File.Delete(temp);
-            _diagnostics($"Removed incomplete temporary file {Path.GetFileName(temp)}.");
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            _diagnostics($"Ignored incomplete temporary file {Path.GetFileName(temp)}; it could not be removed yet.");
-        }
     }
 
     private static PlayerDocument ReadDocument(string path) => PlayerDocumentCodec.Read(File.ReadAllBytes(path));

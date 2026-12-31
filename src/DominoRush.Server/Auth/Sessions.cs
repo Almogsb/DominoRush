@@ -205,8 +205,6 @@ public static class SessionCookies
 
     public static string? SessionId(HttpContext http) => http.Request.Cookies[SessionName];
 
-    public static string? Csrf(HttpContext http) => http.Request.Cookies[CsrfName];
-
     public static void Write(HttpContext http, SessionGrant grant, DateTimeOffset now)
     {
         var session = new CookieOptions

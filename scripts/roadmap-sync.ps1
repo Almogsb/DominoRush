@@ -4,7 +4,8 @@
 #   powershell -ExecutionPolicy Bypass -File scripts\roadmap-sync.ps1 -Update
 #   powershell -ExecutionPolicy Bypass -File scripts\roadmap-sync.ps1 -Check
 #
-# The dashboard at http://localhost:5086/ reads progress\status.json; docs\ROADMAP.generated.md is a
+# The dashboard at http://localhost:5086/ reads status.json in C:\DominoRush\progress (or the
+# folder in DOMINORUSH_PROGRESS; a missing folder is skipped, not created); docs\ROADMAP.generated.md is a
 # committed summary. This script is the only writer of both. Counts come from generated facts, never
 # from a hand-typed value. All console output is ASCII.
 
@@ -13,7 +14,7 @@ param(
     [string]$Root = '',
     [string]$RoadmapPath = '',
     [string]$StatusPath = '',
-    [string]$DashboardPath = 'C:\DominoRush\progress\status.json',
+    [string]$DashboardPath = "$(if ($env:DOMINORUSH_PROGRESS) { $env:DOMINORUSH_PROGRESS } else { 'C:\DominoRush\progress' })\status.json",
     [string]$MarkdownPath = '',
     [switch]$ValidateOnly,
     [switch]$Update,
@@ -264,11 +265,12 @@ if ($ValidateOnly) {
 }
 
 $json = $status | ConvertTo-Json -Depth 20
+# The dashboard file lives outside the repository. A machine without that folder (CI, a fresh clone)
+# has no dashboard to write or to drift, so only the committed markdown is handled there.
+$dashboardDir = Split-Path -Parent $StatusPath
+$hasDashboard = [string]::IsNullOrEmpty($dashboardDir) -or (Test-Path -LiteralPath $dashboardDir -PathType Container)
 if ($Check) {
-    # The dashboard file lives outside the repository. A machine without that folder (CI, a fresh clone)
-    # has no dashboard to drift, so only the committed markdown is checked there.
-    $dashboardDir = Split-Path -Parent $StatusPath
-    if ([string]::IsNullOrEmpty($dashboardDir) -or (Test-Path -LiteralPath $dashboardDir -PathType Container)) {
+    if ($hasDashboard) {
         if (-not (Test-Path -LiteralPath $StatusPath -PathType Leaf)) { Write-Host "FAIL  Missing $StatusPath; run -Update."; exit 1 }
         $current = Get-Content -LiteralPath $StatusPath -Raw | ConvertFrom-Json
         if ($current.sourceHash -ne $sourceHash) {
@@ -287,7 +289,8 @@ if ($Check) {
 }
 
 if ($Update) {
-    Write-Utf8 $StatusPath $json
+    if ($hasDashboard) { Write-Utf8 $StatusPath $json }
+    else { Write-Host "SKIP  No dashboard folder at $dashboardDir; writing the generated markdown only." }
     $md = New-Object System.Text.StringBuilder
     [void]$md.AppendLine('# Domino Rush - generated roadmap')
     [void]$md.AppendLine('')
@@ -322,6 +325,6 @@ if ($Update) {
     [void]$md.AppendLine('')
     foreach ($blocker in @($roadmap.blockers)) { [void]$md.AppendLine("- **$($blocker.id) $($blocker.title)** - $($blocker.impact). Next: $($blocker.next)") }
     Write-Utf8 $MarkdownPath $md.ToString()
-    Write-Host "PASS  Roadmap projected: $StatusPath and $MarkdownPath (readiness $readinessPercent%, $sourceHash)"
+    Write-Host "PASS  Roadmap projected: $(if ($hasDashboard) { "$StatusPath and " })$MarkdownPath (readiness $readinessPercent%, $sourceHash)"
     exit 0
 }

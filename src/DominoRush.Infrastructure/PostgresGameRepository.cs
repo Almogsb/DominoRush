@@ -17,14 +17,12 @@ public sealed class PostgresGameRepository : IGameRepository, IStorageLayout
     private const string LocalPlayerKey = "local-player";
     private readonly string _connectionString;
     private readonly string _dataDirectory;
-    private readonly Action<string> _diagnostics;
     private readonly ConcurrentDictionary<string, SemaphoreSlim> _locks = new(StringComparer.Ordinal);
 
-    public PostgresGameRepository(string connectionString, string dataDirectory, Action<string>? diagnostics = null)
+    public PostgresGameRepository(string connectionString, string dataDirectory)
     {
         _connectionString = connectionString;
         _dataDirectory = Path.GetFullPath(dataDirectory);
-        _diagnostics = diagnostics ?? (_ => { });
         Directory.CreateDirectory(_dataDirectory);
         using var connection = new NpgsqlConnection(ConnectionString);
         connection.Open();

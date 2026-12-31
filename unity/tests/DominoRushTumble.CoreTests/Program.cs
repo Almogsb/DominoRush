@@ -59,6 +59,12 @@ internal static class Program
         return Directory.GetCurrentDirectory();
     }
 
+    private static bool SaveRefused(LocalSaveStore store)
+    {
+        try { store.Save(new SaveData()); return false; }
+        catch (InvalidOperationException) { return true; }
+    }
+
     private static void RunTests(string repo)
     {
         var configPath = Path.Combine(repo, "config", "g0", "tumble-config.v2.json");
@@ -159,6 +165,23 @@ internal static class Program
             var guard = CountOutcomes(config, LaneIds.Guard, 250, 20);
             Check(fortune[TumbleOutcomes.Relic] < relics[TumbleOutcomes.Relic], "Relics lane yields more relic cards than Fortune");
             Check(fortune[TumbleOutcomes.Shield] < guard[TumbleOutcomes.Shield], "Guard lane yields more shields than Fortune");
+
+            // The HUD promises "big win next push" even when the visible-progress window ends on the same push.
+            foreach (var lane in config.lanes)
+            {
+                var rng = new SeededRng(7u);
+                for (var i = 0; i < 500; i++)
+                {
+                    var state = new TumbleResolverState
+                    {
+                        totalPushes = 50, everRaid = true, everShield = true,
+                        pushesSinceMeaningful = config.pity.meaningfulWithinPushes - 1,
+                        pushesSinceBigMoment = config.pity.bigMomentWithinPushes - 1,
+                    };
+                    var outcome = TumbleOutcomeResolver.Resolve(config, lane.id, state, rng, 0, i % 2 == 0);
+                    Check(TumbleOutcomes.IsBigMoment(outcome) && TumbleOutcomes.IsMeaningful(outcome), lane.id + " keeps the big win promise, got " + outcome);
+                }
+            }
         });
 
         Test("TIMELINE-UNITY-01 every outcome produces an ordered timeline with chain and settled", () =>
@@ -605,7 +628,13 @@ internal static class Program
             session.ApplyRegen();
             Check(session.Pushes == config.pushes.capacity, "regen caps at capacity");
             Check(session.SecondsToNextPush() == 0, "timer zero at capacity");
-            Check(session.TryDailyGift(), "daily gift claimed first open after 4h");
+            var giftBefore = session.LastGiftUtc;
+            var revisionBefore = session.Revision;
+            Check(!session.TryDailyGift(), "a full wallet does not use up the daily gift");
+            Check(session.LastGiftUtc == giftBefore && session.DailyGiftCount == 0 && session.Revision == revisionBefore, "the refused gift changes nothing");
+            session.Push(LaneIds.Fortune);
+            Check(session.TryDailyGift(), "daily gift claimed once there is room");
+            Check(session.Pushes == config.pushes.capacity, "daily gift adds the push");
             Check(session.DailyGiftCount == 1, "daily gift counted");
             Check(!session.TryDailyGift(), "daily gift not repeatable within the window");
             session.Push(LaneIds.Fortune);
@@ -654,6 +683,73 @@ internal static class Program
                 File.WriteAllText(store.FilePath, "not a valid save");
                 var corrupt = store.Load();
                 Check(corrupt.fresh && corrupt.corrupt && !string.IsNullOrEmpty(corrupt.warning), "corrupt file falls back to fresh profile with warning");
+            }
+            finally
+            {
+                if (Directory.Exists(dir)) Directory.Delete(dir, true);
+            }
+        });
+
+        Test("SAVE-UNITY-02 the random stream continues after a reload and old saves fall back to the seed", () =>
+        {
+            var config = LoadConfig(configPath);
+            var session = new PrototypeSession(config, 42u);
+            for (var i = 0; i < 12; i++)
+            {
+                session.RefillPushes();
+                session.Push(LaneIds.Fortune);
+            }
+
+            SaveData saved;
+            string error;
+            Check(SaveCodec.TryDecode(SaveCodec.Encode(session.CaptureState()), out saved, out error), "save decodes: " + error);
+            var restored = PrototypeSession.FromSave(config, saved);
+            for (var i = 0; i < 20; i++) Check(restored.Rng.NextUInt() == session.Rng.NextUInt(), "draw " + i + " continues after the reload");
+
+            foreach (var damaged in new[] { null, "junk", "-1", "4294967296" })
+            {
+                if (damaged == null) saved.values.Remove("rngState"); else saved.values["rngState"] = damaged;
+                var old = PrototypeSession.FromSave(config, saved);
+                Check(old.Coins == session.Coins && old.TotalPushes == session.TotalPushes, "old save keeps its progress");
+                Check(old.Rng.NextUInt() == new SeededRng(42u).NextUInt(), "missing or damaged rng state falls back to the seed");
+            }
+
+            Check(SeededRng.NewSeed() != SeededRng.NewSeed(), "new profiles get their own seed");
+        });
+
+        Test("SAVE-UNITY-03 an unreadable or newer save is never overwritten", () =>
+        {
+            var config = LoadConfig(configPath);
+            var data = new PrototypeSession(config, 42u).CaptureState();
+            data.SetInt("coins", 777);
+            var dir = Path.Combine(Path.GetTempPath(), "domino-save-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                new LocalSaveStore(dir).Save(data);
+                var store = new LocalSaveStore(dir);
+                var original = File.ReadAllText(store.FilePath);
+                using (new FileStream(store.FilePath, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+                {
+                    var locked = store.Load();
+                    Check(locked.fresh && !string.IsNullOrEmpty(locked.warning), "locked save yields a fresh profile with a warning");
+                }
+
+                Check(SaveRefused(store), "saving is refused after a failed read");
+                Check(File.ReadAllText(store.FilePath) == original, "the real save is untouched");
+                Check(store.Load().data.GetInt("coins") == 777, "the next launch loads the real save");
+                store.Save(data);
+
+                var newer = new SaveData { version = SaveData.CurrentVersion + 1 };
+                newer.SetInt("coins", 888);
+                original = SaveCodec.Encode(newer);
+                File.WriteAllText(store.FilePath, original);
+                Check(store.Load().fresh, "newer save yields a fresh profile");
+                Check(SaveRefused(store), "saving is refused over a newer save");
+                Check(File.Exists(store.FilePath) && File.ReadAllText(store.FilePath) == original, "the newer save stays in place for the updated game");
+
+                File.Delete(store.FilePath);
+                store.Save(data);
+                Check(store.Load().data.GetInt("coins") == 777, "an explicit reset makes saving work again");
             }
             finally
             {
@@ -879,6 +975,12 @@ internal static class Program
             session.AddGems(1000);
             session.RefillPushes();
             var gemsBefore = session.Gems;
+            Check(session.PurchaseSku("push-refill").error == "PushesFull", "a refill that would add nothing is refused");
+            Check(session.Gems == gemsBefore && session.Shop.SpendTodayGems == 0, "the refused refill costs no gems");
+            Check(session.WatchAd("ad-push").error == "PushesFull", "a push ad that would add nothing is refused");
+            Check(session.Ads.Count("ad-push") == 0, "the refused ad does not use the daily allowance");
+            session.Push(LaneIds.Fortune);
+            session.Push(LaneIds.Fortune);
             var pushesBefore = session.Pushes;
             var refill = session.PurchaseSku("push-refill");
             Check(refill.ok && session.Gems == gemsBefore - 20, "push refill spends 20 gems");
@@ -890,7 +992,9 @@ internal static class Program
 
             Check(session.Ads.Label == "Simulated ad", "ads labeled simulated");
             Check(!config.ads.interstitials, "no interstitials");
+            session.Push(LaneIds.Fortune);
             Check(session.WatchAd("ad-push").ok, "rewarded push ad works");
+            session.Push(LaneIds.Fortune);
             Check(session.WatchAd("ad-push").ok, "second push ad works");
             Check(session.WatchAd("ad-push").error == "DailyCapReached", "push ad daily cap 2");
             Check(session.WatchAd("ad-quest-double").ok, "quest double ad works");

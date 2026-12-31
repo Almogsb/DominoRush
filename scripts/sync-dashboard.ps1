@@ -6,13 +6,13 @@
 #       The same validation, then merge health + roadmap into the dashboard status.json atomically.
 #
 # This is the only writer of the generated health/roadmap blocks. The dashboard lives outside the
-# repository (C:\DominoRush\progress), so the writing mode is not wired into CI or offline-check.ps1.
+# repository (C:\DominoRush\progress, or the folder in DOMINORUSH_PROGRESS), so the writing mode is not wired into CI or offline-check.ps1.
 # All console output is ASCII; Hebrew labels stay in project-state.json and the page.
 [CmdletBinding()]
 param(
     [string]$Root = '',
     [string]$StatePath = '',
-    [string]$DashboardPath = 'C:\DominoRush\progress\status.json',
+    [string]$DashboardPath = "$(if ($env:DOMINORUSH_PROGRESS) { $env:DOMINORUSH_PROGRESS } else { 'C:\DominoRush\progress' })\status.json",
     [switch]$ValidateOnly
 )
 
@@ -290,6 +290,10 @@ if ($ValidateOnly) {
     exit 0
 }
 
+if (-not (Test-Path -LiteralPath (Split-Path -Parent $DashboardPath) -PathType Container)) {
+    Write-Host "SKIP  No dashboard folder at $(Split-Path -Parent $DashboardPath); the dashboard was not written."
+    exit 0
+}
 if (-not (Test-Path -LiteralPath $DashboardPath -PathType Leaf)) {
     Write-Host "FAIL  Dashboard status file not found: $DashboardPath"
     exit 1

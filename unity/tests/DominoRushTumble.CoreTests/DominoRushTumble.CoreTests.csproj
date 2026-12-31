@@ -24,9 +24,6 @@
     <Compile Include="..\..\DominoRushTumble\Assets\Features\Raid\*.cs" Link="Features\Raid\%(Filename)%(Extension)" />
     <Compile Include="..\..\DominoRushTumble\Assets\Features\Album\*.cs" Link="Features\Album\%(Filename)%(Extension)" />
     <Compile Include="..\..\DominoRushTumble\Assets\Features\Guild\*.cs" Link="Features\Guild\%(Filename)%(Extension)" />
-    <Compile Include="..\..\DominoRushTumble\Assets\Features\League\*.cs" Link="Features\League\%(Filename)%(Extension)" />
-    <Compile Include="..\..\DominoRushTumble\Assets\Features\Events\*.cs" Link="Features\Events\%(Filename)%(Extension)" />
     <Compile Include="..\..\DominoRushTumble\Assets\Features\Shop\*.cs" Link="Features\Shop\%(Filename)%(Extension)" />
-    <Compile Include="..\..\DominoRushTumble\Assets\Features\Pass\*.cs" Link="Features\Pass\%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

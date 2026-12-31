@@ -124,7 +124,14 @@ public sealed class PostgresBuildStore : IBuildStore
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
         while (await reader.ReadAsync(cancellationToken))
         {
-            documents.Add(Read<BuildProgressDocument>(reader.GetString(0)));
+            try
+            {
+                documents.Add(Read<BuildProgressDocument>(reader.GetString(0)));
+            }
+            catch (InvalidDataException)
+            {
+                // One damaged player must not close the shared screens for everybody.
+            }
         }
 
         return documents;

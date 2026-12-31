@@ -16,19 +16,9 @@ $Project = Join-Path $Root 'unity\DominoRushTumble'
 $logDir = Join-Path $env:TEMP 'kilo'
 if (-not (Test-Path -LiteralPath $logDir)) { New-Item -ItemType Directory -Path $logDir -Force | Out-Null }
 
-$unityExe = "D:\Unity\Hub\Editor\$UnityVersion\Editor\Unity.exe"
-if (-not (Test-Path -LiteralPath $unityExe)) {
-    $unityCli = Get-Command unity -ErrorAction SilentlyContinue
-    if ($unityCli) {
-        $printed = & $unityCli.Source --no-banner install-path --get 2>$null | Out-String
-        if ($printed -match '(?m)^path\t(.+)$') {
-            $candidate = Join-Path $Matches[1].Trim() (Join-Path $UnityVersion 'Editor\Unity.exe')
-            if (Test-Path -LiteralPath $candidate) { $unityExe = $candidate }
-        }
-    }
-}
-
-if (-not (Test-Path -LiteralPath $unityExe)) { Write-Host "FAIL  Unity $UnityVersion Editor not found."; exit 2 }
+$editor = & (Join-Path $PSScriptRoot 'find-unity.ps1') -UnityVersion $UnityVersion
+if (-not $editor) { Write-Host "FAIL  Unity $UnityVersion Editor not found."; exit 2 }
+$unityExe = Join-Path $editor 'Unity.exe'
 $failed = $false
 $windowsExe = Join-Path $Root 'Builds\Windows\DominoRushTumble.exe'
 $androidApk = Join-Path $Root 'Builds\Android\DominoRushTumble-arm64.apk'
@@ -37,7 +27,10 @@ function Invoke-UnityBuild([string]$Method, [string]$LogName) {
     $log = Join-Path $logDir $LogName
     Remove-Item -LiteralPath $log -ErrorAction SilentlyContinue
     $args = @('-batchmode', '-quit', '-projectPath', "`"$Project`"", '-executeMethod', $Method, '-logFile', "`"$log`"")
-    $proc = Start-Process -FilePath $unityExe -ArgumentList $args -Wait -PassThru -WindowStyle Hidden
+    # Not -Wait: that also waits for Unity's licensing helper, which stays open after the editor has exited.
+    $proc = Start-Process -FilePath $unityExe -ArgumentList $args -PassThru -WindowStyle Hidden
+    $null = $proc.Handle # keeps ExitCode readable
+    $proc.WaitForExit()
     $code = $proc.ExitCode
     if ($code -ne 0) { Write-Host "FAIL  $Method exited $code (log $log)"; return $false }
     if (-not (Select-String -LiteralPath $log -Pattern 'GameLauncher: (Windows|Android).*build OK' -Quiet)) { Write-Host "FAIL  $Method did not log success (log $log)"; return $false }
