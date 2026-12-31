@@ -265,11 +265,18 @@ if ($ValidateOnly) {
 
 $json = $status | ConvertTo-Json -Depth 20
 if ($Check) {
-    if (-not (Test-Path -LiteralPath $StatusPath -PathType Leaf)) { Write-Host "FAIL  Missing $StatusPath; run -Update."; exit 1 }
-    $current = Get-Content -LiteralPath $StatusPath -Raw | ConvertFrom-Json
-    if ($current.sourceHash -ne $sourceHash) {
-        Write-Host "FAIL  Roadmap drift: status.sourceHash is '$($current.sourceHash)', expected '$sourceHash'. Run -Update."
-        exit 1
+    # The dashboard file lives outside the repository. A machine without that folder (CI, a fresh clone)
+    # has no dashboard to drift, so only the committed markdown is checked there.
+    $dashboardDir = Split-Path -Parent $StatusPath
+    if ([string]::IsNullOrEmpty($dashboardDir) -or (Test-Path -LiteralPath $dashboardDir -PathType Container)) {
+        if (-not (Test-Path -LiteralPath $StatusPath -PathType Leaf)) { Write-Host "FAIL  Missing $StatusPath; run -Update."; exit 1 }
+        $current = Get-Content -LiteralPath $StatusPath -Raw | ConvertFrom-Json
+        if ($current.sourceHash -ne $sourceHash) {
+            Write-Host "FAIL  Roadmap drift: status.sourceHash is '$($current.sourceHash)', expected '$sourceHash'. Run -Update."
+            exit 1
+        }
+    } else {
+        Write-Host "SKIP  No dashboard folder at $dashboardDir; checking the generated markdown only."
     }
     if (-not (Test-Path -LiteralPath $MarkdownPath -PathType Leaf) -or -not ((Get-Content -LiteralPath $MarkdownPath -Raw).Contains($sourceHash))) {
         Write-Host "FAIL  Generated roadmap markdown is missing or stale. Run -Update."

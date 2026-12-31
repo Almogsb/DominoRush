@@ -134,8 +134,13 @@ async function main() {
     if (!result.line.includes('3')) throw new Error('expected a three-star run: ' + result.line);
     if (!result.hash.includes('hash ')) throw new Error('missing hash');
 
+    // The replay can start and finish between two polls on a slow runner, so record the status as it changes.
+    let sawReplay = false;
+    const replayWatch = new MutationObserver(() => { if (status().includes('Replaying')) sawReplay = true; });
+    replayWatch.observe(document.getElementById('status'), { childList: true, characterData: true, subtree: true });
     document.getElementById('replay').click();
-    await waitFor(() => status().includes('Replaying'), 'replay start', 3000);
+    await waitFor(() => sawReplay || status().includes('Replaying'), 'replay start', 10000);
+    replayWatch.disconnect();
     await waitFor(() => status().startsWith('Toppled!'), 'replay finished', 20000);
     const replayHash = document.getElementById('result-hash').textContent;
     if (replayHash !== result.hash) throw new Error('replay hash changed');
