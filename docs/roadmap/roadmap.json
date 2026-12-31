@@ -1,6 +1,6 @@
 ﻿{
     "schemaVersion":  1,
-    "updatedAt":  "2026-12-30T15:45:00+02:00",
+    "updatedAt":  "2026-12-31T18:00:00+02:00",
     "product":  "Domino Rush 2.0 - Tumble Kingdoms (Unity 6 client + .NET server)",
     "currentPhase":  "phase-0",
     "phaseWeights":  {
@@ -1404,6 +1404,11 @@
                      }
                  ],
     "log":  [
+                {
+                    "at":  "2026-12-31T18:00:00+02:00",
+                    "title":  "Unity Wave 7: first-person view, raid timing strike, TextMeshPro, realistic shading",
+                    "detail":  "First-person camera along the domino line (CameraRig.FirstPerson), raid Stoke timing bar ported from the legacy line (StokeMath, bonus via Math.Max, not stacked), all UI text on TextMeshPro SDF (UiLabel), smooth-shaded realistic look with ACES (GreyboxGame.RealisticLook), per-stone pip counts with gold and ebony stones, royal-blue menu rows with gold rims (UiTheme.OnDark), reward icons and coloured menus, save on pause/quit with atomic replace, Android back button, short haptics, FXAA on phones, app icons in the build script. Windows build green; core 29/29, EditMode 11/11, PlayMode 2/2. Not verified on a phone or an Android build."
+                },
                 {
                     "at":  "2026-12-30T15:45:00+02:00",
                     "title":  "Golden Boardwalk v4: premium web UI/UX and art upgrade",
