@@ -72,6 +72,14 @@ license texts shipped beside the fonts):
 | Lilita One (Regular) | google/fonts main @ 2026-12-27 | Display font for titles, buttons, numerals | SIL OFL 1.1 (`OFL-LilitaOne.txt`) |
 | Sniglet (ExtraBold / Regular) | google/fonts main @ 2026-12-27 | Rounded body/label font | SIL OFL 1.1 (`OFL-Sniglet.txt`) |
 
+Unity TextMeshPro essential resources (unpacked from the `com.unity.ugui` package that ships with the Editor into
+`unity/DominoRushTumble/Assets/TextMesh Pro`; no network download; the EmojiOne sprite sheet in that package is not included):
+
+| Component | Exact version | Role | License |
+|---|---|---|---|
+| TextMeshPro shaders, settings and default font asset | com.unity.ugui bundled with Unity 6000.3.31f1 | SDF text rendering for the HUD and menus | Unity Companion License |
+| Liberation Sans (Regular) | as bundled in TMP Essential Resources | Fallback glyphs for the TMP default font asset | SIL OFL 1.1 (`Fonts/LiberationSans - OFL.txt`) |
+
 Platform prerequisites:
 
 | Component | Exact version | Role | License location |
@@ -83,5 +91,5 @@ Platform prerequisites:
 | Unity Editor + Hub + CLI | 6000.3.31f1 / 4.0.4 / 1.4.0 | Dev-only G0 Unity greybox project and verification | Installed on build machine; Unity license terms |
 | Android Studio + Android SDK/emulator | 2026.2.3.7 / cmdline-tools 13114758 / emulator 37.3.10 + legacy 27.2.9 | Dev-only Android build/emulator validation | Installed on build machine; Android SDK license terms |
 
-Last reviewed: 2026-12-24 (Unity G0 greybox template packages added; Node.js also runs the G0 Tumble simulator). Keep this table in step with
+Last reviewed: 2026-12-31 (TextMeshPro essential resources added; Unity G0 greybox template packages added; Node.js also runs the G0 Tumble simulator). Keep this table in step with
 `scripts\approval-inventory.ps1` and `tools/web/package-lock.json`.
