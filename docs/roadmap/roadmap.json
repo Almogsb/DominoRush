@@ -1,6 +1,6 @@
 ﻿{
     "schemaVersion":  1,
-    "updatedAt":  "2026-12-31T21:50:00+02:00",
+    "updatedAt":  "2026-12-31T22:30:00+02:00",
     "product":  "Domino Rush 2.0 - Tumble Kingdoms (Unity 6 client + .NET server)",
     "currentPhase":  "phase-0",
     "phaseWeights":  {
@@ -1404,6 +1404,11 @@
                      }
                  ],
     "log":  [
+                {
+                  "at":  "2026-12-31T22:30:00+02:00",
+                  "title":  "ATTACK token and big-win order",
+                  "detail":  "Owner-approved rule fixes. A fired ATTACK brings a raid token when the player has none (LIN-07, LIN-13; v18 about 11.7 to 15.0 tokens per 100 knocks for a player who raids at once). The Unity big-win guarantee is checked first (PITY-UNITY-01; simulation bands pass, longest gap 8 to 7)."
+                },
                 {
                   "at":  "2026-12-31T21:50:00+02:00",
                   "title":  "Repository cleanup and bug fixes",
