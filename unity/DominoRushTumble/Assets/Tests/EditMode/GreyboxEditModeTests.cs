@@ -376,7 +376,13 @@ namespace DominoRush.Tests.EditMode
                 AssertContrast(UiTheme.Text, UiTheme.Panel, 7f, "Text on Panel");
                 AssertContrast(UiTheme.Text, UiTheme.Card, 7f, "Text on Card");
                 AssertContrast(UiTheme.Text, UiTheme.InfoFill, 7f, "Text on InfoFill");
-                AssertContrast(UiTheme.Text, UiTheme.CreamV3, 7f, "Text on Cream");
+                AssertContrast(UiTheme.SelectedText, UiTheme.Selected, 7f, "SelectedText on Selected");
+                AssertContrast(UiTheme.SelectedMuted, UiTheme.Selected, 4.5f, "SelectedMuted on Selected");
+                AssertContrast(UiTheme.Muted, UiTheme.Panel, 4.5f, "Muted on Panel");
+                AssertContrast(UiTheme.Muted, UiTheme.InfoFill, 4.5f, "Muted on InfoFill");
+                AssertContrast(UiTheme.QuietText, UiTheme.ButtonQuiet, 7f, "QuietText on ButtonQuiet");
+                AssertContrast(UiTheme.TextOnDark, UiTheme.ButtonDark, 7f, "TextOnDark on ButtonDark");
+                AssertContrast(UiTheme.PrimaryText, UiTheme.ButtonPrimary, 3f, "PrimaryText on ButtonPrimary (large bold)");
                 AssertContrast(UiTheme.Muted, UiTheme.Card, 4.5f, "Muted on Card");
                 AssertContrast(UiTheme.TextOnDark, UiTheme.VelvetV3, 7f, "TextOnDark on Velvet");
                 AssertContrast(UiTheme.CreamHi, UiTheme.VelvetV3, 7f, "CreamHi on Velvet");

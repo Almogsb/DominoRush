@@ -26,8 +26,8 @@ namespace DominoRush.Core.UI
         }
     }
 
-    // "Porcelain & Ink" design tokens: the interface is made of domino material. White tiles on cool porcelain,
-    // deep indigo ink for text and pips, one coral call to action, gold only for coins.
+    // "Black Domino" design tokens: the interface is an ebony domino. Near-black tiles with a fine lit rim, white
+    // text and pips, white for the selected tile, one coral call to action, gold only for coins.
     // Rules and usage: docs/g0/ui-ux-design-system.md
     public static class UiTheme
     {
@@ -37,13 +37,19 @@ namespace DominoRush.Core.UI
         }
 
         // ---- Surfaces and text ----
-        public static readonly Color Porcelain = Hex(0xF1F1F9);
+        public static readonly Color Ebony = Hex(0x0A0A0F);
+        public static readonly Color Tile = Hex(0x17171F);
+        public static readonly Color Inset = Hex(0x22222D);     // small tiles that sit on a card
+        public static readonly Color Rim = Hex(0x2D2D3A);       // hairline that keeps black on black readable
+        public static readonly Color Graphite = Hex(0x343444);
+        public static readonly Color Fog = Hex(0xA9A8BD);
         public static readonly Color White = Hex(0xFFFFFF);
-        public static readonly Color Ink = Hex(0x17143A);
-        public static readonly Color InkMuted = Hex(0x5C5980);
-        public static readonly Color Well = Hex(0xE4E3F0);      // tracks, quiet buttons, empty slots
-        public static readonly Color WellLip = Hex(0xCBC9DE);
-        public static readonly Color OnInkMuted = Hex(0xC9C6EC);
+        public static readonly Color Ink = Hex(0x12121A);
+        public static readonly Color InkMuted = Hex(0x565569);
+        public static readonly Color Well = Hex(0x2B2B38);      // tracks, quiet buttons, empty slots
+        public static readonly Color WellLip = Hex(0x3D3D4E);
+        private static readonly Color WhiteLip = Hex(0xB9B8CA);
+        public static readonly Color OnInkMuted = Hex(0xBDBCD0);
 
         // ---- Accents. Coral is the one call to action; the others only name a system. ----
         public static readonly Color Coral = Hex(0xF5421F);
@@ -57,12 +63,12 @@ namespace DominoRush.Core.UI
         private static readonly Color HcYellow = new Color(1f, 0.95f, 0.2f, 1f);
         private static Color Grey(float v) { return new Color(v, v, v, 1f); }
 
-        public static Color Panel => HighContrast ? Color.black : Porcelain;
-        public static Color Card => HighContrast ? Grey(0.06f) : White;
-        public static Color CardBorder => HighContrast ? Grey(0.42f) : Well;
-        public static Color InfoFill => HighContrast ? Grey(0.09f) : Porcelain;
-        public static Color Text => HighContrast ? Color.white : Ink;
-        public static Color Muted => HighContrast ? Grey(0.85f) : InkMuted;
+        public static Color Panel => HighContrast ? Color.black : Ebony;
+        public static Color Card => HighContrast ? Grey(0.06f) : Tile;
+        public static Color CardBorder => HighContrast ? Grey(0.42f) : Rim;
+        public static Color InfoFill => HighContrast ? Grey(0.09f) : Inset;
+        public static Color Text => HighContrast ? Color.white : White;
+        public static Color Muted => HighContrast ? Grey(0.85f) : Fog;
         public static Color TextOnDark => Color.white;
         public static Color MutedOnDark => HighContrast ? Grey(0.85f) : OnInkMuted;
         public static Color Accent => HighContrast ? HcYellow : GoldV3;
@@ -70,29 +76,38 @@ namespace DominoRush.Core.UI
         public static Color ButtonPrimary => HighContrast ? HcYellow : Coral;
         public static Color PrimaryText => HighContrast ? Color.black : Color.white;
         // The one item that is "current" in a set: today's streak day, your league row, a reached tier.
-        public static Color Selected => AccessibilitySettings.HighContrast ? Accent : ButtonDark;
-        public static Color SelectedText => AccessibilitySettings.HighContrast ? AccentText : White;
-        public static Color ButtonDark => HighContrast ? Grey(0.14f) : Ink;
+        public static Color Selected => HighContrast ? Accent : White;
+        public static Color SelectedText => HighContrast ? AccentText : Ink;
+        public static Color SelectedMuted => HighContrast ? AccentText : InkMuted;
+        public static Color ButtonDark => HighContrast ? Grey(0.14f) : Graphite;
         public static Color ButtonQuiet => HighContrast ? Grey(0.14f) : Well;
-        public static Color QuietText => HighContrast ? Color.white : Ink;
+        public static Color QuietText => Color.white;
         public static Color Disabled => HighContrast ? Grey(0.2f) : Well;
-        public static Color DisabledText => HighContrast ? Grey(0.8f) : Hex(0x68658A);
+        public static Color DisabledText => HighContrast ? Grey(0.8f) : Hex(0x8F8EA6);
         public static Color Track => HighContrast ? Grey(0.28f) : Well;
-        public static Color Backdrop => new Color(0x0D / 255f, 0x0B / 255f, 0x26 / 255f, HighContrast ? 0.92f : 0.66f);
+        public static Color Backdrop => new Color(0f, 0f, 0f, HighContrast ? 0.92f : 0.66f);
         public static Color Frame => HcYellow; // high contrast outline
 
-        // A darker edge under a tile: what makes buttons read as something to press.
+        // The edge under a tile: what makes buttons read as something to press. Black tiles get a lighter, lit edge.
         public static Color Lip(Color c)
         {
             if (c == Well) return WellLip;
-            if (c.r > 0.93f && c.g > 0.93f) return WellLip;
+            if (c == Tile) return Graphite;
+            if (c == Graphite) return Hex(0x55556B);
+            if (c.r > 0.93f && c.g > 0.93f) return WhiteLip;
             return new Color(c.r * 0.66f, c.g * 0.66f, c.b * 0.66f, 1f);
         }
 
-        // A pale tint of an accent, for the plate behind an icon.
+        // A deep tint of an accent, for the plate behind an icon.
         public static Color Tint(Color c)
         {
-            return HighContrast ? Grey(0.16f) : Color.Lerp(c, Color.white, 0.86f);
+            return HighContrast ? Grey(0.16f) : Color.Lerp(c, Tile, 0.72f);
+        }
+
+        // Text in the same accent, bright enough to read on its tint.
+        public static Color OnTint(Color c)
+        {
+            return HighContrast ? Text : Color.Lerp(c, White, 0.55f);
         }
 
         // ---- Typography scale (ref px @1080x1920) ----

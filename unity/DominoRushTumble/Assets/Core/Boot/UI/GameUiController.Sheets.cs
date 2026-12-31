@@ -235,7 +235,7 @@ namespace DominoRush.Core.UI
         // Quiet "already done" mark that sits where the button was.
         private static void DoneMark(RectTransform row, string text)
         {
-            var pill = UiFactory.Pill(row, "Done", text, UiTheme.Tint(UiTheme.Mint), AccessibilitySettings.HighContrast ? UiTheme.Text : UiTheme.Lip(UiTheme.Mint), UiTheme.Caption, 56f);
+            var pill = UiFactory.Pill(row, "Done", text, UiTheme.Tint(UiTheme.Mint), UiTheme.OnTint(UiTheme.Mint), UiTheme.Caption, 56f);
             UiFactory.Pin(pill, 1f, 0.5f, -28f, 0f, pill.sizeDelta.x, 56f);
         }
 
@@ -405,7 +405,7 @@ namespace DominoRush.Core.UI
                 UiFactory.Fit(title);
                 if (album.IsSetComplete(s))
                 {
-                    var pill = UiFactory.Pill(head, "Complete", "Complete", UiTheme.Tint(UiTheme.Mint), AccessibilitySettings.HighContrast ? UiTheme.Text : UiTheme.Lip(UiTheme.Mint), UiTheme.Caption, 50f);
+                    var pill = UiFactory.Pill(head, "Complete", "Complete", UiTheme.Tint(UiTheme.Mint), UiTheme.OnTint(UiTheme.Mint), UiTheme.Caption, 50f);
                     UiFactory.Pin(pill, 1f, 1f, 0f, 0f, pill.sizeDelta.x, 50f);
                 }
                 else
@@ -437,7 +437,7 @@ namespace DominoRush.Core.UI
             if (!owned)
             {
                 // Only the outline of what is still out there.
-                art.color = AccessibilitySettings.HighContrast ? new Color(0f, 0f, 0f, 0.8f) : new Color(UiTheme.Ink.r, UiTheme.Ink.g, UiTheme.Ink.b, 0.13f);
+                art.color = new Color(0f, 0f, 0f, AccessibilitySettings.HighContrast ? 0.8f : 0.45f);
                 UiFactory.Glyph(art.transform, "lock", UiTheme.Muted, 44f);
             }
 
@@ -513,7 +513,7 @@ namespace DominoRush.Core.UI
                 var amount = UiFactory.Label(tile.transform, "Amount", past ? string.Empty : day.coins > 0 ? UiText.FormatNumber(day.coins) : "+1", 27, isNext ? UiTheme.SelectedText : UiTheme.Text, TextAnchor.MiddleCenter, true);
                 Place(amount.rectTransform, 0f, 0.28f, 6f, -6f, 6f, 0f);
                 UiFactory.Fit(amount);
-                if (past) UiFactory.Pin(UiFactory.Glyph(tile.transform, "check", AccessibilitySettings.HighContrast ? UiTheme.Accent : UiTheme.Mint, 40f).rectTransform, 0.5f, 0f, 0f, 10f, 40f, 40f);
+                if (past) UiFactory.Pin(UiFactory.Glyph(tile.transform, "check", AccessibilitySettings.HighContrast ? UiTheme.Accent : UiTheme.OnTint(UiTheme.Mint), 40f).rectTransform, 0.5f, 0f, 0f, 10f, 40f, 40f);
             }
 
             var button = UiFactory.ButtonPrimary(root, "Claim", ready ? "Claim day " + next : "Come back tomorrow", () => SheetAction(() =>
@@ -693,7 +693,7 @@ namespace DominoRush.Core.UI
             var x = RewardChips(face.transform, 20f, 0f, coins, cards, 0, 0, true);
             if (ready) foreach (var label in face.GetComponentsInChildren<Text>()) label.color = UiTheme.PrimaryText;
             else if (!claimed) UiFactory.Pin(UiFactory.Glyph(face.transform, "lock", UiTheme.Muted, 34f).rectTransform, 1f, 0.5f, -20f, 0f, 34f, 34f);
-            else UiFactory.Pin(UiFactory.Glyph(face.transform, "check", AccessibilitySettings.HighContrast ? UiTheme.Accent : UiTheme.Mint, 48f).rectTransform, 1f, 0.5f, -20f, 0f, 48f, 48f);
+            else UiFactory.Pin(UiFactory.Glyph(face.transform, "check", AccessibilitySettings.HighContrast ? UiTheme.Accent : UiTheme.OnTint(UiTheme.Mint), 48f).rectTransform, 1f, 0.5f, -20f, 0f, 48f, 48f);
             if (!ready) return;
             if (cards == 0)
             {
@@ -906,7 +906,7 @@ namespace DominoRush.Core.UI
             var color = PersonColors[hue % PersonColors.Length];
             var disc = UiFactory.AddOverlay(root, "Disc", ProceduralTextures.Circle(), you && !AccessibilitySettings.HighContrast ? UiTheme.Accent : UiTheme.Tint(color));
             UiFactory.Pin(disc.rectTransform, 0f, 0.5f, 20f, 0f, 68f, 68f);
-            var initial = UiFactory.Label(disc.transform, "Mark", mark, 32, you && !AccessibilitySettings.HighContrast ? UiTheme.AccentText : AccessibilitySettings.HighContrast ? UiTheme.Text : UiTheme.Lip(color), TextAnchor.MiddleCenter, true);
+            var initial = UiFactory.Label(disc.transform, "Mark", mark, 32, you && !AccessibilitySettings.HighContrast ? UiTheme.AccentText : UiTheme.OnTint(color), TextAnchor.MiddleCenter, true);
             UiFactory.Stretch(initial.rectTransform);
             UiFactory.Fit(initial);
             var title = UiFactory.Label(root, "Name", name, UiTheme.Body, you ? UiTheme.SelectedText : UiTheme.Text, detail == null ? TextAnchor.MiddleLeft : TextAnchor.LowerLeft, true);

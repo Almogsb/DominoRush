@@ -217,24 +217,23 @@ namespace DominoRush.Core.UI
             if (AccessibilitySettings.ReducedMotion || modalLayer == null) return;
             var root = UiFactory.CreateRect("BootIntro", modalLayer);
             UiFactory.Stretch(root);
-            var hc = AccessibilitySettings.HighContrast;
-            var bg = UiFactory.Solid(root, "Bg", hc ? Color.black : UiTheme.Ink);
+            var bg = UiFactory.Solid(root, "Bg", UiTheme.Panel);
             UiFactory.Stretch(bg.rectTransform);
             bg.rectTransform.offsetMin = new Vector2(-400f, -400f);
             bg.rectTransform.offsetMax = new Vector2(400f, 400f);
             var group = root.gameObject.AddComponent<CanvasGroup>();
             group.blocksRaycasts = false;
             group.interactable = false;
-            var face = UiFactory.Surface(root, "Tile", 56, UiTheme.Card, 0f, 18f, UiTheme.WellLip);
+            var face = UiFactory.Surface(root, "Tile", 56, UiTheme.White, 0f, 18f);
             var tile = (RectTransform)face.transform.parent;
             UiFactory.Pin(tile, 0.5f, 0.5f, 0f, 170f, 270f, 500f);
             var rocco = UiFactory.RichIcon(face.transform, "Rocco", "rocco", 210f);
             rocco.rectTransform.anchoredPosition = new Vector2(0f, 118f);
-            var line = UiFactory.Panel(face.transform, "Line", UiTheme.CardBorder, 4);
+            var line = UiFactory.Panel(face.transform, "Line", UiTheme.OnInkMuted, 4);
             UiFactory.Pin(line.rectTransform, 0.5f, 0.5f, 0f, 0f, 200f, 8f);
             for (var i = 0; i < 3; i++)
             {
-                var pip = UiFactory.AddOverlay(face.transform, "Pip" + i, ProceduralTextures.Circle(), i == 1 ? UiTheme.ButtonPrimary : UiTheme.Text);
+                var pip = UiFactory.AddOverlay(face.transform, "Pip" + i, ProceduralTextures.Circle(), i == 1 ? UiTheme.Coral : UiTheme.Ink);
                 UiFactory.Pin(pip.rectTransform, 0.5f, 0.5f, (i - 1) * 66f, -118f - (i - 1) * 66f, 46f, 46f);
                 UiMotion.Pop(pip.transform, 0f, 0.26f, 2f, 0.16f + i * 0.08f);
             }
@@ -787,10 +786,9 @@ namespace DominoRush.Core.UI
             for (var i = 0; i < 3; i++)
             {
                 var selected = game.SelectedLane == HudLanes[i];
-                UiFactory.SetButtonColors(laneButtons[i], selected ? (AccessibilitySettings.HighContrast ? UiTheme.Accent : UiTheme.Ink) : UiTheme.Card, Color.white);
-                var onColor = AccessibilitySettings.HighContrast ? Color.black : Color.white;
-                laneTitles[i].color = selected ? onColor : UiTheme.Text;
-                laneSubs[i].color = selected ? (AccessibilitySettings.HighContrast ? Color.black : UiTheme.MutedOnDark) : UiTheme.Muted;
+                UiFactory.SetButtonColors(laneButtons[i], selected ? UiTheme.Selected : UiTheme.Card, UiTheme.Text);
+                laneTitles[i].color = selected ? UiTheme.SelectedText : UiTheme.Text;
+                laneSubs[i].color = selected ? UiTheme.SelectedMuted : UiTheme.Muted;
             }
 
             var questReady = UpdateBadges(session);
@@ -1224,7 +1222,7 @@ namespace DominoRush.Core.UI
             {
                 var id = target.id;
                 var on = target.recommended;
-                var button = UiFactory.Button(column, "Target", target.name, on ? UiTheme.ButtonDark : UiTheme.ButtonQuiet, on ? Color.white : UiTheme.QuietText, () =>
+                var button = UiFactory.Button(column, "Target", target.name, on ? UiTheme.Selected : UiTheme.ButtonQuiet, on ? UiTheme.SelectedText : UiTheme.QuietText, () =>
                 {
                     // Raids get a timing strike; reduced motion skips it (no moving target to chase).
                     if (raid && !AccessibilitySettings.ReducedMotion) { BuildStokePanel(id); return; }
@@ -1241,7 +1239,7 @@ namespace DominoRush.Core.UI
                 name.rectTransform.offsetMax = new Vector2(-240f, -8f);
                 var detail = UiFactory.Label(face, "Detail", raid
                     ? "Steal up to " + UiText.FormatNumber(target.previewSteal) + " of " + UiText.FormatNumber(target.vault) + " coins"
-                    : (target.shield > 0 ? "Shield up" : "No shield") + ", " + target.damagedLandmarks + " damaged", UiTheme.Caption, on ? UiTheme.MutedOnDark : UiTheme.Muted, TextAnchor.UpperLeft);
+                    : (target.shield > 0 ? "Shield up" : "No shield") + ", " + target.damagedLandmarks + " damaged", UiTheme.Caption, on ? UiTheme.SelectedMuted : UiTheme.Muted, TextAnchor.UpperLeft);
                 UiFactory.Anchor(detail.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0.48f), new Vector2(0f, 0.5f));
                 detail.rectTransform.offsetMin = new Vector2(126f, 6f);
                 detail.rectTransform.offsetMax = new Vector2(-20f, 0f);

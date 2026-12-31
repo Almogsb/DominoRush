@@ -243,7 +243,7 @@ namespace DominoRush.Core.UI
             if (shadow > 0f && !Hc)
             {
                 const int blur = 20;
-                var soft = AddOverlay(root, "Shadow", ProceduralTextures.SoftShadow(radius, blur), new Color(UiTheme.Ink.r, UiTheme.Ink.g, UiTheme.Ink.b, shadow));
+                var soft = AddOverlay(root, "Shadow", ProceduralTextures.SoftShadow(radius, blur), new Color(0f, 0f, 0f, Mathf.Min(0.6f, shadow * 2f)));
                 soft.rectTransform.offsetMin = new Vector2(-blur, -blur - 10f);
                 soft.rectTransform.offsetMax = new Vector2(blur, blur - 10f);
             }
@@ -260,6 +260,15 @@ namespace DominoRush.Core.UI
             if (depth > 0f) AddOverlay(root, "Lip", Rounded(radius), lip ?? UiTheme.Lip(fill));
             var face = AddOverlay(root, "Fill", Rounded(radius), fill);
             face.rectTransform.offsetMin = new Vector2(0f, depth);
+            if (depth <= 0f && (fill == UiTheme.Card || fill == UiTheme.Panel))
+            {
+                var rim = AddOverlay(root, "Rim", Rounded(radius), UiTheme.CardBorder);
+                rim.transform.SetSiblingIndex(face.transform.GetSiblingIndex());
+                face.sprite = Rounded(radius - 2);
+                face.rectTransform.offsetMin = new Vector2(2f, 2f);
+                face.rectTransform.offsetMax = new Vector2(-2f, -2f);
+            }
+
             return face;
         }
 
@@ -329,7 +338,7 @@ namespace DominoRush.Core.UI
             return image;
         }
 
-        // Picture on a pale plate in the owner's accent.
+        // Picture on a tinted plate in the owner's accent.
         public static RectTransform IconPlate(Transform parent, string kind, Color accent, float size)
         {
             var plate = AddOverlay(parent, "Plate", Rounded(Mathf.RoundToInt(size * 0.29f)), UiTheme.Tint(accent));
@@ -340,7 +349,7 @@ namespace DominoRush.Core.UI
 
         public static RectTransform CountBadge(Transform parent, out Text label, float size = 46f)
         {
-            var ring = AddOverlay(parent, "Badge", ProceduralTextures.Circle(), Hc ? Color.black : Color.white);
+            var ring = AddOverlay(parent, "Badge", ProceduralTextures.Circle(), UiTheme.Panel);
             Pin(ring.rectTransform, 1f, 1f, size * 0.26f, size * 0.26f, size, size);
             var disc = AddOverlay(ring.transform, "Fill", ProceduralTextures.Circle(), UiTheme.ButtonPrimary);
             disc.rectTransform.offsetMin = new Vector2(4f, 4f);
@@ -499,7 +508,7 @@ namespace DominoRush.Core.UI
             return panel;
         }
 
-        // The full-height sheet frame: rounded porcelain panel, picture, title, close button and a scrolling list.
+        // The full-height sheet frame: rounded panel, picture, title, close button and a scrolling list.
         public static ScrollRect Sheet(Transform layer, string name, string icon, string title, string subtitle, Action onClose, out RectTransform root, out RectTransform panel, out RectTransform content)
         {
             root = CreateRect(name, layer);
@@ -570,7 +579,7 @@ namespace DominoRush.Core.UI
             var radius = primary ? 40 : 30;
             var face = Surface(parent, name, radius, background, background == UiTheme.Well ? 0f : 0.14f, depth);
             face.raycastTarget = true;
-            if (!Hc && background != UiTheme.Well && background != Color.white) AddOverlay(face.transform, "Light", ProceduralTextures.RoundedHighlight(radius), new Color(1f, 1f, 1f, background == UiTheme.ButtonDark ? 0.05f : 0.11f));
+            if (!Hc && background != UiTheme.Well && background != UiTheme.ButtonDark && background != UiTheme.Card && background != Color.white) AddOverlay(face.transform, "Light", ProceduralTextures.RoundedHighlight(radius), new Color(1f, 1f, 1f, 0.11f));
             var text = Label(face.transform, "Label", label, fontSize, textColor, TextAnchor.MiddleCenter, true);
             Stretch(text.rectTransform);
             text.rectTransform.offsetMin = new Vector2(18f, 2f);
@@ -724,6 +733,7 @@ namespace DominoRush.Core.UI
     {
         private Image fill;
         private Image lip;
+        private Image sheen;
         private Text label;
         private Color baseFill = Color.white;
         private Color baseLabel = Color.white;
@@ -738,7 +748,13 @@ namespace DominoRush.Core.UI
             label = text;
             var lipTransform = transform.Find("Lip");
             if (lipTransform != null) lip = lipTransform.GetComponent<Image>();
-            if (fill != null) baseFill = fill.color;
+            if (fill != null)
+            {
+                baseFill = fill.color;
+                var lightTransform = fill.transform.Find("Light");
+                if (lightTransform != null) sheen = lightTransform.GetComponent<Image>();
+            }
+
             if (label != null) baseLabel = label.color;
             captured = true;
         }
@@ -756,6 +772,7 @@ namespace DominoRush.Core.UI
             enabledLook = interactable;
             if (fill != null) fill.color = interactable ? baseFill : UiTheme.Disabled;
             if (lip != null && !AccessibilitySettings.HighContrast) lip.color = interactable ? UiTheme.Lip(baseFill) : UiTheme.WellLip;
+            if (sheen != null) sheen.enabled = interactable; // a dead button has no shine
             if (label != null) label.color = interactable ? baseLabel : UiTheme.DisabledText;
         }
     }
