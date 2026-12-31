@@ -19,7 +19,7 @@ internal static class SecuritySpecs
 
     private static readonly string[] CspDirectives =
     [
-        "default-src 'self'", "script-src 'self'", "style-src 'self'", "connect-src 'self'", "font-src 'none'",
+        "default-src 'self'", "script-src 'self'", "style-src 'self'", "connect-src 'self'", "font-src 'self'",
         "object-src 'none'", "base-uri 'none'", "form-action 'none'", "frame-ancestors 'none'",
     ];
 

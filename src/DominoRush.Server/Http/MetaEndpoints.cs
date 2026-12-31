@@ -12,6 +12,8 @@ public sealed record IntentRequest(string PlayerId, string IdempotencyKey, long 
     public bool TryString(string name, out string value) => StrictJson.TryGetString(Body, name, out value);
 
     public bool TryInt64(string name, out long value) => StrictJson.TryGetInt64(Body, name, out value);
+
+    public bool TryBool(string name, out bool value) => StrictJson.TryGetBool(Body, name, out value);
 }
 
 /// <summary>
@@ -81,6 +83,9 @@ public static class MetaEndpoints
         MachineEmpireEndpoints.Map(api, host, players);
         SeasonEndpoints.Map(api, host, players);
         SideGameEndpoints.Map(api, host, players);
+        LineEndpoints.Map(api, host, players);
+        BuildEndpoints.Map(api, host, players);
+        PrivacyEndpoints.Map(api, host, players);
     }
 }
 

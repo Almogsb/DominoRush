@@ -104,7 +104,14 @@ public sealed class PlaceStone(GameContext context)
         }
 
         var now = context.Clock.UtcNow;
-        var result = PlaceRules.Place(PerfectTargets.Ensure(state, context.Configs.Active, context.Random), config, now, command.IdempotencyKey, context.Random);
+        var active = context.Configs.Active;
+        var boosted = PerfectTargets.Ensure(state, active, context.Random);
+
+        // A Stoke bonus placement is spent before a turn (WP2.1): the stone is drawn and persisted normally, only the
+        // turn cost is waived for this one PLACE.
+        bool freePlacement = active.Stoke is not null && boosted.Stoke is { BonusStones: > 0 };
+        var placeConfig = freePlacement ? config with { Turns = config.Turns with { PlaceCost = 0 } } : config;
+        var result = PlaceRules.Place(boosted, placeConfig, now, command.IdempotencyKey, context.Random);
         if (!result.IsSuccess)
         {
             // Rejections change nothing and store nothing.
@@ -112,6 +119,11 @@ public sealed class PlaceStone(GameContext context)
         }
 
         var placed = result.Value.State;
+        if (freePlacement && placed.Stoke is { } stoke)
+        {
+            placed = placed with { Stoke = stoke with { BonusStones = stoke.BonusStones - 1 } };
+        }
+
         var newState = placed with { ActiveSequence = await SequenceConfigs.StampAsync(context, placed.ActiveSequence, config, cancellationToken) };
         var response = ViewMapper.ToPlaceResponse(newState, result.Value.Stone, config);
         var record = new IdempotencyRecord(command.IdempotencyKey, IdempotencyOperations.Place, fingerprint, newState.Revision, now, response, null);
@@ -207,13 +219,21 @@ public sealed class ToppleSequence(GameContext context)
         // TOPPLE freezes the progression with the sequence (spec 2.1); the next Perfect target comes from the active config.
         var active = context.Configs.Active;
         state = PerfectTargets.Ensure(state, active, context.Random);
-        var snapshot = new ToppleSnapshot(state.PlayerId, state.Revision, sequence) { Progress = ProgressSnapshot.Of(state, config), Battle = BattleSnapshot.Of(state, config) };
+        var snapshot = new ToppleSnapshot(state.PlayerId, state.Revision, sequence) { Progress = ProgressSnapshot.Of(state, config), Battle = BattleSnapshot.Of(state, config), StokeHeat = state.Stoke?.Heat ?? 0, BlueprintId = state.Stoke?.BlueprintChosen };
         var outcome = ToppleResolver.Resolve(snapshot, config, runId, context.Random, active);
         var commit = ToppleCommit.Apply(state, outcome, nextSequenceId, now, command.AnimationMode, command.IdempotencyKey);
 
         // Quests and notifications learn from the committed run; they never change an audited balance.
         var season = context.Seasons.Current(now);
         var afterTopple = MetaEvents.AfterTopple(MetaTick.Apply(commit.State, active, season, now), commit.Run, active, season, now);
+        if (active.Stoke is { } stokeRules && commit.Run.IsQualifying)
+        {
+            afterTopple = afterTopple with
+            {
+                Stoke = StokeSessionRules.AddQualifyingTopple(afterTopple.Stoke ?? StokeState.Initial(stokeRules), stokeRules),
+            };
+        }
+
         var record = new IdempotencyRecord(command.IdempotencyKey, IdempotencyOperations.Topple, fingerprint, afterTopple.Revision, now, null, runId);
         InvariantGuard.Ensure(afterTopple);
         InvariantGuard.Ensure(commit.Run);

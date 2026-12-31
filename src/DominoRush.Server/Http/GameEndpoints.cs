@@ -16,6 +16,9 @@ public static class GameEndpoints
     private static readonly HashSet<string> ToppleFields = new(StringComparer.Ordinal) { "expectedRevision", "sequenceId", "animationMode" };
     private static readonly HashSet<string> UpgradeFields = new(StringComparer.Ordinal) { "expectedRevision" };
     private static readonly HashSet<string> LoadoutFields = new(StringComparer.Ordinal) { "expectedRevision", "items" };
+    private static readonly HashSet<string> StokeStartFields = new(StringComparer.Ordinal) { "expectedRevision" };
+    private static readonly HashSet<string> StokeResolveFields = new(StringComparer.Ordinal) { "expectedRevision", "elapsedMs" };
+    private static readonly HashSet<string> BlueprintFields = new(StringComparer.Ordinal) { "expectedRevision", "cardId" };
 
     /// <summary>More items than any config may have slots is a malformed request, not a game rule.</summary>
     private const int MaxLoadoutItems = 16;
@@ -108,6 +111,13 @@ public static class GameEndpoints
             return player.Denied ?? ApiResults.From(await host.GetToppleReplay.ExecuteAsync(player.PlayerId, runId, http.RequestAborted), http);
         });
 
+        // Domino Rush 2.0: a committed line knock, served from the player's own history.
+        api.MapGet("/line/knocks/{knockId}", async Task<IResult> (string knockId, HttpContext http) =>
+        {
+            var player = await players.ResolveAsync(http, create: false);
+            return player.Denied ?? ApiResults.From(await host.Line.ReplayAsync(player.PlayerId, knockId, http.RequestAborted), http);
+        });
+
         // Phase 4: spend Charge on turn capacity (idempotent, revision checked).
         api.MapPost("/upgrades/capacity", async Task<IResult> (HttpContext http) =>
         {
@@ -166,6 +176,99 @@ public static class GameEndpoints
 
             var command = new SetLegacyLoadoutCommand(key, expectedRevision, items);
             return ApiResults.From(await host.SetLegacyLoadout.ExecuteAsync(player.PlayerId, command, http.RequestAborted), http);
+        });
+
+        // Domino Rush 2.0 (WP2.1): the Stoke tap spends a spark, and the server judges the elapsed tap.
+        api.MapPost("/run/stoke/start", async Task<IResult> (HttpContext http) =>
+        {
+            var player = await players.ResolveAsync(http, create: false);
+            if (player.Denied is { } denied)
+            {
+                return denied;
+            }
+
+            var keyError = ReadIdempotencyKey(http, out string key);
+            if (keyError is not null)
+            {
+                return ApiResults.Error(keyError, http);
+            }
+
+            var (body, bodyError) = await StrictJson.ReadObjectAsync(http.Request, StokeStartFields, MaxIntentBytes, http.RequestAborted);
+            if (bodyError is not null)
+            {
+                return ApiResults.Error(bodyError, http);
+            }
+
+            if (!StrictJson.TryGetInt64(body, "expectedRevision", out long expectedRevision))
+            {
+                return ApiResults.Error(GameErrors.Validation("expectedRevision is required and must be an integer."), http);
+            }
+
+            return ApiResults.From(await host.StartStoke.ExecuteAsync(player.PlayerId, new StokeStartCommand(key, expectedRevision), http.RequestAborted), http);
+        });
+
+        api.MapPost("/run/stoke/resolve", async Task<IResult> (HttpContext http) =>
+        {
+            var player = await players.ResolveAsync(http, create: false);
+            if (player.Denied is { } denied)
+            {
+                return denied;
+            }
+
+            var keyError = ReadIdempotencyKey(http, out string key);
+            if (keyError is not null)
+            {
+                return ApiResults.Error(keyError, http);
+            }
+
+            var (body, bodyError) = await StrictJson.ReadObjectAsync(http.Request, StokeResolveFields, MaxIntentBytes, http.RequestAborted);
+            if (bodyError is not null)
+            {
+                return ApiResults.Error(bodyError, http);
+            }
+
+            if (!StrictJson.TryGetInt64(body, "expectedRevision", out long expectedRevision)
+                || !StrictJson.TryGetInt64(body, "elapsedMs", out long elapsedMs))
+            {
+                return ApiResults.Error(GameErrors.Validation("expectedRevision and elapsedMs are required integers."), http);
+            }
+
+            if (elapsedMs < 0 || elapsedMs > 60_000)
+            {
+                return ApiResults.Error(GameErrors.Validation("elapsedMs must be between 0 and 60000."), http);
+            }
+
+            return ApiResults.From(await host.ResolveStoke.ExecuteAsync(player.PlayerId, new StokeResolveCommand(key, expectedRevision, (int)elapsedMs), http.RequestAborted), http);
+        });
+
+        api.MapPost("/run/blueprint/select", async Task<IResult> (HttpContext http) =>
+        {
+            var player = await players.ResolveAsync(http, create: false);
+            if (player.Denied is { } denied)
+            {
+                return denied;
+            }
+
+            var keyError = ReadIdempotencyKey(http, out string key);
+            if (keyError is not null)
+            {
+                return ApiResults.Error(keyError, http);
+            }
+
+            var (body, bodyError) = await StrictJson.ReadObjectAsync(http.Request, BlueprintFields, MaxIntentBytes, http.RequestAborted);
+            if (bodyError is not null)
+            {
+                return ApiResults.Error(bodyError, http);
+            }
+
+            if (!StrictJson.TryGetInt64(body, "expectedRevision", out long expectedRevision)
+                || !StrictJson.TryGetString(body, "cardId", out string cardId)
+                || !RequestValidation.IsValidEntityId(cardId))
+            {
+                return ApiResults.Error(GameErrors.Validation("expectedRevision (integer) and cardId (identifier) are required."), http);
+            }
+
+            return ApiResults.From(await host.SelectBlueprint.ExecuteAsync(player.PlayerId, new BlueprintSelectCommand(key, expectedRevision, cardId), http.RequestAborted), http);
         });
 
         // Continuation spec features (economy, battle, daily gift, notifications, Machine, Empire, seasons).

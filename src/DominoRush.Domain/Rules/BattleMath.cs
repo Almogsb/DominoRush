@@ -10,6 +10,9 @@ public static class BattleMath
 {
     public const int OneX = 10_000;
 
+    /// <summary>No armed-attack damage bonus (Domino Rush 2.0 armed runs add to this).</summary>
+    public const int NoBonusBasisPoints = 10_000;
+
     /// <summary>The bar of the timing game, in basis points (0-10000); the centre is <see cref="BarCentre"/>.</summary>
     public const int BarWidth = 10_000;
 
@@ -75,9 +78,11 @@ public static class BattleMath
 
     /// <summary>Shields a player can hold: the start value plus the Machine's Shield Capacity bonus, never above the cap.</summary>
     public static int MaxShields(PlayerState state, GameConfig config) =>
-        config.Battle is not { } rules
-            ? 0
-            : Math.Clamp(rules.Shield.StartMax + Math.Max(0, MetaEffects.Compute(state, config).ExtraShieldCapacity), 0, rules.Shield.Cap);
+        state.Tower is { } tower && config.Tower is not null
+            ? Math.Max(0, tower.MaxShields)
+            : config.Battle is not { } rules
+                ? 0
+                : Math.Clamp(rules.Shield.StartMax + Math.Max(0, MetaEffects.Compute(state, config).ExtraShieldCapacity), 0, rules.Shield.Cap);
 
     /// <summary><c>shieldFactor = max(minShieldFactor, 1 - reductionPerShield x shields)</c>, in basis points.</summary>
     public static int ShieldFactor(int targetShields, ShieldRules rules)
@@ -220,6 +225,56 @@ public static class BattleMath
 
         long reward = AttackReward(session.BaseReward, effective, bonus, rules.Attack.MaxRewardPerAttack);
         return GameResult<AttackJudgement>.Ok(new AttackJudgement(zone, bonus, tap, marker, factor, effective, reward, expired));
+    }
+
+    /// <summary>
+    /// Judges a line-mode attack on the Stoke bar (D11): the same <see cref="StokeMath.ZoneFor"/> the Stoke side game
+    /// uses, with PERFECT x2, GREAT x1.5, GOOD x1.2 and MISS x1. No tap or an expired session is a MISS.
+    /// </summary>
+    public static GameResult<AttackJudgement> JudgeStoke(
+        AttackSession session,
+        long? tapMs,
+        DateTimeOffset now,
+        BattleRules rules,
+        StokeRules stoke)
+    {
+        int factor = ShieldFactor(session.TargetShieldSnapshot, rules.Shield);
+        int effective = EffectiveMultiplier(session.Charge.Multiplier, factor);
+        long elapsed = (long)Math.Floor((now - session.CreatedAt).TotalMilliseconds);
+        bool expired = now > session.ExpiresAt;
+        string zone = TimingZones.Miss;
+        int bonus = OneX;
+        long? tap = null;
+        if (!expired && tapMs is { } reported)
+        {
+            if (reported < rules.Timing.MinReactionMs)
+            {
+                return new GameError(GameErrorCode.InvalidTiming, "The tap came sooner than a human can react.");
+            }
+
+            if (reported > stoke.BarMilliseconds)
+            {
+                return new GameError(GameErrorCode.InvalidTiming, "The tap came after the Stoke bar stopped.");
+            }
+
+            if (reported > elapsed + rules.Timing.ClockSlackMs)
+            {
+                return new GameError(GameErrorCode.InvalidTiming, "The tap time is later than the server observed.");
+            }
+
+            tap = reported;
+            var stokeZone = StokeMath.ZoneFor(session.StokeSeed ?? 0, (int)reported, stoke);
+            (zone, bonus) = stokeZone switch
+            {
+                StokeZone.Perfect => (TimingZones.Perfect, 20_000),
+                StokeZone.Great => (TimingZones.Great, 15_000),
+                StokeZone.Good => (TimingZones.Good, 12_000),
+                _ => (TimingZones.Miss, OneX),
+            };
+        }
+
+        long reward = AttackReward(session.BaseReward, effective, bonus, rules.Attack.MaxRewardPerAttack);
+        return GameResult<AttackJudgement>.Ok(new AttackJudgement(zone, bonus, tap, null, factor, effective, reward, expired));
     }
 
     /// <summary>Display name of a real player in another player's log; player ids are never shown in full.</summary>

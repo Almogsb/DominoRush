@@ -66,6 +66,63 @@ internal static class LoadSpecs
         Check.True(p95 < limitMs, $"p95 latency with twice the pilot stays under {limitMs} ms: {Measurements.Ms(p95)}");
     }
 
+    [Spec("LOAD-02", "Load ladder: escalating dev-user player counts (rungs 50..top, top from DOMINORUSH_LOAD_LADDER_TOP, default 200) bootstrap, 3 rounds of 4 PLACE and 1 TOPPLE per player over HTTP; no 5xx or lost update, every audit ledger verifies, latency percentiles recorded per rung")]
+    public static async Task LoadLadder()
+    {
+        int top = int.TryParse(Environment.GetEnvironmentVariable("DOMINORUSH_LOAD_LADDER_TOP"), out int configured) && configured > 0 ? configured : 200;
+        int[] rungs = new[] { 50, 100, 200, 500, 1000, 2500, 5000, 10000 }.Where(n => n <= top).ToArray();
+
+        using var world = TestWorld.Create(start: false);
+        string? postgres = Environment.GetEnvironmentVariable("DOMINORUSH_POSTGRES");
+        var store = string.IsNullOrWhiteSpace(postgres) ? PlayerStoreKind.File : PlayerStoreKind.Postgres;
+        if (store == PlayerStoreKind.Postgres)
+        {
+            await DatabaseReadinessSpecs.ResetPostgresAsync(postgres!);
+        }
+
+        var latencies = new ConcurrentBag<double>();
+        var failures = new ConcurrentQueue<string>();
+        await using (var server = await SharedServer.StartAsync(SharedServer.Options(world, AuthMode.DevUsers, store: store, database: postgres)))
+        {
+            foreach (int rung in rungs)
+            {
+                var names = Enumerable.Range(1, rung).Select(i => string.Create(CultureInfo.InvariantCulture, $"load2{rung:D4}-{i:D2}")).ToList();
+                var revisions = new ConcurrentDictionary<string, (long Start, long End)>();
+                var watch = Stopwatch.StartNew();
+                await Task.WhenAll(names.Select(name => Task.Run(() => PlayAsync(server, name, latencies, failures, revisions))));
+
+                Check.Empty(failures, "every request of every player succeeded");
+                Check.Equal(rung * (1 + (Rounds * (PlacesPerRound + 2))), latencies.Count, "requests sent");
+
+                // The data now belongs to dev users only, so it is opened without the local player (whose guard would refuse).
+                var host = new LocalGameHost(new LocalGameHostOptions(world.DataDirectory, world.ConfigDirectory, world.Clock, world.Ids, world.Key, null, _ => { }, world.IdempotencyRetention, Store: store, DatabasePath: postgres));
+                foreach (string name in names)
+                {
+                    var (start, end) = revisions[name];
+                    Check.Equal(start + (Rounds * (PlacesPerRound + 1)), end, name + ": every PLACE and TOPPLE committed exactly once");
+                    string? playerId = await host.PlayerDirectory.FindPlayerAsync(new PlayerIdentity(RequestAuthenticator.DevProvider, name), CancellationToken.None);
+                    Check.True(playerId is not null, name + " is bound");
+                    var audit = await host.AuditVerifier.VerifyAsync(playerId!, CancellationToken.None);
+                    Check.True(audit.IsIntact && audit.IsComplete, $"{name}: audit {string.Join("; ", audit.Issues)} gaps {audit.Gaps.Count}");
+                    Check.Equal<long?>(end, audit.StateRevision, name + ": the audit ends at the committed state");
+                }
+
+                var samples = latencies.ToList();
+                double p95 = Measurements.Percentile(samples, 95);
+                Measurements.Record("LOAD-02", string.Create(CultureInfo.InvariantCulture,
+                    $"{rung} players, {samples.Count} requests in {watch.Elapsed.TotalSeconds:F1} s ({samples.Count / Math.Max(watch.Elapsed.TotalSeconds, 0.0001):F0}/s): p50 {Measurements.Ms(Measurements.Percentile(samples, 50))}, p95 {Measurements.Ms(p95)}, p99 {Measurements.Ms(Measurements.Percentile(samples, 99))}, max {Measurements.Ms(samples.Max())}"));
+                latencies.Clear();
+            }
+        }
+
+        var allNames = new List<string>();
+        foreach (int rung in rungs)
+        {
+            allNames.AddRange(Enumerable.Range(1, rung).Select(i => string.Create(CultureInfo.InvariantCulture, $"load2{rung:D4}-{i:D2}")));
+        }
+        Check.Equal(allNames.Count, Directory.GetFiles(Path.Combine(world.DataDirectory, FilePlayerDirectory.DirectoryName, RequestAuthenticator.DevProvider), "*.json").Length, "one binding per player");
+    }
+
     private static async Task PlayAsync(SharedServer server, string name, ConcurrentBag<double> latencies, ConcurrentQueue<string> failures, ConcurrentDictionary<string, (long Start, long End)> revisions)
     {
         async Task<JsonObject?> SendAsync(HttpMethod method, string path, string? json = null, string? key = null)

@@ -29,6 +29,60 @@ internal static class PresentationSpecs
 
     private static string JsRoot => Path.Combine(RepoPaths.WebRoot, "js");
 
+    [Spec("I18N-02", "Every data-i18n key in the pages resolves in the English catalogue; the Arabic catalogue carries RTL legal copy")]
+    public static void CatalogueCoverage()
+    {
+        string i18n = File.ReadAllText(Path.Combine(JsRoot, "i18n.js"));
+        var enKeys = CatalogueKeys(i18n, "en");
+        var arKeys = CatalogueKeys(i18n, "ar");
+        Check.True(enKeys.Count >= 40, $"the English catalogue covers the UI (found {enKeys.Count})");
+        Check.True(arKeys.Count >= 15, $"the Arabic catalogue carries RTL copy (found {arKeys.Count})");
+
+        foreach (string page in new[] { "index.html", "offline.html" })
+        {
+            string html = File.ReadAllText(Path.Combine(RepoPaths.WebRoot, page));
+            var keys = Regex.Matches(html, "data-i18n=\"([^\"]+)\"").Select(m => m.Groups[1].Value).ToList();
+            Check.True(keys.Count > 0, $"{page}: strings are tagged for localization");
+            Check.Empty(keys.Where(k => !enKeys.Contains(k)).Select(k => $"{page}: {k}"), "tagged keys missing from the English catalogue");
+        }
+
+        // Legal copy (the offline flow is the privacy-critical screen) exists in Arabic.
+        foreach (string legal in new[] { "offline.title", "offline.note", "offline.retry" })
+        {
+            Check.True(arKeys.Contains(legal), $"Arabic covers the legal string {legal}");
+        }
+    }
+
+    /// <summary>Keys of one locale block in the i18n catalogue (`'key':` inside `locale: { ... }`).</summary>
+    private static HashSet<string> CatalogueKeys(string source, string locale)
+    {
+        var match = Regex.Match(source, $@"\b{locale}:\s*\{{");
+        if (!match.Success)
+        {
+            return [];
+        }
+
+        int depth = 0, end = match.Index + match.Length;
+        for (int i = match.Index + match.Length - 1; i < source.Length; i++)
+        {
+            if (source[i] == '{')
+            {
+                depth++;
+            }
+            else if (source[i] == '}')
+            {
+                depth--;
+                if (depth == 0)
+                {
+                    end = i;
+                    break;
+                }
+            }
+        }
+
+        return Regex.Matches(source[..end], @"'([a-zA-Z0-9_.-]+)'\s*:").Select(m => m.Groups[1].Value).ToHashSet(StringComparer.Ordinal);
+    }
+
     [Spec("VIS-01", "The visual theme has a preset for every stone type and keeps its budgets bounded")]
     public static void ThemeCoversEveryStone()
     {
@@ -455,13 +509,20 @@ internal static class EdgeRunner
             RedirectStandardOutput = true,
             RedirectStandardError = true,
         };
-        foreach (string argument in new[]
+        var arguments = new List<string>();
+        if (Environment.GetEnvironmentVariable("DOMINORUSH_EDGE_NO_SANDBOX") == "1")
+        {
+            arguments.Add("--no-sandbox");
+        }
+
+        arguments.AddRange(new[]
         {
             "--headless=new", "--disable-gpu", "--mute-audio", "--no-first-run", "--no-default-browser-check",
             "--disable-extensions", "--disable-sync", "--disable-background-networking", "--disable-component-update",
             "--disable-default-apps", "--no-pings", "--proxy-server=127.0.0.1:9", "--proxy-bypass-list=127.0.0.1;localhost;[::1]",
             $"--user-data-dir={profile}", url,
-        })
+        });
+        foreach (string argument in arguments)
         {
             start.ArgumentList.Add(argument);
         }

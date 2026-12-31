@@ -20,14 +20,15 @@ public static class ViewMapper
     public static BootstrapResponse ToBootstrap(PlayerState state, GameConfig active, GameConfig sequenceConfig, DateTimeOffset now, bool devTools = false)
     {
         var last = state.ToppleHistory.Count == 0 ? null : state.ToppleHistory[^1];
-        return new BootstrapResponse(
+        var core = CoreModeResolver.View(state, active);
+        var response = new BootstrapResponse(
             now,
             state.Revision,
             active.ConfigVersion,
             ToView(TurnMath.Regenerate(state.TurnWallet, now)),
             state.Wallet,
             active.RewardTypes.Select(r => new RewardTypeView(r.Id, r.DisplayName)).ToList(),
-            ToView(state.ActiveSequence, sequenceConfig, ProgressSnapshot.Of(state, sequenceConfig)),
+            ToView(state.ActiveSequence, sequenceConfig, ProgressSnapshot.Of(state, sequenceConfig), state.Stoke?.Heat ?? 0),
             ToProgressionView(state, active),
             PlaceRules.EligibleStones(MetaTuning.For(state, active), state.Progression.Level)
                 .Select(s => new StoneCatalogView(
@@ -49,6 +50,11 @@ public static class ViewMapper
             EventRules.ActiveAt(active.Events, now) is { } eventView
                 ? new EventView(eventView.Id, eventView.Title, eventView.StartsAt, eventView.EndsAt, eventView.Theme)
                 : null);
+        return response with
+        {
+            Core = core,
+            Line = string.Equals(core.Mode, CoreRules.Line, StringComparison.Ordinal) ? LineViews.Build(state, active) : null,
+        };
     }
 
     /// <summary>
@@ -161,7 +167,7 @@ public static class ViewMapper
         config.Stones.Any(s => s.Enabled && KnownAbilities.IsReaction(s.AbilityId));
 
     public static PlaceResponse ToPlaceResponse(PlayerState state, PlacedStone stone, GameConfig config) =>
-        new(state.Revision, ToView(state.TurnWallet), ToView(stone), SequencePreviewRules.Build(state.ActiveSequence, config, ProgressSnapshot.Of(state, config)));
+        new(state.Revision, ToView(state.TurnWallet), ToView(stone), SequencePreviewRules.Build(state.ActiveSequence, config, ProgressSnapshot.Of(state, config), state.Stoke?.Heat ?? 0));
 
     /// <summary>Pure mapping of the immutable run, so the TOPPLE response and every replay are identical.</summary>
     public static ToppleResponse ToToppleResponse(ToppleRun run) =>
@@ -218,11 +224,11 @@ public static class ViewMapper
             stone.VisibleAttributes.IsMystery,
             stone.VisibleAttributes.BaseRewards);
 
-    public static SequenceView ToView(ActiveSequence sequence, GameConfig config, ProgressSnapshot? progress = null) =>
+    public static SequenceView ToView(ActiveSequence sequence, GameConfig config, ProgressSnapshot? progress = null, int heat = 0) =>
         new(
             sequence.SequenceId,
             sequence.Status.ToString(),
             sequence.ConfigVersion,
             sequence.Stones.Select(ToView).ToList(),
-            SequencePreviewRules.Build(sequence, config, progress));
+            SequencePreviewRules.Build(sequence, config, progress, heat));
 }

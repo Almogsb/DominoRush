@@ -20,6 +20,9 @@ public sealed record BattleRules(
 
     /// <summary>Lines kept in each player's attack log.</summary>
     public int LogSize { get; init; } = 30;
+
+    /// <summary>Elo rating of the attack side game (Domino Rush 2.0); v14 configs keep the default.</summary>
+    public RatingRules Rating { get; init; } = RatingRules.Default;
 }
 
 /// <summary>

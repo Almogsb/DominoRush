@@ -6,7 +6,7 @@ namespace DominoRush.SpecRunner;
 
 internal static class Program
 {
-    private static readonly string[] GroupOrder = ["DOM", "CFG", "TURN", "PLACE", "TOP", "MYS", "CMB", "WILD", "RCT", "CHG", "LVL", "UPG", "PFT", "LEG", "FRZ", "MAG", "MUL", "PRV", "DET", "SNAP", "REPO", "DBR", "AUD", "BAK", "API", "SEC", "AUTH", "HOST", "SCN", "VIS", "PWA", "A11Y", "DEV", "INC", "ECO", "BAT", "TIM", "DAY", "NOT", "MCH", "EMP", "GEN", "SEA", "PLAY", "PERF", "LOAD", "MON", "DEP", "JS", "DOC", "I18N"];
+    private static readonly string[] GroupOrder = ["DOM", "CFG", "TURN", "PLACE", "TOP", "BLD", "MYS", "CMB", "WILD", "RCT", "CHG", "LVL", "UPG", "PFT", "LEG", "FRZ", "MAG", "MUL", "PRV", "DET", "SNAP", "REPO", "DBR", "AUD", "BAK", "API", "SEC", "AUTH", "HOST", "SCN", "VIS", "PWA", "A11Y", "DEV", "INC", "ECO", "BAT", "TIM", "DAY", "NOT", "MCH", "EMP", "GEN", "SEA", "PLAY", "PERF", "LOAD", "MON", "OPS", "DEP", "JS", "DOC", "I18N"];
 
     private static async Task<int> Main(string[] args)
     {

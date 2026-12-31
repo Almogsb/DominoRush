@@ -1,5 +1,6 @@
 using System.IO.Compression;
 using Microsoft.AspNetCore.ResponseCompression;
+using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.FileProviders;
 
@@ -72,15 +73,23 @@ public static class StaticHost
             ? webRoot
             : new HiddenDirectoryFileProvider(webRoot, Path.Combine(webRoot.Root, DevEndpoints.PanelPath.TrimStart('/')));
         app.UseDefaultFiles(new DefaultFilesOptions { FileProvider = files });
+        var contentTypes = new FileExtensionContentTypeProvider();
+        contentTypes.Mappings[".ttf"] = "font/ttf";
+        contentTypes.Mappings[".woff2"] = "font/woff2";
+        contentTypes.Mappings[".woff"] = "font/woff";
         app.UseStaticFiles(new StaticFileOptions
         {
             FileProvider = files,
+            ContentTypeProvider = contentTypes,
             OnPrepareResponse = file =>
             {
                 var request = file.Context.Request;
                 file.Context.Response.Headers.CacheControl = assets.CacheControlFor(request.Path, request.Query["v"]);
             },
         });
+
+        // The build & topple preview has a friendly entry point; the page itself is a normal static file.
+        app.MapGet("/preview", () => Results.Redirect("/preview.html", permanent: false));
     }
 
     /// <summary>Serves the real favicon from the parsed asset table.</summary>

@@ -72,7 +72,7 @@ internal static class SideGameSpecs
         var game = Game();
         var run = Run(1, 1, 0, 0, 0, 0, 0, 0, 0);
         var answer = Check.Ok(SideGames.Merge(run, game, 0, 1, T0), "merge two tier-1 pieces");
-        Check.Equal("2,0,0,0,0,0,0,0,0", string.Join(",", answer.Run.Cells), "new piece in the from cell");
+        Check.Equal("0,2,0,0,0,0,0,0,0", string.Join(",", answer.Run.Cells), "the merged piece lands in the drop cell");
         Check.Equal(10, answer.Run.SideTurns, "merges are free"); 
         Check.Equal(1, answer.DominoTurnsWon, "tier 2 pays 1");
         Check.Equal(2, answer.Run.HighestTier, "highest tier");
@@ -151,7 +151,7 @@ internal static class SideGameSpecs
     [Spec("SIDE-08", "A merge event exchanges Domino turns, spawns pieces, pays Domino turns on a merge and persists the run")]
     public static async Task ExchangeAndPlay()
     {
-        using var world = TestWorld.Create(ConfigEdit.UseV11);
+        using var world = TestWorld.Create(ConfigEdit.UseV14);
         world.Clock.Set(new DateTimeOffset(2026, 12, 16, 12, 0, 0, TimeSpan.Zero));
         const string eventId = "merge-lab-2026-12";
 
@@ -169,12 +169,17 @@ internal static class SideGameSpecs
         var spawned = Check.Ok(await world.Host.SideGames.SpawnAsync(
             world.PlayerId, world.NextKey("sidegame"), world.State().Revision, eventId, CancellationToken.None), "spawn a batch");
         Check.Equal(14, spawned.SideGame.SideTurns, "spawn costs one side turn");
-        Check.Equal(8, spawned.SideGame.Cells.Count(c => c == 1), "the configured batch was placed");
+        Check.Equal(1, spawned.Spawned, "one spark adds one item");
+        Check.Equal(1, spawned.SideGame.Cells.Count(c => c == 1), "the configured batch was placed");
+
+        var second = Check.Ok(await world.Host.SideGames.SpawnAsync(
+            world.PlayerId, world.NextKey("sidegame"), world.State().Revision, eventId, CancellationToken.None), "spawn a second item");
+        Check.Equal(13, second.SideGame.SideTurns, "a second spark costs one turn");
 
         var merged = Check.Ok(await world.Host.SideGames.MergeAsync(
             world.PlayerId, world.NextKey("sidegame"), world.State().Revision, eventId, 0, 1, CancellationToken.None), "merge two pieces");
-        Check.Equal(2, merged.SideGame.Cells[0], "the first cell holds tier 2");
-        Check.Equal(0, merged.SideGame.Cells[1], "the second cell is empty");
+        Check.Equal(0, merged.SideGame.Cells[0], "the source cell is empty");
+        Check.Equal(2, merged.SideGame.Cells[1], "the drop cell holds tier 2");
         Check.Equal(1, merged.DominoTurnsWon, "tier 2 pays one Domino turn");
         Check.Equal(26, world.State().TurnWallet.Current, "Domino turns were credited");
         Check.Equal(eventId, world.State().SideGames.Find(eventId)!.EventId, "the run is persisted");
@@ -183,7 +188,7 @@ internal static class SideGameSpecs
     [Spec("SIDE-09", "A qualifying TOPPLE feeds the active side-game wallet; a non-qualifying one does not")]
     public static async Task ToppleFeedsSideTurns()
     {
-        using var world = TestWorld.Create(ConfigEdit.UseV11);
+        using var world = TestWorld.Create(ConfigEdit.UseV14);
         world.Clock.Set(new DateTimeOffset(2026, 12, 16, 12, 0, 0, TimeSpan.Zero));
         const string eventId = "merge-lab-2026-12";
 

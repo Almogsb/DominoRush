@@ -123,6 +123,9 @@ public static partial class GameConfigValidator
         ValidateSeasons(config, Add);
         ValidateEvents(config, Add);
         ValidateSideGames(config, Add);
+        ValidateStoke(config, Add);
+        ValidateRun(config, Add);
+        ValidateLine(config, Add);
 
         return issues;
     }
@@ -142,6 +145,12 @@ public static partial class GameConfigValidator
     static partial void ValidateEvents(GameConfig config, Action<string, string> add);
 
     static partial void ValidateSideGames(GameConfig config, Action<string, string> add);
+
+    static partial void ValidateStoke(GameConfig config, Action<string, string> add);
+
+    static partial void ValidateRun(GameConfig config, Action<string, string> add);
+
+    static partial void ValidateLine(GameConfig config, Action<string, string> add);
 
     private static void ValidateTurns(TurnRules turns, Action<string, string> add)
     {
@@ -566,7 +575,7 @@ public static partial class GameConfigValidator
             {
                 if (ability.Reaction is not null)
                 {
-                    add(path, $"only reaction abilities ({KnownAbilities.FireBurst}, {KnownAbilities.LightningStrike}, {KnownAbilities.ChainReplay}, {KnownAbilities.MagnetPull}) take reaction parameters.");
+                    add(path, $"only reaction abilities ({KnownAbilities.FireBurst}, {KnownAbilities.LightningStrike}, {KnownAbilities.ChainReplay}, {KnownAbilities.MagnetPull}, {KnownAbilities.EchoBurst}, {KnownAbilities.BombBlast}) take reaction parameters.");
                 }
 
                 continue;
@@ -636,6 +645,15 @@ public static partial class GameConfigValidator
                     Forbid(rule.MinPercent, "minPercent");
                     Forbid(rule.MaxPercent, "maxPercent");
                     CheckEligible(config, rule, path, add, allowMystery: true);
+                    break;
+                case KnownAbilities.EchoBurst:
+                case KnownAbilities.BombBlast:
+                    Require(rule.Targets, "targets", 1, MaxReactionTargets);
+                    Forbid(rule.Radius, "radius");
+                    Forbid(rule.Percent, "percent");
+                    Forbid(rule.MinPercent, "minPercent");
+                    Forbid(rule.MaxPercent, "maxPercent");
+                    Forbid(rule.EligibleStoneIds, "eligibleStoneIds");
                     break;
                 default:
                     Require(rule.Targets, "targets", 1, MaxChainReplay);

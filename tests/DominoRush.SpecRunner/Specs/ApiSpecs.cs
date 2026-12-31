@@ -156,7 +156,7 @@ internal static class ApiSpecs
         {
             var response = await server.Client.GetAsync(path);
             string csp = Header(response, "Content-Security-Policy") ?? string.Empty;
-            foreach (string directive in new[] { "default-src 'self'", "connect-src 'self'", "script-src 'self'", "font-src 'none'", "frame-ancestors 'none'", "object-src 'none'" })
+            foreach (string directive in new[] { "default-src 'self'", "connect-src 'self'", "script-src 'self'", "font-src 'self'", "frame-ancestors 'none'", "object-src 'none'" })
             {
                 Check.True(csp.Contains(directive, StringComparison.Ordinal), $"{path}: CSP lacks {directive}: '{csp}'");
             }

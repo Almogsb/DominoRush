@@ -54,7 +54,7 @@ page. Bearer and `X-Dev-User` remain for tooling and tests.
 
 | Method and path | Request | Success | Notes |
 |---|---|---|---|
-| `POST /api/v1/attack/start` | `expectedRevision`, optional `revengeOf` | attack session | Locks the charge and freezes target, shields and seed. |
+| `POST /api/v1/attack/start` | `expectedRevision`, optional `revengeOf`, `zoneId`, `targetId` | attack session | Locks the charge and freezes the picked target, shields, zone and seed. |
 | `POST /api/v1/attack/submit` | `expectedRevision`, `sessionId`, `tapMs` | attack result | The server judges timing; an impossible tap is `422 InvalidTiming`. |
 | `GET /api/v1/attack/log` | none | attack log | The requesting player only. |
 
@@ -99,6 +99,57 @@ page. Bearer and `X-Dev-User` remain for tooling and tests.
 | `POST /api/v1/admin/config/validate` | optional config document | `ConfigValidationResponse` | Exists only with `--dev-admin` or `--dev`. |
 | `GET /api/v1/admin/audit/verify` | none | audit report | Read only; never repairs. Exists only with `--dev-admin` or `--dev`. |
 
+## Privacy and analytics (Domino Rush 2.0)
+
+| Method and path | Request | Success | Notes |
+|---|---|---|---|
+| `GET /api/v1/privacy` | none | `PrivacyResponse` | Both consent choices default off; the taxonomy version and retention are disclosed. |
+| `POST /api/v1/privacy/consent` | `expectedRevision`, `analytics`, `personalization` | `PrivacyResponse` | Idempotent and revision checked; the change is audited. |
+| `POST /api/v1/events` | `events[]` with `name`, `clientTimestampMs`, optional numeric `props[]` | `EventsResponse` | Refused with `ConsentRequired` until analytics consent; names are allow-listed and properties are numeric only. |
+
+## Build and topple (Domino Rush 2.0, ADR-0043)
+
+| Method and path | Request | Success | Notes |
+|---|---|---|---|
+| `GET /api/v1/build/world` | none | `BuildWorldView` | Installed worlds, chapters, levels and committed stars. |
+| `GET /api/v1/build/levels/{levelId}` | none | `BuildLevel` | The linted level schema: nodes, edges, budget, inventory, gem slots and 1-3 star goals. An unknown id is 404. |
+| `GET /api/v1/build/leaderboard/{levelId}` | none | `BuildLeaderboardView` | Top ten best runs for the level, your rank and participant count; rival names are masked by the server. |
+| `GET /api/v1/build/session/{levelId}` | none | `BuildSessionView` | The active build, or an empty revision-0 view; never creates state. |
+| `POST /api/v1/build/place` | `expectedRevision`, `levelId`, `slot`, optional `stoneId`, `orientation`, `remove` | `BuildSessionView` | Places or removes one stone. Server validates slot, budget, inventory and orientation; stale revisions are 409 and the same key with another payload is 409. |
+| `POST /api/v1/build/topple` | `expectedRevision`, `levelId` | `BuildToppleResponse` | Commits once: the server resolves the chain, stores the immutable run with its hash, pays stars and clears the session. Retries with the same key return the same run. |
+| `POST /api/v1/build/daily/claim` | `expectedRevision` | `BuildDailyClaimResponse` | Claims the daily crown chest once per UTC day; the seven-day streak resets after a missed day and a retry with the same key grants nothing. |
+| `POST /api/v1/build/shop/buy` | `expectedRevision`, `itemId` | `BuildShopBuyResponse` | Buys one board theme with crowns (or re-equips an owned one for free) and equips it. The price comes from `config/build/rewards.json`; too few crowns is `NotEnoughCurrency`, an unknown id is 404, and a retry with the same key pays nothing. |
+| `POST /api/v1/telemetry/client-error` | `kind`, `route` | `ClientErrorReceipt` | Client error telemetry: both values must be in the allow-listed sets (`js-error`/`unhandled-rejection`/`fetch-error`/`stuck-run` and `preview`/`game`/`dev`/`other`) and no other field is accepted, so no message, stack or player id can reach `/metrics`; counts appear as `domino_client_errors_total{kind,route}`. |
+| `GET /api/v1/build/league` | - | `BuildLeagueView` | The open weekly league for the current UTC ISO week: players ranked by weekly stars, then topples and gems, top ten with server-masked names, your rank and the participant count; a new ISO week starts an empty league. |
+| `POST /api/v1/build/goals/claim` | `expectedRevision`, `goalId` | `BuildWeeklyClaimResponse` | Claims one completed weekly goal (stars, topples or gems earned in the current UTC ISO week) once for its crowns; incomplete is `NotReady`, already claimed is `AlreadyClaimed`, and the week's counters reset on a new ISO week. |
+| `POST /api/v1/build/pass/claim` | `expectedRevision`, `tier` | `BuildPassClaimResponse` | Claims one earned free season-pass tier for its crowns and optional board theme (the theme becomes owned, not auto-equipped); an unearned tier is `NotReady`, an unknown or already-claimed tier is 404/`AlreadyClaimed`. |
+| `POST /api/v1/build/ads/claim` | `expectedRevision`, `optIn` | `BuildAdClaimResponse` | One opt-in rewarded ad for cosmetic crowns; `optIn` must be true, the daily cap is enforced (`LimitReached`), the payout is idempotent and the cap resets on the next UTC day. |
+| `GET /api/v1/build/replay/{runId}` | none | `BuildToppleResult` | The committed timeline. The server re-resolves it and refuses a tampered run. |
+
+The session seed and run id are server-generated; the client never supplies them. `build/topple` is free and pays no
+turn. A build session, committed run and stars live under the player's own `build` directory and survive a restart.
+
+
+## Line, tower and attack (Domino Rush 2.0, config v15)
+
+| Method and path | Request | Success | Notes |
+|---|---|---|---|
+| `GET /api/v1/line` | none | `LineResponse` | The endless-line state; the server owns the stream seed. |
+| `POST /api/v1/line/knock` | `expectedRevision`, optional `bet` (one of `line.bets`, default 1) | `LineKnockResponse` | One STRIKE: an xN bet costs N turns and reveals exactly ONE stone (plus its reactions), multiplying that stone's currency payouts by N; tokens, shields and line state are not multiplied. `line.bets` in every LineView lists the configured levels affordable with the current turns (grows with turns, shrinks when turns drop). Idempotent and revision checked. |
+| `GET /api/v1/line/knocks/{knockId}` | none | `LineKnockResponse` | Replay from the player's own committed history; any other id is 404. |
+| `GET /api/v1/tower` | none | `TowerResponse` | The owner's five-zone tower. |
+| `POST /api/v1/tower/upgrade` | `expectedRevision`, `zoneId` | `TowerResponse` | Spend to upgrade one zone. Idempotent and revision checked. |
+| `POST /api/v1/tower/repair` | `expectedRevision`, `zoneId` | `TowerResponse` | Repair one damaged zone. Idempotent and revision checked. |
+| `POST /api/v1/tower/collect` | `expectedRevision` | `TowerResponse` | Collect accumulated rewards. Idempotent and revision checked. |
+| `GET /api/v1/attack/rivals` | none | `RivalsResponse` | Real rivals first; labelled practice rivals fill in when no real rival is available. |
+
+## Run (Domino Rush 2.0, config v13+)
+
+| Method and path | Request | Success | Notes |
+|---|---|---|---|
+| `POST /api/v1/run/stoke/start` | `expectedRevision` | `StokeStartResponse` | After 5 qualifying TOPPLEs and with a Spark; spends it, stores a server seed and returns the target and expiry. Idempotent and revision checked. |
+| `POST /api/v1/run/stoke/resolve` | `expectedRevision`, `elapsedMs` | `StokeResolveResponse` | The server judges the tap: perfect/great/good/miss, Heat, spark refund, free placements, miss seal; a late tap resolves as expired. Idempotent and revision checked. |
+| `POST /api/v1/run/blueprint/select` | `expectedRevision`, `cardId` | `BlueprintSelectResponse` | Only while the active sequence is empty; the card must be one of the three offers. Idempotent and revision checked. |
 ## Dev sandbox (mapped only with `--dev`)
 
 | Method and path | Request | Success | Notes |

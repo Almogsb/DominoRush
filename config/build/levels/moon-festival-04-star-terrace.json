@@ -1,0 +1,112 @@
+{
+  "schemaVersion": 1,
+  "levelId": "mf-04",
+  "worldId": "moon-festival",
+  "chapter": 1,
+  "levelVersion": 1,
+  "displayName": "Star Terrace",
+  "stoneBudget": 5,
+  "inventory": {
+    "Gold": 2,
+    "Shield": 1,
+    "Mystery": 1,
+    "Chain": 1
+  },
+  "nodes": [
+    {
+      "id": "n0",
+      "x": 0,
+      "y": 0,
+      "z": 0,
+      "kind": "Start"
+    },
+    {
+      "id": "n1",
+      "x": 0,
+      "y": 0,
+      "z": 1,
+      "kind": "Path"
+    },
+    {
+      "id": "n2",
+      "x": 0,
+      "y": 0,
+      "z": 2,
+      "kind": "Path"
+    },
+    {
+      "id": "n3",
+      "x": 0,
+      "y": 0,
+      "z": 3,
+      "kind": "Path"
+    },
+    {
+      "id": "n4",
+      "x": 0,
+      "y": 0,
+      "z": 4,
+      "kind": "Path"
+    },
+    {
+      "id": "n5",
+      "x": 0,
+      "y": 0,
+      "z": 5,
+      "kind": "Finish"
+    }
+  ],
+  "edges": [
+    {
+      "slot": 0,
+      "from": "n0",
+      "to": "n1"
+    },
+    {
+      "slot": 1,
+      "from": "n1",
+      "to": "n2"
+    },
+    {
+      "slot": 2,
+      "from": "n2",
+      "to": "n3"
+    },
+    {
+      "slot": 3,
+      "from": "n3",
+      "to": "n4",
+      "hazard": true
+    },
+    {
+      "slot": 4,
+      "from": "n4",
+      "to": "n5"
+    }
+  ],
+  "gemSlots": [
+    1
+  ],
+  "goals": [
+    {
+      "stars": 1,
+      "kind": "ToppleAll",
+      "target": 0
+    },
+    {
+      "stars": 2,
+      "kind": "ScoreAtLeast",
+      "target": 72
+    },
+    {
+      "stars": 3,
+      "kind": "ScoreAtLeast",
+      "target": 103
+    }
+  ],
+  "limits": {
+    "maxEvents": 256,
+    "maxActivations": 64,
+    "maxPlacements": 64
+  }
+}

@@ -649,9 +649,133 @@
                                   },
                        "sideGames":  {
                                          "$ref":  "#/$defs/sideGames"
-                                     }
+                                     },
+                       "stoke":  {
+                                     "$ref":  "#/$defs/stokeRules"
+                                 },
+                       "blueprints":  {
+                                          "$ref":  "#/$defs/blueprintRules"
+                                      },
+                       "run":  {
+                                   "$ref":  "#/$defs/runRules"
+                               },
+                       "core":  {
+                                    "$ref":  "#/$defs/coreRules"
+                                },
+                       "line":  {
+                                    "$ref":  "#/$defs/lineRules"
+                                },
+                       "tower":  {
+                                     "$ref":  "#/$defs/towerRules"
+                                 }
                    },
     "$defs":  {
+                  "runRules":  {
+                                   "description":  "Domino Rush 2.0 WP3.1 spatial run: the pointy-top hex path, seeded path modifiers and the geometry bonus table. The web client stays on the linear sequence until the flag flips.",
+                                   "type":  "object",
+                                   "additionalProperties":  false,
+                                   "required":  [
+                                                    "mode",
+                                                    "nodeCount",
+                                                    "maxNodeCount",
+                                                    "junctionEvery",
+                                                    "modifierEvery",
+                                                    "modifiers",
+                                                    "lineLength",
+                                                    "lineBonusBasisPoints",
+                                                    "cornerWindow",
+                                                    "cornerBonusBasisPoints",
+                                                    "loopBonusBasisPoints"
+                                                ],
+                                   "properties":  {
+                                                      "mode":  {
+                                                                   "type":  "string",
+                                                                   "enum":  [
+                                                                                "linear",
+                                                                                "graph"
+                                                                            ]
+                                                               },
+                                                      "nodeCount":  {
+                                                                        "type":  "integer",
+                                                                        "minimum":  1,
+                                                                        "maximum":  10000
+                                                                    },
+                                                      "maxNodeCount":  {
+                                                                           "type":  "integer",
+                                                                           "minimum":  1,
+                                                                           "maximum":  10000
+                                                                       },
+                                                      "junctionEvery":  {
+                                                                            "type":  "integer",
+                                                                            "minimum":  1,
+                                                                            "maximum":  10000
+                                                                        },
+                                                      "modifierEvery":  {
+                                                                            "type":  "integer",
+                                                                            "minimum":  1,
+                                                                            "maximum":  10000
+                                                                        },
+                                                      "modifiers":  {
+                                                                        "type":  "array",
+                                                                        "minItems":  1,
+                                                                        "maxItems":  10,
+                                                                        "items":  {
+                                                                                      "type":  "object",
+                                                                                      "additionalProperties":  false,
+                                                                                      "required":  [
+                                                                                                       "id",
+                                                                                                       "weight",
+                                                                                                       "multiplierBasisPoints"
+                                                                                                   ],
+                                                                                      "properties":  {
+                                                                                                         "id":  {
+                                                                                                                    "type":  "string",
+                                                                                                                    "enum":  [
+                                                                                                                                 "Gate",
+                                                                                                                                 "Crystal",
+                                                                                                                                 "TowerGate"
+                                                                                                                             ]
+                                                                                                                },
+                                                                                                         "weight":  {
+                                                                                                                        "type":  "integer",
+                                                                                                                        "minimum":  1,
+                                                                                                                        "maximum":  1000000
+                                                                                                                    },
+                                                                                                         "multiplierBasisPoints":  {
+                                                                                                                                       "type":  "integer",
+                                                                                                                                       "minimum":  10000,
+                                                                                                                                       "maximum":  100000
+                                                                                                                                   }
+                                                                                                     }
+                                                                                  }
+                                                                    },
+                                                      "lineLength":  {
+                                                                         "type":  "integer",
+                                                                         "minimum":  2,
+                                                                         "maximum":  100
+                                                                     },
+                                                      "lineBonusBasisPoints":  {
+                                                                                   "type":  "integer",
+                                                                                   "minimum":  0,
+                                                                                   "maximum":  100000
+                                                                               },
+                                                      "cornerWindow":  {
+                                                                           "type":  "integer",
+                                                                           "minimum":  2,
+                                                                           "maximum":  100
+                                                                       },
+                                                      "cornerBonusBasisPoints":  {
+                                                                                     "type":  "integer",
+                                                                                     "minimum":  0,
+                                                                                     "maximum":  100000
+                                                                                 },
+                                                      "loopBonusBasisPoints":  {
+                                                                                   "type":  "integer",
+                                                                                   "minimum":  0,
+                                                                                   "maximum":  100000
+                                                                               }
+                                                  }
+                               },
                   "freeze":  {
                                  "description":  "Phase 4 FreezeBank rule: what each Freeze stone banks for the next qualifying TOPPLE and the cap of the bank per reward type.",
                                  "type":  "object",
@@ -683,7 +807,10 @@
                                     "description":  "Temporary side games (ADR-0038): explicit event windows and the shared envelope. The first kind is Merge.",
                                     "type":  "object",
                                     "additionalProperties":  false,
-                                    "required":  [ "games", "events" ],
+                                    "required":  [
+                                                     "games",
+                                                     "events"
+                                                 ],
                                     "properties":  {
                                                        "games":  {
                                                                      "type":  "array",
@@ -691,39 +818,117 @@
                                                                      "items":  {
                                                                                    "type":  "object",
                                                                                    "additionalProperties":  false,
-                                                                                   "required":  [ "id", "title", "kind", "startingSideTurns", "sideTurnsPerDominoTurn", "earn", "merge" ],
+                                                                                   "required":  [
+                                                                                                    "id",
+                                                                                                    "title",
+                                                                                                    "kind",
+                                                                                                    "startingSideTurns",
+                                                                                                    "sideTurnsPerDominoTurn",
+                                                                                                    "earn",
+                                                                                                    "merge"
+                                                                                                ],
                                                                                    "properties":  {
-                                                                                                      "id":  { "$ref":  "#/$defs/id" },
-                                                                                                      "title":  { "type":  "string", "minLength":  1, "maxLength":  80 },
-                                                                                                      "kind":  { "type":  "string", "enum":  [ "Merge" ] },
-                                                                                                      "startingSideTurns":  { "type":  "integer", "minimum":  0, "maximum":  1000000 },
-                                                                                                      "sideTurnsPerDominoTurn":  { "type":  "integer", "minimum":  1, "maximum":  1000 },
+                                                                                                      "id":  {
+                                                                                                                 "$ref":  "#/$defs/id"
+                                                                                                             },
+                                                                                                      "title":  {
+                                                                                                                    "type":  "string",
+                                                                                                                    "minLength":  1,
+                                                                                                                    "maxLength":  80
+                                                                                                                },
+                                                                                                      "kind":  {
+                                                                                                                   "type":  "string",
+                                                                                                                   "enum":  [
+                                                                                                                                "Merge"
+                                                                                                                            ]
+                                                                                                               },
+                                                                                                      "startingSideTurns":  {
+                                                                                                                                "type":  "integer",
+                                                                                                                                "minimum":  0,
+                                                                                                                                "maximum":  1000000
+                                                                                                                            },
+                                                                                                      "sideTurnsPerDominoTurn":  {
+                                                                                                                                     "type":  "integer",
+                                                                                                                                     "minimum":  1,
+                                                                                                                                     "maximum":  1000
+                                                                                                                                 },
                                                                                                       "earn":  {
                                                                                                                    "type":  "object",
                                                                                                                    "additionalProperties":  false,
-                                                                                                                   "required":  [ "sideTurnsPerQualifyingTopple", "maxSideTurnsPerEvent" ],
+                                                                                                                   "required":  [
+                                                                                                                                    "sideTurnsPerQualifyingTopple",
+                                                                                                                                    "maxSideTurnsPerEvent"
+                                                                                                                                ],
                                                                                                                    "properties":  {
-                                                                                                                                      "sideTurnsPerQualifyingTopple":  { "type":  "integer", "minimum":  0, "maximum":  1000 },
-                                                                                                                                      "maxSideTurnsPerEvent":  { "type":  "integer", "minimum":  0, "maximum":  1000000 }
+                                                                                                                                      "sideTurnsPerQualifyingTopple":  {
+                                                                                                                                                                           "type":  "integer",
+                                                                                                                                                                           "minimum":  0,
+                                                                                                                                                                           "maximum":  1000
+                                                                                                                                                                       },
+                                                                                                                                      "maxSideTurnsPerEvent":  {
+                                                                                                                                                                   "type":  "integer",
+                                                                                                                                                                   "minimum":  0,
+                                                                                                                                                                   "maximum":  1000000
+                                                                                                                                                               }
                                                                                                                                   }
                                                                                                                },
                                                                                                       "merge":  {
                                                                                                                     "type":  "object",
                                                                                                                     "additionalProperties":  false,
-                                                                                                                    "required":  [ "columns", "rows", "maxTier", "spawnPerAction", "turnsPerAction", "topTierBonus", "dominoTurnsByTier" ],
+                                                                                                                    "required":  [
+                                                                                                                                     "columns",
+                                                                                                                                     "rows",
+                                                                                                                                     "maxTier",
+                                                                                                                                     "spawnPerAction",
+                                                                                                                                     "turnsPerAction",
+                                                                                                                                     "topTierBonus",
+                                                                                                                                     "dominoTurnsByTier"
+                                                                                                                                 ],
                                                                                                                     "properties":  {
-                                                                                                                                       "columns":  { "type":  "integer", "minimum":  1, "maximum":  10 },
-                                                                                                                                       "rows":  { "type":  "integer", "minimum":  1, "maximum":  10 },
-                                                                                                                                       "maxTier":  { "type":  "integer", "minimum":  2, "maximum":  30 },
-                                                                                                                                       "spawnPerAction":  { "type":  "integer", "minimum":  1, "maximum":  100 },
-                                                                                                                                       "turnsPerAction":  { "type":  "integer", "minimum":  1, "maximum":  100 },
-                                                                                                                                       "mergeTurnsPerAction":  { "type":  "integer", "minimum":  0, "maximum":  100 },
-                                                                                                                                       "topTierBonus":  { "type":  "integer", "minimum":  0, "maximum":  1000000 },
+                                                                                                                                       "columns":  {
+                                                                                                                                                       "type":  "integer",
+                                                                                                                                                       "minimum":  1,
+                                                                                                                                                       "maximum":  10
+                                                                                                                                                   },
+                                                                                                                                       "rows":  {
+                                                                                                                                                    "type":  "integer",
+                                                                                                                                                    "minimum":  1,
+                                                                                                                                                    "maximum":  10
+                                                                                                                                                },
+                                                                                                                                       "maxTier":  {
+                                                                                                                                                       "type":  "integer",
+                                                                                                                                                       "minimum":  2,
+                                                                                                                                                       "maximum":  30
+                                                                                                                                                   },
+                                                                                                                                       "spawnPerAction":  {
+                                                                                                                                                              "type":  "integer",
+                                                                                                                                                              "minimum":  1,
+                                                                                                                                                              "maximum":  100
+                                                                                                                                                          },
+                                                                                                                                       "turnsPerAction":  {
+                                                                                                                                                              "type":  "integer",
+                                                                                                                                                              "minimum":  1,
+                                                                                                                                                              "maximum":  100
+                                                                                                                                                          },
+                                                                                                                                       "mergeTurnsPerAction":  {
+                                                                                                                                                                   "type":  "integer",
+                                                                                                                                                                   "minimum":  0,
+                                                                                                                                                                   "maximum":  100
+                                                                                                                                                               },
+                                                                                                                                       "topTierBonus":  {
+                                                                                                                                                            "type":  "integer",
+                                                                                                                                                            "minimum":  0,
+                                                                                                                                                            "maximum":  1000000
+                                                                                                                                                        },
                                                                                                                                        "dominoTurnsByTier":  {
                                                                                                                                                                  "type":  "array",
                                                                                                                                                                  "minItems":  3,
                                                                                                                                                                  "maxItems":  31,
-                                                                                                                                                                 "items":  { "type":  "integer", "minimum":  0, "maximum":  1000000 }
+                                                                                                                                                                 "items":  {
+                                                                                                                                                                               "type":  "integer",
+                                                                                                                                                                               "minimum":  0,
+                                                                                                                                                                               "maximum":  1000000
+                                                                                                                                                                           }
                                                                                                                                                              }
                                                                                                                                    }
                                                                                                                 }
@@ -736,14 +941,40 @@
                                                                       "items":  {
                                                                                     "type":  "object",
                                                                                     "additionalProperties":  false,
-                                                                                    "required":  [ "id", "gameId", "title", "startsAt", "endsAt" ],
+                                                                                    "required":  [
+                                                                                                     "id",
+                                                                                                     "gameId",
+                                                                                                     "title",
+                                                                                                     "startsAt",
+                                                                                                     "endsAt"
+                                                                                                 ],
                                                                                     "properties":  {
-                                                                                                       "id":  { "$ref":  "#/$defs/id" },
-                                                                                                       "gameId":  { "$ref":  "#/$defs/id" },
-                                                                                                       "title":  { "type":  "string", "minLength":  1, "maxLength":  80 },
-                                                                                                       "startsAt":  { "type":  "string", "minLength":  20, "maxLength":  40 },
-                                                                                                       "endsAt":  { "type":  "string", "minLength":  20, "maxLength":  40 },
-                                                                                                       "theme":  { "type":  "string", "minLength":  1, "maxLength":  40 }
+                                                                                                       "id":  {
+                                                                                                                  "$ref":  "#/$defs/id"
+                                                                                                              },
+                                                                                                       "gameId":  {
+                                                                                                                      "$ref":  "#/$defs/id"
+                                                                                                                  },
+                                                                                                       "title":  {
+                                                                                                                     "type":  "string",
+                                                                                                                     "minLength":  1,
+                                                                                                                     "maxLength":  80
+                                                                                                                 },
+                                                                                                       "startsAt":  {
+                                                                                                                        "type":  "string",
+                                                                                                                        "minLength":  20,
+                                                                                                                        "maxLength":  40
+                                                                                                                    },
+                                                                                                       "endsAt":  {
+                                                                                                                      "type":  "string",
+                                                                                                                      "minLength":  20,
+                                                                                                                      "maxLength":  40
+                                                                                                                  },
+                                                                                                       "theme":  {
+                                                                                                                     "type":  "string",
+                                                                                                                     "minLength":  1,
+                                                                                                                     "maxLength":  40
+                                                                                                                 }
                                                                                                    }
                                                                                 }
                                                                   }
@@ -1659,6 +1890,9 @@
                                                                                                        "minimum":  0
                                                                                                    }
                                                                                   }
+                                                               },
+                                                    "rating":  {
+                                                                   "$ref":  "#/$defs/ratingRules"
                                                                }
                                                 }
                              },
@@ -1903,7 +2137,17 @@
                                                                                       "null"
                                                                                   ],
                                                                          "pattern":  "^[A-Za-z][A-Za-z0-9-]{0,39}$"
-                                                                     }
+                                                                     },
+                                                   "family":  {
+                                                                  "enum":  [
+                                                                               "Value",
+                                                                               "Bridge",
+                                                                               "Reaction",
+                                                                               "Trigger",
+                                                                               "Defense",
+                                                                               "Save"
+                                                                           ]
+                                                              }
                                                }
                             },
                   "mysteryPool":  {
@@ -2216,6 +2460,637 @@
                                                                                  }
                                                                    }
                                                    }
-                                }
+                                },
+                  "stokeRules":  {
+                                     "type":  "object",
+                                     "additionalProperties":  false,
+                                     "required":  [
+                                                      "barMilliseconds",
+                                                      "perfectPercent",
+                                                      "greatPercent",
+                                                      "goodPercent",
+                                                      "sparkCost",
+                                                      "maxHeat",
+                                                      "heatPayoutBasisPoints",
+                                                      "grants",
+                                                      "unlockQualifyingTopples",
+                                                      "sparkEarnEveryQualifyingTopples"
+                                                  ],
+                                     "properties":  {
+                                                        "barMilliseconds":  {
+                                                                                "type":  "integer",
+                                                                                "minimum":  500,
+                                                                                "maximum":  10000
+                                                                            },
+                                                        "perfectPercent":  {
+                                                                               "type":  "integer",
+                                                                               "minimum":  1,
+                                                                               "maximum":  100
+                                                                           },
+                                                        "greatPercent":  {
+                                                                             "type":  "integer",
+                                                                             "minimum":  0,
+                                                                             "maximum":  100
+                                                                         },
+                                                        "goodPercent":  {
+                                                                            "type":  "integer",
+                                                                            "minimum":  0,
+                                                                            "maximum":  100
+                                                                        },
+                                                        "sparkCost":  {
+                                                                          "type":  "integer",
+                                                                          "minimum":  0,
+                                                                          "maximum":  10
+                                                                      },
+                                                        "maxHeat":  {
+                                                                        "type":  "integer",
+                                                                        "minimum":  0,
+                                                                        "maximum":  10
+                                                                    },
+                                                        "heatPayoutBasisPoints":  {
+                                                                                      "type":  "array",
+                                                                                      "minItems":  1,
+                                                                                      "maxItems":  11,
+                                                                                      "items":  {
+                                                                                                    "type":  "integer",
+                                                                                                    "minimum":  0,
+                                                                                                    "maximum":  100000
+                                                                                                }
+                                                                                  },
+                                                        "grants":  {
+                                                                       "type":  "object",
+                                                                       "additionalProperties":  false,
+                                                                       "required":  [
+                                                                                        "perfectStones",
+                                                                                        "greatStones",
+                                                                                        "goodStones",
+                                                                                        "perfectHeat",
+                                                                                        "greatHeat",
+                                                                                        "perfectSparkRefund",
+                                                                                        "missSealsRun"
+                                                                                    ],
+                                                                       "properties":  {
+                                                                                          "perfectStones":  {
+                                                                                                                "type":  "integer",
+                                                                                                                "minimum":  0,
+                                                                                                                "maximum":  4
+                                                                                                            },
+                                                                                          "greatStones":  {
+                                                                                                              "type":  "integer",
+                                                                                                              "minimum":  0,
+                                                                                                              "maximum":  4
+                                                                                                          },
+                                                                                          "goodStones":  {
+                                                                                                             "type":  "integer",
+                                                                                                             "minimum":  0,
+                                                                                                             "maximum":  4
+                                                                                                         },
+                                                                                          "perfectHeat":  {
+                                                                                                              "type":  "integer",
+                                                                                                              "minimum":  0,
+                                                                                                              "maximum":  1
+                                                                                                          },
+                                                                                          "greatHeat":  {
+                                                                                                            "type":  "integer",
+                                                                                                            "minimum":  0,
+                                                                                                            "maximum":  1
+                                                                                                        },
+                                                                                          "perfectSparkRefund":  {
+                                                                                                                     "type":  "integer",
+                                                                                                                     "minimum":  0,
+                                                                                                                     "maximum":  10
+                                                                                                                 },
+                                                                                          "missSealsRun":  {
+                                                                                                               "type":  "boolean"
+                                                                                                           }
+                                                                                      }
+                                                                   },
+                                                        "unlockQualifyingTopples":  {
+                                                                                        "type":  "integer",
+                                                                                        "minimum":  0,
+                                                                                        "maximum":  1000
+                                                                                    },
+                                                        "sparkEarnEveryQualifyingTopples":  {
+                                                                                                "type":  "integer",
+                                                                                                "minimum":  1,
+                                                                                                "maximum":  100
+                                                                                            },
+                                                        "startingSparks":  {
+                                                                               "type":  "integer",
+                                                                               "minimum":  0,
+                                                                               "maximum":  10
+                                                                           },
+                                                        "maxSparks":  {
+                                                                          "type":  "integer",
+                                                                          "minimum":  0,
+                                                                          "maximum":  50
+                                                                      },
+                                                        "sessionTimeoutMilliseconds":  {
+                                                                                           "type":  "integer",
+                                                                                           "minimum":  1000,
+                                                                                           "maximum":  15000
+                                                                                       }
+                                                    }
+                                 },
+                  "blueprintRules":  {
+                                         "type":  "object",
+                                         "additionalProperties":  false,
+                                         "required":  [
+                                                          "offerCount",
+                                                          "cards"
+                                                      ],
+                                         "properties":  {
+                                                            "offerCount":  {
+                                                                               "type":  "integer",
+                                                                               "minimum":  1,
+                                                                               "maximum":  8
+                                                                           },
+                                                            "cards":  {
+                                                                          "type":  "array",
+                                                                          "minItems":  1,
+                                                                          "maxItems":  8,
+                                                                          "items":  {
+                                                                                        "type":  "object",
+                                                                                        "additionalProperties":  false,
+                                                                                        "required":  [
+                                                                                                         "id",
+                                                                                                         "title",
+                                                                                                         "trigger",
+                                                                                                         "threshold",
+                                                                                                         "weakness",
+                                                                                                         "coinsBonusBasisPoints",
+                                                                                                         "gems",
+                                                                                                         "heat",
+                                                                                                         "sparks",
+                                                                                                         "towerDamage"
+                                                                                                     ],
+                                                                                        "properties":  {
+                                                                                                           "id":  {
+                                                                                                                      "type":  "string",
+                                                                                                                      "minLength":  1,
+                                                                                                                      "maxLength":  40
+                                                                                                                  },
+                                                                                                           "title":  {
+                                                                                                                         "type":  "string",
+                                                                                                                         "minLength":  1,
+                                                                                                                         "maxLength":  80
+                                                                                                                     },
+                                                                                                           "trigger":  {
+                                                                                                                           "type":  "string",
+                                                                                                                           "minLength":  1,
+                                                                                                                           "maxLength":  40
+                                                                                                                       },
+                                                                                                           "threshold":  {
+                                                                                                                             "type":  "integer",
+                                                                                                                             "minimum":  1,
+                                                                                                                             "maximum":  100
+                                                                                                                         },
+                                                                                                           "weakness":  {
+                                                                                                                            "type":  "string",
+                                                                                                                            "minLength":  1,
+                                                                                                                            "maxLength":  40
+                                                                                                                        },
+                                                                                                           "coinsBonusBasisPoints":  {
+                                                                                                                                         "type":  "integer",
+                                                                                                                                         "minimum":  0,
+                                                                                                                                         "maximum":  100000
+                                                                                                                                     },
+                                                                                                           "gems":  {
+                                                                                                                        "type":  "integer",
+                                                                                                                        "minimum":  0,
+                                                                                                                        "maximum":  100
+                                                                                                                    },
+                                                                                                           "heat":  {
+                                                                                                                        "type":  "integer",
+                                                                                                                        "minimum":  0,
+                                                                                                                        "maximum":  10
+                                                                                                                    },
+                                                                                                           "sparks":  {
+                                                                                                                          "type":  "integer",
+                                                                                                                          "minimum":  0,
+                                                                                                                          "maximum":  10
+                                                                                                                      },
+                                                                                                           "towerDamage":  {
+                                                                                                                               "type":  "integer",
+                                                                                                                               "minimum":  0,
+                                                                                                                               "maximum":  1000
+                                                                                                                           }
+                                                                                                       }
+                                                                                    }
+                                                                      }
+                                                        }
+                                     },
+                  "coreRules":  {
+                                    "type":  "object",
+                                    "additionalProperties":  false,
+                                    "required":  [
+                                                     "mode",
+                                                     "knockCostTurns",
+                                                     "autoKnockMs"
+                                                 ],
+                                    "properties":  {
+                                                       "mode":  {
+                                                                    "enum":  [
+                                                                                 "line",
+                                                                                 "sequence"
+                                                                             ]
+                                                                },
+                                                       "knockCostTurns":  {
+                                                                              "type":  "integer",
+                                                                              "minimum":  1,
+                                                                              "maximum":  1
+                                                                          },
+                                                       "autoKnockMs":  {
+                                                                           "type":  "integer",
+                                                                           "minimum":  100,
+                                                                           "maximum":  5000
+                                                                       }
+                                                   }
+                                },
+                  "ratingRules":  {
+                                      "type":  "object",
+                                      "additionalProperties":  false,
+                                      "required":  [
+                                                       "start",
+                                                       "k"
+                                                   ],
+                                      "properties":  {
+                                                         "start":  {
+                                                                       "type":  "integer",
+                                                                       "minimum":  0,
+                                                                       "maximum":  5000
+                                                                   },
+                                                         "k":  {
+                                                                   "type":  "integer",
+                                                                   "minimum":  0,
+                                                                   "maximum":  100
+                                                               }
+                                                     }
+                                  },
+                  "lineRules":  {
+                                    "type":  "object",
+                                    "additionalProperties":  false,
+                                    "required":  [
+                                                     "pips",
+                                                     "multiplier",
+                                                     "tokens",
+                                                     "shields",
+                                                     "safety",
+                                                     "patterns"
+                                                 ],
+                                    "properties":  {
+                                                       "pips":  {
+                                                                    "type":  "integer",
+                                                                    "minimum":  2,
+                                                                    "maximum":  6
+                                                                },
+                                                       "bets":  {
+                                                                    "description":  "Allowed STRIKE bet levels (v16+). Absent or empty means x1 only, as in v15.",
+                                                                    "type":  "array",
+                                                                    "minItems":  1,
+                                                                    "maxItems":  6,
+                                                                    "items":  {
+                                                                                  "type":  "integer",
+                                                                                  "minimum":  1,
+                                                                                  "maximum":  10
+                                                                              }
+                                                                },
+                                                       "betGrowth":  {
+                                                                         "description":  "When true (v17+), line.bets are base levels that repeat in every decade (x10, x100, ...) while a STRIKE with them is affordable, so the top multiplier grows with the player's turns. Absent or false keeps the fixed ladder, as in v16.",
+                                                                         "type":  "boolean"
+                                                                     },
+                                                       "effects":  {
+                                                                       "description":  "v18+ tuned percentages for the line ability stones; absent keeps the v16 defaults.",
+                                                                       "type":  "object",
+                                                                       "additionalProperties":  false,
+                                                                       "properties":  {
+                                                                                          "echoTargets":  {
+                                                                                                              "type":  "integer",
+                                                                                                              "minimum":  0,
+                                                                                                              "maximum":  10
+                                                                                                          },
+                                                                                          "echoShareBp":  {
+                                                                                                              "type":  "integer",
+                                                                                                              "minimum":  100,
+                                                                                                              "maximum":  10000
+                                                                                                          },
+                                                                                          "bombTargets":  {
+                                                                                                              "type":  "integer",
+                                                                                                              "minimum":  0,
+                                                                                                              "maximum":  10
+                                                                                                          },
+                                                                                          "bombShareBp":  {
+                                                                                                              "type":  "integer",
+                                                                                                              "minimum":  100,
+                                                                                                              "maximum":  10000
+                                                                                                          },
+                                                                                          "chainTargets":  {
+                                                                                                               "type":  "integer",
+                                                                                                               "minimum":  0,
+                                                                                                               "maximum":  10
+                                                                                                           },
+                                                                                          "chainShareBp":  {
+                                                                                                               "type":  "integer",
+                                                                                                               "minimum":  100,
+                                                                                                               "maximum":  10000
+                                                                                                           },
+                                                                                          "keyBridgeShareBp":  {
+                                                                                                                   "type":  "integer",
+                                                                                                                   "minimum":  100,
+                                                                                                                   "maximum":  10000
+                                                                                                               },
+                                                                                          "fireForcesNext":  {
+                                                                                                                 "type":  "boolean"
+                                                                                                             },
+                                                                                          "graceSaves":  {
+                                                                                                             "type":  "integer",
+                                                                                                             "minimum":  0,
+                                                                                                             "maximum":  5
+                                                                                                         }
+                                                                                      }
+                                                                   },
+                                                       "multiplier":  {
+                                                                          "type":  "object",
+                                                                          "additionalProperties":  false,
+                                                                          "required":  [
+                                                                                           "baseBp",
+                                                                                           "sqrtStepBp",
+                                                                                           "capBp"
+                                                                                       ],
+                                                                          "properties":  {
+                                                                                             "baseBp":  {
+                                                                                                            "type":  "integer",
+                                                                                                            "minimum":  10000,
+                                                                                                            "maximum":  100000
+                                                                                                        },
+                                                                                             "sqrtStepBp":  {
+                                                                                                                "type":  "integer",
+                                                                                                                "minimum":  0,
+                                                                                                                "maximum":  10000
+                                                                                                            },
+                                                                                             "capBp":  {
+                                                                                                           "type":  "integer",
+                                                                                                           "minimum":  10000,
+                                                                                                           "maximum":  100000
+                                                                                                       }
+                                                                                         }
+                                                                      },
+                                                       "tokens":  {
+                                                                      "type":  "object",
+                                                                      "additionalProperties":  false,
+                                                                      "required":  [
+                                                                                       "perfectLineAt",
+                                                                                       "revealsPerToken",
+                                                                                       "maxPerKnock"
+                                                                                   ],
+                                                                      "properties":  {
+                                                                                         "perfectLineAt":  {
+                                                                                                               "type":  "integer",
+                                                                                                               "minimum":  2,
+                                                                                                               "maximum":  50
+                                                                                                           },
+                                                                                         "revealsPerToken":  {
+                                                                                                                 "type":  "integer",
+                                                                                                                 "minimum":  2,
+                                                                                                                 "maximum":  100
+                                                                                                             },
+                                                                                         "maxPerKnock":  {
+                                                                                                             "type":  "integer",
+                                                                                                             "minimum":  0,
+                                                                                                             "maximum":  1
+                                                                                                         }
+                                                                                     }
+                                                                  },
+                                                       "shields":  {
+                                                                       "type":  "object",
+                                                                       "additionalProperties":  false,
+                                                                       "required":  [
+                                                                                        "revealsPerShield",
+                                                                                        "maxPerKnock"
+                                                                                    ],
+                                                                       "properties":  {
+                                                                                          "revealsPerShield":  {
+                                                                                                                   "type":  "integer",
+                                                                                                                   "minimum":  2,
+                                                                                                                   "maximum":  100
+                                                                                                               },
+                                                                                          "maxPerKnock":  {
+                                                                                                              "type":  "integer",
+                                                                                                              "minimum":  0,
+                                                                                                              "maximum":  1
+                                                                                                          }
+                                                                                      }
+                                                                   },
+                                                       "safety":  {
+                                                                      "type":  "object",
+                                                                      "additionalProperties":  false,
+                                                                      "required":  [
+                                                                                       "maxRewardEvents",
+                                                                                       "maxCascadeTiles"
+                                                                                   ],
+                                                                      "properties":  {
+                                                                                         "maxRewardEvents":  {
+                                                                                                                 "type":  "integer",
+                                                                                                                 "minimum":  1,
+                                                                                                                 "maximum":  1000
+                                                                                                             },
+                                                                                         "maxCascadeTiles":  {
+                                                                                                                 "type":  "integer",
+                                                                                                                 "minimum":  1,
+                                                                                                                 "maximum":  1000
+                                                                                                             }
+                                                                                     }
+                                                                  },
+                                                       "patterns":  {
+                                                                        "type":  "object",
+                                                                        "additionalProperties":  false,
+                                                                        "required":  [
+                                                                                         "valueRuns",
+                                                                                         "reactionDuo",
+                                                                                         "armedRunStreak",
+                                                                                         "armedDamageBp",
+                                                                                         "mysteryStreakBp",
+                                                                                         "mysteryCap"
+                                                                                     ],
+                                                                        "properties":  {
+                                                                                           "valueRuns":  {
+                                                                                                             "type":  "array",
+                                                                                                             "minItems":  1,
+                                                                                                             "maxItems":  10,
+                                                                                                             "items":  {
+                                                                                                                           "type":  "object",
+                                                                                                                           "additionalProperties":  false,
+                                                                                                                           "required":  [
+                                                                                                                                            "count",
+                                                                                                                                            "coins",
+                                                                                                                                            "gems"
+                                                                                                                                        ],
+                                                                                                                           "properties":  {
+                                                                                                                                              "count":  {
+                                                                                                                                                            "type":  "integer",
+                                                                                                                                                            "minimum":  2,
+                                                                                                                                                            "maximum":  50
+                                                                                                                                                        },
+                                                                                                                                              "coins":  {
+                                                                                                                                                            "type":  "integer",
+                                                                                                                                                            "minimum":  0,
+                                                                                                                                                            "maximum":  1000000
+                                                                                                                                                        },
+                                                                                                                                              "gems":  {
+                                                                                                                                                           "type":  "integer",
+                                                                                                                                                           "minimum":  0,
+                                                                                                                                                           "maximum":  1000
+                                                                                                                                                       }
+                                                                                                                                          }
+                                                                                                                       }
+                                                                                                         },
+                                                                                           "reactionDuo":  {
+                                                                                                               "$ref":  "#/$defs/rewardAmount"
+                                                                                                           },
+                                                                                           "armedRunStreak":  {
+                                                                                                                  "type":  "integer",
+                                                                                                                  "minimum":  1,
+                                                                                                                  "maximum":  100
+                                                                                                              },
+                                                                                           "armedDamageBp":  {
+                                                                                                                 "type":  "integer",
+                                                                                                                 "minimum":  10000,
+                                                                                                                 "maximum":  100000
+                                                                                                             },
+                                                                                           "mysteryStreakBp":  {
+                                                                                                                   "type":  "integer",
+                                                                                                                   "minimum":  0,
+                                                                                                                   "maximum":  10000
+                                                                                                               },
+                                                                                           "mysteryCap":  {
+                                                                                                              "type":  "integer",
+                                                                                                              "minimum":  0,
+                                                                                                              "maximum":  1000000000000
+                                                                                                          }
+                                                                                       }
+                                                                    }
+                                                   }
+                                },
+                  "towerRules":  {
+                                     "type":  "object",
+                                     "additionalProperties":  false,
+                                     "required":  [
+                                                      "levels",
+                                                      "zones",
+                                                      "upgrade",
+                                                      "shieldSlotsBase",
+                                                      "shieldSlotsPerLevel",
+                                                      "tributeCapBase",
+                                                      "tributeCapPerLevel",
+                                                      "dailyGrant",
+                                                      "lootShareBp",
+                                                      "dailyCap",
+                                                      "protectedFloor"
+                                                  ],
+                                     "properties":  {
+                                                        "levels":  {
+                                                                       "type":  "integer",
+                                                                       "minimum":  1,
+                                                                       "maximum":  50
+                                                                   },
+                                                        "zones":  {
+                                                                      "type":  "array",
+                                                                      "minItems":  5,
+                                                                      "maxItems":  5,
+                                                                      "items":  {
+                                                                                    "type":  "object",
+                                                                                    "additionalProperties":  false,
+                                                                                    "required":  [
+                                                                                                     "id",
+                                                                                                     "displayName",
+                                                                                                     "attackerVisible"
+                                                                                                 ],
+                                                                                    "properties":  {
+                                                                                                       "id":  {
+                                                                                                                  "$ref":  "#/$defs/id"
+                                                                                                              },
+                                                                                                       "displayName":  {
+                                                                                                                           "$ref":  "#/$defs/displayName"
+                                                                                                                       },
+                                                                                                       "attackerVisible":  {
+                                                                                                                               "type":  "boolean"
+                                                                                                                           }
+                                                                                                   }
+                                                                                }
+                                                                  },
+                                                        "upgrade":  {
+                                                                        "type":  "object",
+                                                                        "additionalProperties":  false,
+                                                                        "required":  [
+                                                                                         "coinsBase",
+                                                                                         "coinsStep",
+                                                                                         "gemsBase",
+                                                                                         "gemsStep"
+                                                                                     ],
+                                                                        "properties":  {
+                                                                                           "coinsBase":  {
+                                                                                                             "type":  "integer",
+                                                                                                             "minimum":  0,
+                                                                                                             "maximum":  1000000000
+                                                                                                         },
+                                                                                           "coinsStep":  {
+                                                                                                             "type":  "integer",
+                                                                                                             "minimum":  0,
+                                                                                                             "maximum":  1000000000
+                                                                                                         },
+                                                                                           "gemsBase":  {
+                                                                                                            "type":  "integer",
+                                                                                                            "minimum":  0,
+                                                                                                            "maximum":  1000000
+                                                                                                        },
+                                                                                           "gemsStep":  {
+                                                                                                            "type":  "integer",
+                                                                                                            "minimum":  0,
+                                                                                                            "maximum":  1000000
+                                                                                                        }
+                                                                                       }
+                                                                    },
+                                                        "shieldSlotsBase":  {
+                                                                                "type":  "integer",
+                                                                                "minimum":  0,
+                                                                                "maximum":  100
+                                                                            },
+                                                        "shieldSlotsPerLevel":  {
+                                                                                    "type":  "integer",
+                                                                                    "minimum":  0,
+                                                                                    "maximum":  100
+                                                                                },
+                                                        "tributeCapBase":  {
+                                                                               "type":  "integer",
+                                                                               "minimum":  0,
+                                                                               "maximum":  1000000000
+                                                                           },
+                                                        "tributeCapPerLevel":  {
+                                                                                   "type":  "integer",
+                                                                                   "minimum":  0,
+                                                                                   "maximum":  1000000000
+                                                                               },
+                                                        "dailyGrant":  {
+                                                                           "type":  "integer",
+                                                                           "minimum":  0,
+                                                                           "maximum":  1000000
+                                                                       },
+                                                        "lootShareBp":  {
+                                                                            "type":  "integer",
+                                                                            "minimum":  0,
+                                                                            "maximum":  10000
+                                                                        },
+                                                        "dailyCap":  {
+                                                                         "type":  "integer",
+                                                                         "minimum":  0,
+                                                                         "maximum":  1000000000
+                                                                     },
+                                                        "protectedFloor":  {
+                                                                               "type":  "integer",
+                                                                               "minimum":  0,
+                                                                               "maximum":  1000000000
+                                                                           }
+                                                    }
+                                 }
               }
 }

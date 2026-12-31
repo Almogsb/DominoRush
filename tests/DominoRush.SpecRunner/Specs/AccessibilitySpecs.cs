@@ -76,6 +76,13 @@ internal static class AccessibilitySpecs
         Check.True(dialog.Attr("aria-labelledby") is { } title && game.ById(title)?.Text.Length > 0, "the summary dialog is labelled by its title");
         Check.Equal("alert", game.ById("retry-bar")?.Attr("role"), "the retry bar is announced as an alert");
         Check.Equal("polite", game.ById("sequence-detail")?.Attr("aria-live"), "the stone inspector announces the selected stone");
+        Check.True(game.ById("turn-capacity") is not null, "the turn capacity sits on its own line under the current count");
+
+        string indexSource = File.ReadAllText(Path.Combine(RepoPaths.WebRoot, "index.html"));
+        var console = Regex.Match(indexSource, "<section class=\"controls\"[\\s\\S]*?</section>");
+        Check.True(console.Success && !console.Value.Contains("animation-mode", StringComparison.Ordinal), "the main console holds only the two actions");
+        var settings = Regex.Match(indexSource, "<section id=\"panel-settings\"[\\s\\S]*?</section>");
+        Check.True(settings.Success && settings.Value.Contains("name=\"animation-mode\"", StringComparison.Ordinal), "the animation modes live in the Settings sheet");
 
         string app = File.ReadAllText(Path.Combine(RepoPaths.WebRoot, "js", "app.js"));
         var close = Regex.Match(app, @"ui\.dialog\.addEventListener\('close',[\s\S]*?\n\}\);");
@@ -86,7 +93,7 @@ internal static class AccessibilitySpecs
     [Spec("A11Y-03", "Visible focus on every control, no removed outlines, reduced motion stops CSS motion, primary touch targets of at least 44 px")]
     public static void FocusMotionAndTargets()
     {
-        var css = Css.Load("css/app.css", "css/combos.css", "css/dev-strip.css", "css/progression.css");
+        var css = Css.Load("css/app.css", "css/combos.css", "css/dev-strip.css", "css/progression.css", "css/theme-2.0.css", "css/premium.css");
         Check.Empty(css.Rules.Where(r => r.Declarations.TryGetValue("outline", out string? v) && Regex.IsMatch(v, @"^(none|0)\b")).Select(r => r.Selector), "rules that remove the focus outline");
         foreach (string selector in new[] { "button:focus-visible", "select:focus-visible", "input[type=\"checkbox\"]:focus-visible", ".modes input:focus-visible + span", ".sequence-grid:focus-visible", ".dev-strip-link:focus-visible" })
         {
@@ -113,12 +120,19 @@ internal static class AccessibilitySpecs
         Check.Empty(
             css.Rules.Where(r => r.Selector.Contains("button", StringComparison.Ordinal) && r.Declarations.TryGetValue("min-height", out string? h) && Css.Pixels(h) is > 0 and < 24).Select(r => r.Selector),
             "buttons below the 24 px minimum");
+
+        // WCAG 1.4.10 (reflow): the four HUD numbers stay whole on a 320 px screen.
+        string layout = File.ReadAllText(Path.Combine(RepoPaths.WebRoot, "css", "layout.css"));
+        Check.True(layout.Contains("grid-auto-columns: minmax(max-content, 1fr)", StringComparison.Ordinal), "HUD pills grow to the width of their numbers");
+        Check.True(layout.Contains("font-size: clamp(0.8rem, 4vw, 1.15rem)", StringComparison.Ordinal), "HUD numbers shrink on narrow phones instead of being cut");
+        Check.True(layout.Contains("@media (max-width: 350px)", StringComparison.Ordinal), "the smallest phones tighten the HUD spacing");
     }
 
     [Spec("A11Y-04", "Contrast of the colour pairs in use: text 4.5:1, outlined text 4.5:1 against its outline, focus rings 3:1 against every background they sit on")]
     public static void Contrast()
     {
-        var css = Css.Load("css/app.css", "css/combos.css", "css/dev-strip.css", "css/progression.css");
+        var css = Css.Load("css/app.css", "css/combos.css", "css/dev-strip.css", "css/progression.css", "css/theme-2.0.css", "css/premium.css");
+        var line = Css.Load("css/theme-2.0.css", "css/line.css", "css/premium.css");
         var failures = new List<string>();
         double minText = double.MaxValue, minOutlined = double.MaxValue, minRing = double.MaxValue;
 
@@ -160,6 +174,29 @@ internal static class AccessibilitySpecs
             ("empty loadout slots", css.Color(".loadout-slot.empty", "color"), [css.Color(".loadout-slot", "background")]),
             ("Legacy item names", css.Color(".legacy-name", "color"), [css.Color("button.legacy-item", "background"), css.Color("button.legacy-item[aria-pressed=\"true\"]", "background"), css.Color("button.legacy-item:disabled", "background")]),
             ("Legacy item effects", css.Color(".legacy-effect", "color"), [css.Color("button.legacy-item", "background"), css.Color("button.legacy-item[aria-pressed=\"true\"]", "background"), css.Color("button.legacy-item:disabled", "background")]),
+            ("line Open buttons", line.Color(".line-action", "color"), Css.TextBand(line.Gradient(".line-action", "background"))),
+            ("line rail labels", line.Color(".line-rail-button", "color"), Css.TextBand(line.Gradient(".line-rail-button", "background"))),
+            ("dr gold buttons", line.Color(".dr-btn", "color"), Css.TextBand(line.Gradient(".dr-btn", "background"))),
+            ("dr green buttons", line.Color(".dr-btn-green", "color"), Css.TextBand(line.Gradient(".dr-btn-green", "background"))),
+            ("dr blue buttons", line.Color(".dr-btn-blue", "color"), Css.TextBand(line.Gradient(".dr-btn-blue", "background"))),
+            ("FTUE skip", line.Color(".line-fte-skip", "color"), Css.TextBand(line.Gradient(".line-fte-card", "background"))),
+            ("toast install", css.Color(".toast-action", "color"), [css.Color(".toast-action", "background")]),
+            ("toast text", css.Color(".toast", "color"), Css.TextBand(css.Gradient(".toast", "background"))),
+            ("toast success", css.Color(".toast", "color"), Css.TextBand(css.Gradient(".toast-success", "background"))),
+            ("toast error", css.Color(".toast", "color"), Css.TextBand(css.Gradient(".toast-error", "background"))),
+            ("state titles", css.Color(".state-title", "color"), Css.TextBand(css.Gradient(".state-box", "background"))),
+            ("state text", css.Color(".state-text", "color"), Css.TextBand(css.Gradient(".state-box", "background"))),
+            ("error state text", css.Color(".state-error .state-text", "color"), Css.TextBand(css.Gradient(".state-error", "background"))),
+            ("boot status", css.Color(".boot-status", "color"), [css.Token("--dr-cream"), css.Token("--dr-cream-2")]),
+            ("line chip labels", line.Color(".line-chip-label", "color"), Css.TextBand(line.Gradient(".line-chip", "background"))),
+            ("line chip values", line.Color(".line-chip-value", "color"), Css.TextBand(line.Gradient(".line-chip", "background"))),
+            ("strike label plate", line.Color(".strike-label", "color"), Css.TextBand(line.Gradient(".strike-label", "background"))),
+            ("line rail labels on accents", line.Color(".line-rail-label", "color"),
+                Css.TextBand(line.Gradient(".line-rail-button", "background"))
+                    .Concat(Css.TextBand(line.Gradient(".line-rail-right .line-rail-button", "background")))
+                    .Concat(Css.TextBand(line.Gradient(".line-rail-left .line-rail-button", "background")))
+                    .ToArray()),
+            ("multiplier pill", line.Color(".strike-multiplier", "color"), Css.TextBand(line.Gradient(".strike-multiplier", "background"))),
         };
         foreach (var (what, color, on) in text)
         {

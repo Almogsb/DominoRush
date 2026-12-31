@@ -1,0 +1,150 @@
+{
+  "schemaVersion": 1,
+  "levelId": "sg-06",
+  "worldId": "sky-garden",
+  "chapter": 2,
+  "levelVersion": 1,
+  "displayName": "Dewdrop Gems",
+  "stoneBudget": 6,
+  "inventory": {
+    "Gold": 2,
+    "Gem": 2,
+    "Bouncer": 1,
+    "Wild": 1
+  },
+  "nodes": [
+    {
+      "id": "n0",
+      "x": 0,
+      "y": 0,
+      "z": 0,
+      "kind": "Start"
+    },
+    {
+      "id": "n1",
+      "x": 0,
+      "y": 0,
+      "z": 1,
+      "kind": "Path"
+    },
+    {
+      "id": "n2",
+      "x": 0,
+      "y": 0,
+      "z": 2,
+      "kind": "Path"
+    },
+    {
+      "id": "n3",
+      "x": 0,
+      "y": 0,
+      "z": 3,
+      "kind": "Path"
+    },
+    {
+      "id": "n4",
+      "x": 0,
+      "y": 0,
+      "z": 4,
+      "kind": "Path"
+    },
+    {
+      "id": "n5",
+      "x": 0,
+      "y": 0,
+      "z": 5,
+      "kind": "Path"
+    },
+    {
+      "id": "n6",
+      "x": 0,
+      "y": 0,
+      "z": 6,
+      "kind": "Finish"
+    },
+    {
+      "id": "b0",
+      "x": 2,
+      "y": 0,
+      "z": 3,
+      "kind": "Branch"
+    },
+    {
+      "id": "b1",
+      "x": 2,
+      "y": 0,
+      "z": 4,
+      "kind": "Finish"
+    }
+  ],
+  "edges": [
+    {
+      "slot": 0,
+      "from": "n0",
+      "to": "n1"
+    },
+    {
+      "slot": 1,
+      "from": "n1",
+      "to": "n2"
+    },
+    {
+      "slot": 2,
+      "from": "n2",
+      "to": "n3"
+    },
+    {
+      "slot": 3,
+      "from": "n3",
+      "to": "n4"
+    },
+    {
+      "slot": 4,
+      "from": "n4",
+      "to": "n5"
+    },
+    {
+      "slot": 5,
+      "from": "n5",
+      "to": "n6"
+    },
+    {
+      "slot": 6,
+      "from": "n2",
+      "to": "b0",
+      "branch": true
+    },
+    {
+      "slot": 7,
+      "from": "b0",
+      "to": "b1",
+      "branch": true
+    }
+  ],
+  "gemSlots": [
+    1,
+    6
+  ],
+  "goals": [
+    {
+      "stars": 1,
+      "kind": "ToppleAll",
+      "target": 0
+    },
+    {
+      "stars": 2,
+      "kind": "ScoreAtLeast",
+      "target": 110
+    },
+    {
+      "stars": 3,
+      "kind": "GemsAtLeast",
+      "target": 4
+    }
+  ],
+  "limits": {
+    "maxEvents": 256,
+    "maxActivations": 64,
+    "maxPlacements": 64
+  }
+}

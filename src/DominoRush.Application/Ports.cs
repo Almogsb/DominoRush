@@ -42,6 +42,10 @@ public static class IdempotencyOperations
     public const string Topple = "topple";
     public const string CapacityUpgrade = "capacity-upgrade";
     public const string LegacyLoadout = "legacy-loadout";
+    public const string StokeStart = "stoke-start";
+    public const string StokeResolve = "stoke-resolve";
+    public const string BlueprintSelect = "blueprint-select";
+    public const string PrivacyConsent = "privacy-consent";
 }
 
 public interface IGameRepository
@@ -170,4 +174,123 @@ public sealed record GameContext(
 {
     /// <summary>Installed seasons (continuation spec 7); none unless the host configures a catalog.</summary>
     public ISeasonCatalog Seasons { get; init; } = EmptySeasonCatalog.Instance;
+
+    /// <summary>Append-only product-analytics sink (WP5.2); null sink unless the host configures a file sink.</summary>
+    public IAnalyticsSink Analytics { get; init; } = NullAnalyticsSink.Instance;
+
+    /// <summary>Build/topple levels (ADR-0043); no levels unless the host configures a catalog.</summary>
+    public IBuildLevels BuildLevels { get; init; } = EmptyBuildLevels.Instance;
+
+    /// <summary>Server-owned build sessions, committed runs and stars; a null store refuses build intents.</summary>
+    public IBuildStore BuildStore { get; init; } = NullBuildStore.Instance;
+
+    /// <summary>Server-only build ledger; a null audit records nothing but never blocks a commit.</summary>
+    public IBuildAudit BuildAudit { get; init; } = NullBuildAudit.Instance;
+
+    /// <summary>Server-only build crown ledger; a null audit records nothing but never blocks a payout.</summary>
+    public IBuildEconomyAudit BuildEconomyAudit { get; init; } = NullBuildEconomyAudit.Instance;
+
+    /// <summary>In-process diagnostic counters for build runs and client error beacons (R0-09); never player data.</summary>
+    public BuildDiagnostics Diagnostics { get; init; } = new();
+
+    /// <summary>Star-chest track; empty means no chests are paid.</summary>
+    public BuildRewardTrack BuildRewards { get; init; } = BuildRewardTrack.Empty;
+}
+
+/// <summary>The installed build/topple levels; a find by id is always the versioned content, never a client copy.</summary>
+public interface IBuildLevels
+{
+    IReadOnlyList<BuildLevel> All { get; }
+
+    BuildLevel? Find(string levelId);
+}
+
+public sealed class EmptyBuildLevels : IBuildLevels
+{
+    public static readonly EmptyBuildLevels Instance = new();
+
+    public IReadOnlyList<BuildLevel> All => [];
+
+    public BuildLevel? Find(string levelId) => null;
+}
+
+/// <summary>Persistence port for build sessions, committed runs and per-level stars.</summary>
+public interface IBuildStore
+{
+    Task<BuildSessionDocument?> LoadSessionAsync(string playerId, CancellationToken cancellationToken);
+
+    Task SaveSessionAsync(string playerId, BuildSessionDocument session, CancellationToken cancellationToken);
+
+    Task DeleteSessionAsync(string playerId, CancellationToken cancellationToken);
+
+    Task<BuildRunDocument?> LoadRunAsync(string playerId, string runId, CancellationToken cancellationToken);
+
+    Task SaveRunAsync(string playerId, BuildRunDocument run, CancellationToken cancellationToken);
+
+    /// <summary>Committed run ids for the player, in ordinal order; used by backup/migration tooling.</summary>
+    Task<IReadOnlyList<string>> ListRunIdsAsync(string playerId, CancellationToken cancellationToken);
+
+    /// <summary>All stored progress documents, bounded by the adapter; used to rank best runs.</summary>
+    Task<IReadOnlyList<BuildProgressDocument>> ListProgressAsync(CancellationToken cancellationToken);
+
+    Task<BuildProgressDocument> LoadProgressAsync(string playerId, CancellationToken cancellationToken);
+
+    Task SaveProgressAsync(string playerId, BuildProgressDocument progress, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Commits one topple: the run becomes readable, the stars and commit record are saved, and the session is
+    /// cleared. A database adapter overrides this to make all three steps one transaction; a file adapter keeps
+    /// the run-then-progress-then-delete order and tolerates an already written run on a retry.
+    /// </summary>
+    async Task CommitAsync(string playerId, BuildRunDocument run, BuildProgressDocument progress, CancellationToken cancellationToken)
+    {
+        await SaveRunAsync(playerId, run, cancellationToken);
+        await SaveProgressAsync(playerId, progress, cancellationToken);
+        await DeleteSessionAsync(playerId, cancellationToken);
+    }
+}
+
+/// <summary>A host without a build store still serves the reads; commits are refused as unavailable.</summary>
+public sealed class NullBuildStore : IBuildStore
+{
+    public static readonly NullBuildStore Instance = new();
+
+    public Task<BuildSessionDocument?> LoadSessionAsync(string playerId, CancellationToken cancellationToken) =>
+        Task.FromResult<BuildSessionDocument?>(null);
+
+    public Task SaveSessionAsync(string playerId, BuildSessionDocument session, CancellationToken cancellationToken) =>
+        throw new InvalidOperationException("This host has no build store.");
+
+    public Task DeleteSessionAsync(string playerId, CancellationToken cancellationToken) => Task.CompletedTask;
+
+    public Task<BuildRunDocument?> LoadRunAsync(string playerId, string runId, CancellationToken cancellationToken) =>
+        Task.FromResult<BuildRunDocument?>(null);
+
+    public Task SaveRunAsync(string playerId, BuildRunDocument run, CancellationToken cancellationToken) =>
+        throw new InvalidOperationException("This host has no build store.");
+
+    public Task<IReadOnlyList<string>> ListRunIdsAsync(string playerId, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<string>>([]);
+
+    public Task<IReadOnlyList<BuildProgressDocument>> ListProgressAsync(CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<BuildProgressDocument>>([]);
+
+    public Task<BuildProgressDocument> LoadProgressAsync(string playerId, CancellationToken cancellationToken) =>
+        Task.FromResult(BuildProgressDocument.Initial(playerId));
+
+    public Task SaveProgressAsync(string playerId, BuildProgressDocument progress, CancellationToken cancellationToken) =>
+        throw new InvalidOperationException("This host has no build store.");
+}
+
+/// <summary>Writes consent-gated, numeric-only product events; never called for a player without analytics consent.</summary>
+public interface IAnalyticsSink
+{
+    Task AppendAsync(string playerId, IReadOnlyList<AnalyticsEvent> events, DateTimeOffset receivedAt, CancellationToken cancellationToken);
+}
+
+public sealed class NullAnalyticsSink : IAnalyticsSink
+{
+    public static readonly NullAnalyticsSink Instance = new();
+
+    public Task AppendAsync(string playerId, IReadOnlyList<AnalyticsEvent> events, DateTimeOffset receivedAt, CancellationToken cancellationToken) => Task.CompletedTask;
 }

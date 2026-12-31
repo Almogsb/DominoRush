@@ -54,11 +54,16 @@ public static class MigrationCli
         }
 
         var file = new FileGameRepository(source, new AtomicFileWriter());
+        string sqlitePath = database ?? Path.Combine(data, "dominorush.db");
         IGameRepository target = store == "sqlite"
-            ? new SqliteGameRepository(database ?? Path.Combine(data, "dominorush.db"))
+            ? new SqliteGameRepository(sqlitePath)
             : new PostgresGameRepository(database!, data);
-        var report = await new PlayerStoreMigrator(file, target).CopyAsync(CancellationToken.None);
-        Console.WriteLine($"players={report.Players} runs={report.Runs} skippedRuns={report.SkippedRuns} auditFiles={report.AuditFilesCopied} auditsVerified={report.AuditsVerified} verificationFailures={report.VerificationFailures} clean={report.Clean}");
+        IBuildStore sourceBuild = new FileBuildStore(source, new AtomicFileWriter());
+        IBuildStore targetBuild = store == "sqlite"
+            ? new SqliteBuildStore(sqlitePath)
+            : new PostgresBuildStore(database!);
+        var report = await new PlayerStoreMigrator(file, target, null, sourceBuild, targetBuild).CopyAsync(CancellationToken.None);
+        Console.WriteLine($"players={report.Players} runs={report.Runs} skippedRuns={report.SkippedRuns} auditFiles={report.AuditFilesCopied} auditsVerified={report.AuditsVerified} buildSessions={report.BuildSessions} buildRuns={report.BuildRuns} skippedBuildRuns={report.SkippedBuildRuns} verificationFailures={report.VerificationFailures} clean={report.Clean}");
         Console.WriteLine($"manifest={WriteManifest(data, report)}");
         return report.Clean ? 0 : 1;
     }
@@ -77,6 +82,9 @@ public static class MigrationCli
             verificationFailures = report.VerificationFailures,
             auditFilesCopied = report.AuditFilesCopied,
             auditsVerified = report.AuditsVerified,
+            buildSessions = report.BuildSessions,
+            buildRuns = report.BuildRuns,
+            skippedBuildRuns = report.SkippedBuildRuns,
         };
         File.WriteAllText(path, JsonSerializer.Serialize(manifest, new JsonSerializerOptions { WriteIndented = true }));
         return path;

@@ -55,6 +55,24 @@ public sealed record GameConfig(
     /// <summary>Continuation spec 7: global season rules (seasons are config/seasons/*.json); null switches seasons off.</summary>
     public SeasonRules? Seasons { get; init; }
 
+    /// <summary>Domino Rush 2.0 WP2.1: the Stoke timing bar, Sparks and Heat; null switches Stoke off, as in v1-v11.</summary>
+    public StokeRules? Stoke { get; init; }
+
+    /// <summary>Domino Rush 2.0 WP2.1: the run-start Blueprint offers; null switches Blueprints off.</summary>
+    public BlueprintRules? Blueprints { get; init; }
+
+    /// <summary>Domino Rush 2.0 WP3.1: the spatial run graph and its flag; null keeps the linear sequence.</summary>
+    public RunRules? Run { get; init; }
+
+    /// <summary>Domino Rush 2.0 core rework: which core a new player plays (v15+). Null keeps the v14 sequence core.</summary>
+    public CoreRules? Core { get; init; }
+
+    /// <summary>The endless line rules; required when <see cref="CoreRules.Mode"/> is <c>line</c>.</summary>
+    public LineRules? Line { get; init; }
+
+    /// <summary>The five-zone tower of the attack side game; required when <see cref="CoreRules.Mode"/> is <c>line</c>.</summary>
+    public TowerRules? Tower { get; init; }
+
     public StoneDefinition? FindStone(string id) =>
         Stones.FirstOrDefault(s => string.Equals(s.Id, id, StringComparison.Ordinal));
 
@@ -294,7 +312,24 @@ public sealed record StoneDefinition(
     string VisualToken,
     bool Enabled,
     IReadOnlyList<RewardAmount> BaseRewards,
-    string? MysteryPoolId);
+    string? MysteryPoolId)
+{
+    /// <summary>Line family (Value, Bridge, Reaction, Trigger, Defense, Save); null for v14 and older configs.</summary>
+    public string? Family { get; init; }
+}
+
+/// <summary>The four line families. Combo checks are family based, never exact-type streaks.</summary>
+public static class StoneFamilies
+{
+    public const string Value = "Value";
+    public const string Bridge = "Bridge";
+    public const string Reaction = "Reaction";
+    public const string Trigger = "Trigger";
+    public const string Defense = "Defense";
+    public const string Save = "Save";
+
+    public static readonly IReadOnlyList<string> All = [Value, Bridge, Reaction, Trigger, Defense, Save];
+}
 
 public sealed record MysteryPool(string Id, string DisplayName, IReadOnlyList<MysteryOutcome> Outcomes);
 
@@ -385,12 +420,28 @@ public static class KnownAbilities
     /// <summary>SHIELD (continuation spec 2): grants shields at TOPPLE; shields beyond capacity become Coins.</summary>
     public const string ShieldGrant = "ShieldGrant";
 
+    /// <summary>Key (Domino Rush 2.0 line): bridges exactly one mismatched edge, then is consumed.</summary>
+    public const string KeyBridge = "KeyBridge";
+
+    /// <summary>Echo (line v16): queues three extra stream tiles at 50% power when matched.</summary>
+    public const string EchoBurst = "EchoBurst";
+
+    /// <summary>Bomb (line v16): queues two forced-match stream tiles when matched.</summary>
+    public const string BombBlast = "BombBlast";
+
+    /// <summary>Skip (line v16): arms one save that turns the next mismatch into a skipped reveal.</summary>
+    public const string SkipSave = "SkipSave";
+
     private static readonly HashSet<string> Implemented = new(StringComparer.Ordinal)
     {
-        BaseReward, MysteryResolve, WildMatch, FireBurst, LightningStrike, ChainReplay, MagnetPull, Splitter, FreezeBank, LegacyDrop, AttackCharge, ShieldGrant,
+        BaseReward, MysteryResolve, WildMatch, FireBurst, LightningStrike, ChainReplay, MagnetPull, Splitter, FreezeBank, LegacyDrop, AttackCharge, ShieldGrant, KeyBridge,
+        EchoBurst, BombBlast, SkipSave,
     };
 
-    private static readonly HashSet<string> Reactions = new(StringComparer.Ordinal) { FireBurst, LightningStrike, ChainReplay, MagnetPull, Splitter };
+    private static readonly HashSet<string> Reactions = new(StringComparer.Ordinal)
+    {
+        FireBurst, LightningStrike, ChainReplay, MagnetPull, Splitter, EchoBurst, BombBlast,
+    };
 
     public static bool IsImplemented(string abilityId) => Implemented.Contains(abilityId);
 

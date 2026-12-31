@@ -1,0 +1,65 @@
+# Prometheus alert rules for Domino Rush (O1/WP4.2x).
+# Every rule reads the bounded metrics from GET /metrics; no rule uses a player id or a query value.
+# Load with rule_files in the Prometheus server that scrapes the game host.
+groups:
+  - name: domino-slo
+    rules:
+      - alert: DominoMetricsMissing
+        expr: absent(domino_http_requests_total)
+        for: 5m
+        labels:
+          severity: page
+          service: domino-rush
+        annotations:
+          summary: The Domino Rush metrics endpoint has not been scraped for 5 minutes.
+          runbook_url: docs/observability-runbook.md#metrics-missing
+
+      - alert: DominoApiErrorBudgetBurn
+        expr: sum(rate(domino_http_requests_total{status="5xx"}[5m])) / clamp_min(sum(rate(domino_http_requests_total[5m])), 0.001) > 0.01
+        for: 10m
+        labels:
+          severity: page
+          service: domino-rush
+        annotations:
+          summary: API 5xx ratio is above 1% for ten minutes.
+          runbook_url: docs/observability-runbook.md#api-error-budget
+
+      - alert: DominoBootstrapP95Burn
+        expr: histogram_quantile(0.95, sum(rate(domino_http_request_duration_ms_bucket{route="/api/v1/bootstrap"}[5m])) by (le)) > 500
+        for: 10m
+        labels:
+          severity: ticket
+          service: domino-rush
+        annotations:
+          summary: Bootstrap p95 is above its 500 ms budget for ten minutes.
+          runbook_url: docs/observability-runbook.md#slo-burn
+
+      - alert: DominoApiP95Burn
+        expr: histogram_quantile(0.95, sum(rate(domino_http_request_duration_ms_bucket{route=~"/api/v1/.+"}[5m])) by (le, route)) > 200
+        for: 10m
+        labels:
+          severity: ticket
+          service: domino-rush
+        annotations:
+          summary: An API route p95 is above its 200 ms budget for ten minutes.
+          runbook_url: docs/observability-runbook.md#slo-burn
+
+      - alert: DominoSlowSpans
+        expr: increase(domino_trace_slow_total[10m]) > 50
+        for: 5m
+        labels:
+          severity: ticket
+          service: domino-rush
+        annotations:
+          summary: More than 50 requests took over 250 ms in ten minutes.
+          runbook_url: docs/observability-runbook.md#slow-spans
+
+      - alert: DominoNotReady
+        expr: domino_ready == 0
+        for: 5m
+        labels:
+          severity: page
+          service: domino-rush
+        annotations:
+          summary: The deep readiness probe has answered degraded for five minutes.
+          runbook_url: docs/observability-runbook.md#readiness

@@ -57,6 +57,21 @@ public static class LedgerReasons
 
     /// <summary>Reserved for a future, approved purchase integration; no code path uses it.</summary>
     public const string Purchase = "Purchase";
+
+    /// <summary>A reward revealed by a line knock (Domino Rush 2.0 core).</summary>
+    public const string Line = "Line";
+
+    /// <summary>A line pattern bonus (Value Run, Reaction Duo, Perfect Line).</summary>
+    public const string LinePattern = "LinePattern";
+
+    /// <summary>A delayed Mystery reward resolved at the end of a line run.</summary>
+    public const string LineMystery = "LineMystery";
+
+    /// <summary>Tower tribute collected by its owner.</summary>
+    public const string Tower = "Tower";
+
+    /// <summary>Tower upgrade or repair paid from the wallet.</summary>
+    public const string TowerSpend = "TowerSpend";
 }
 
 public static class Currencies
@@ -79,12 +94,13 @@ public static class Economy
     {
         [Currencies.Coins] = (
             [LedgerReasons.Topple, LedgerReasons.AttackReward, LedgerReasons.DailyGift, LedgerReasons.LoginCollection, LedgerReasons.QuestReward,
-                LedgerReasons.SeasonReward, LedgerReasons.Achievement, LedgerReasons.GemPackCoins],
-            [LedgerReasons.AttackLoss, LedgerReasons.MachineUpgrade, LedgerReasons.EmpireBuild]),
+                LedgerReasons.SeasonReward, LedgerReasons.Achievement, LedgerReasons.GemPackCoins, LedgerReasons.Line, LedgerReasons.LinePattern,
+                LedgerReasons.LineMystery, LedgerReasons.Tower],
+            [LedgerReasons.AttackLoss, LedgerReasons.MachineUpgrade, LedgerReasons.EmpireBuild, LedgerReasons.TowerSpend]),
         [Currencies.Gems] = (
             [LedgerReasons.Topple, LedgerReasons.DailyGift, LedgerReasons.LoginCollection, LedgerReasons.QuestReward, LedgerReasons.SeasonReward,
-                LedgerReasons.Achievement, LedgerReasons.Purchase],
-            [LedgerReasons.GemPackSpend]),
+                LedgerReasons.Achievement, LedgerReasons.Purchase, LedgerReasons.Line, LedgerReasons.LinePattern, LedgerReasons.LineMystery],
+            [LedgerReasons.GemPackSpend, LedgerReasons.TowerSpend]),
     };
 
     /// <summary>Whether <paramref name="reason"/> may credit (positive) or debit (negative) <paramref name="currency"/>.</summary>

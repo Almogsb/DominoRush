@@ -41,8 +41,21 @@ internal static class ConfigEdit
     /// <summary>Turns <paramref name="config"/> into the shipped v10 document (10,000-stone safety bound).</summary>
     public static void UseV10(JsonObject config) => Use(config, "v10");
 
-    /// <summary>Turns <paramref name="config"/> into the shipped v11 document (Side Games: Merge Lab).</summary>
+    /// <summary>Turns <paramref name="config"/> into the shipped v11 document (Side Games: Merge Island).</summary>
     public static void UseV11(JsonObject config) => Use(config, "v11");
+
+    /// <summary>Turns <paramref name="config"/> into the shipped v14 document (one item per spark).</summary>
+    public static void UseV14(JsonObject config) => Use(config, "v14");
+
+    /// <summary>Turns <paramref name="config"/> into the shipped v15 document (the endless line core).</summary>
+    public static void UseV15(JsonObject config) => Use(config, "v15");
+
+    /// <summary>Turns <paramref name="config"/> into the shipped v16 document (line bets and the Echo, Bomb and Skip stones).</summary>
+    public static void UseV16(JsonObject config) => Use(config, "v16");
+
+    /// <summary>Turns <paramref name="config"/> into the shipped v17 document (v16 plus the growing bet ladder).</summary>
+    public static void UseV17(JsonObject config) => Use(config, "v17");
+    public static void UseV18(JsonObject config) => Use(config, "v18");
 
     private static void Use(JsonObject config, string version)
     {

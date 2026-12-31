@@ -164,7 +164,9 @@ public sealed record MetaView(
     MachineView? Machine,
     EmpireView? Empire,
     SeasonView? Season,
-    SideGamesView? SideGames);
+    SideGamesView? SideGames,
+    StokeView? Stoke,
+    PrivacyView? Privacy);
 
 public static class MetaViews
 {
@@ -177,5 +179,7 @@ public static class MetaViews
             MachineViews.Build(state, active),
             EmpireViews.Build(state, active),
             SeasonViews.Build(state, active, season, now),
-            SideGameFeature.BuildView(state, active, now));
+            SideGameFeature.BuildView(state, active, now),
+            StokeViews.Build(state.Stoke, active.Stoke, active.Blueprints, state.PlayerId, state.ActiveSequence.SequenceId, now),
+            ConsentViews.Build(state.Consent));
 }

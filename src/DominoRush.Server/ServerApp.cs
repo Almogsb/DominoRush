@@ -222,8 +222,8 @@ public static class ServerApp
             BffEndpoints.Map(app, options, host, sessions, transactions, oidc, host.Context.Clock);
             StaticHost.MapFavicon(app, assets);
             GameEndpoints.Map(app, host, players, options.EnableDevAdmin || options.DevMode);
-            HealthEndpoint.Map(app, host, host.Context.Clock.UtcNow);
-            app.MapRequestMetrics(metrics);
+            HealthEndpoint.Map(app, host, options, metrics, host.Context.Clock.UtcNow);
+            app.MapRequestMetrics(metrics, host.Context.Diagnostics);
             if (sandbox is not null)
             {
                 DevEndpoints.Map(app, sandbox, players);

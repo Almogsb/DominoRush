@@ -111,6 +111,18 @@ public static class StrictJson
         return body.TryGetProperty(name, out var element) && element.ValueKind == JsonValueKind.Number && element.TryGetInt64(out value);
     }
 
+    public static bool TryGetBool(JsonElement body, string name, out bool value)
+    {
+        value = false;
+        if (body.TryGetProperty(name, out var element) && element.ValueKind is JsonValueKind.True or JsonValueKind.False)
+        {
+            value = element.GetBoolean();
+            return true;
+        }
+
+        return false;
+    }
+
     public static bool TryGetString(JsonElement body, string name, out string value)
     {
         value = string.Empty;

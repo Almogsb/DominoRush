@@ -1,4 +1,4 @@
-﻿using System.Globalization;
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Nodes;
@@ -20,8 +20,10 @@ internal static class DevSandboxSpecs
         var report = ConfigCases.Repo.ValidateDocument(File.ReadAllText(RepoDevConfig), "config/dev/game-config.dev.json", out var config);
         Check.True(report.IsValid, "config/dev/game-config.dev.json: " + ConfigCases.Format(report.Issues));
         Check.Equal(DevSandbox.ConfigVersion, config!.ConfigVersion, "dev config version");
+        Check.Equal("1,2,3,5,8,10", string.Join(",", config.Line?.Bets ?? []), "dev bet ladder: multipliers grow with turns");
+        Check.True(config.Line?.BetGrowth == true, "the dev ladder grows past its base levels with turns");
         Check.False(ConfigCases.Repo.Versions.Contains(DevSandbox.ConfigVersion), "the normal server never installs the dev config");
-        Check.Equal("v11", ConfigCases.Repo.Active.ConfigVersion, "active game config");
+        Check.Equal("v18", ConfigCases.Repo.Active.ConfigVersion, "active game config");
 
         var normal = ServerOptions.FromArgs([]);
         var dev = ServerOptions.FromArgs(["--dev"]);
@@ -308,6 +310,37 @@ internal static class DevSandboxSpecs
         using var request = new HttpRequestMessage(HttpMethod.Put, "/api/v1/dev/config") { Content = new StringContent(json, Encoding.UTF8, "application/json") };
         var response = await server.Client.SendAsync(request);
         return ((int)response.StatusCode, await response.Content.ReadAsStringAsync());
+    }
+
+    [Spec("DEV-08", "In line mode the dev strip is a collapsed bottom-right dock: the line top bar stays visible, the toggle discloses the dev controls and the pilot opens itself while no player name is set")]
+    public static void DevDock()
+    {
+        string index = File.ReadAllText(Path.Combine(RepoPaths.WebRoot, "index.html"));
+        int toggle = index.IndexOf("id=\"dev-strip-toggle\"", StringComparison.Ordinal);
+        Check.True(toggle > 0, "the dev strip has a toggle button");
+        Check.True(index.Contains("aria-controls=\"dev-strip-panel\"", StringComparison.Ordinal), "the toggle controls the dev panel");
+        Check.True(index.IndexOf("id=\"dev-strip-panel\"", StringComparison.Ordinal) > toggle, "the dev controls live in the panel after the toggle");
+        Check.True(index.IndexOf("id=\"dev-add-turns\"", StringComparison.Ordinal) > index.IndexOf("id=\"dev-strip-panel\"", StringComparison.Ordinal), "Add turns lives inside the panel");
+
+        string css = File.ReadAllText(Path.Combine(RepoPaths.WebRoot, "css", "dev-strip.css"));
+        int dock = css.IndexOf("body.line-mode .dev-strip:not([hidden]) {", StringComparison.Ordinal);
+        Check.True(dock >= 0, "line mode has a dedicated dev dock rule");
+        string dockRule = css[dock..css.IndexOf('}', dock)];
+        Check.True(dockRule.Contains("position: fixed", StringComparison.Ordinal), "the dock floats over the stage");
+        Check.True(dockRule.Contains("bottom: calc(0.65rem + env(safe-area-inset-bottom))", StringComparison.Ordinal), "the dock sits at the bottom");
+        Check.True(dockRule.Contains("right: max(0.65rem, env(safe-area-inset-right))", StringComparison.Ordinal), "the dock sits on the right");
+        Check.False(dockRule.Contains("top: 0", StringComparison.Ordinal), "the dock no longer covers the top bar");
+        Check.True(css.Contains(".dev-strip-toggle { display: none; }", StringComparison.Ordinal), "the toggle is hidden outside line mode");
+        Check.True(css.Contains(".dev-strip-panel { display: contents; }", StringComparison.Ordinal), "outside line mode the panel keeps the original bar layout");
+        Check.True(css.Contains("body.line-mode .dev-strip-panel { display: none; }", StringComparison.Ordinal), "the panel is collapsed by default in line mode");
+        Check.True(css.Contains("body.line-mode .dev-strip.is-open .dev-strip-panel {", StringComparison.Ordinal), "the open state discloses the panel");
+
+        string app = File.ReadAllText(Path.Combine(RepoPaths.WebRoot, "js", "app.js"));
+        Check.True(app.Contains("devStripToggle: byId('dev-strip-toggle')", StringComparison.Ordinal), "app.js finds the toggle");
+        Check.True(app.Contains("devStripToggle?.addEventListener('click'", StringComparison.Ordinal), "the toggle is wired");
+        Check.True(app.Contains("function setDevDock(open)", StringComparison.Ordinal) && app.Contains("'aria-expanded'", StringComparison.Ordinal), "the toggle reports its state");
+        Check.True(app.Contains("setDevDock(devUsers && !state.devUser)", StringComparison.Ordinal), "the pilot opens itself while no player name is set");
+        Check.True(app.Contains("if (!ui.devStrip.hidden && !ui.devStrip.dataset.ready)", StringComparison.Ordinal), "the default dock state is chosen once");
     }
 
     /// <summary>Hash of every data file except the exclusive server lock.</summary>

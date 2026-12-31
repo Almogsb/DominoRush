@@ -1,4 +1,4 @@
-﻿using System.Text.Json;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using DominoRush.Domain;
@@ -57,20 +57,24 @@ internal static class GuardrailSpecs
 
 internal static class ConfigSpecs
 {
-    [Spec("CFG-01", "Installed game configs (v1 to v11) pass schema and semantic validation; the newest is active")]
+    [Spec("CFG-01", "Installed game configs (v1 to v18) pass schema and semantic validation; the newest is active")]
     public static void ShippedConfigIsValid()
     {
         var reports = ConfigCases.Repo.ValidateInstalled();
-        Check.True(reports.Count >= 11, "v1 to v10 stay installed next to v11");
+        Check.True(reports.Count >= 18, "v1 to v17 stay installed next to v18");
         foreach (var report in reports)
         {
             Check.True(report.IsValid, $"{report.Source}: {ConfigCases.Format(report.Issues)}");
         }
 
         Check.True(new[] { "v1", "v2", "v3", "v4", "v5" }.All(v => ConfigCases.Repo.Find(v) is not null), "older versions stay installed for their sequences and replays");
-        Check.Equal("v11", ConfigCases.Shipped.ConfigVersion, "active config version");
-        Check.Equal(10_000, ConfigCases.Shipped.Sequence.MaxTechnicalLength, "v10 raises the per-run sequence safety bound");
-        Check.Equal("merge-lab", ConfigCases.Shipped.SideGames?.Games.Single().Id, "v11 installs the first side game");
+        Check.Equal("v18", ConfigCases.Shipped.ConfigVersion, "active config version");
+        Check.Equal("line", ConfigCases.Shipped.Core?.Mode, "v18 plays the endless line");
+        Check.Equal(10_000, ConfigCases.Shipped.Sequence?.MaxTechnicalLength ?? 0, "v18 keeps the per-run safety bound");
+        Check.Equal("merge-lab", ConfigCases.Repo.Find("v11")?.SideGames?.Games.Single().Id, "v11 installs the first side game");
+        Check.Equal(1, ConfigCases.Repo.Find("v14")?.SideGames?.Games.Single().Merge?.SpawnPerAction, "v14 spends one spark for one item");
+        Check.Equal(2000, ConfigCases.Shipped.Stoke?.BarMilliseconds, "v13 installs the Stoke bar");
+        Check.Equal(3, ConfigCases.Shipped.Blueprints?.OfferCount, "v13 installs the Blueprint offers");
         Check.Empty(GameConfigValidator.Validate(ConfigCases.Shipped).Select(i => i.Path + " " + i.Message), "semantic issues");
     }
 

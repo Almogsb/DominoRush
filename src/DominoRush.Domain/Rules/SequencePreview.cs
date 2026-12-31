@@ -118,7 +118,7 @@ public static class SequencePreviewRules
     public static SequencePreview Build(ActiveSequence sequence, GameConfig config) => Build(sequence, config, progress: null);
 
     /// <param name="progress">The player's progression (Phase 4); null previews as a new player.</param>
-    public static SequencePreview Build(ActiveSequence sequence, GameConfig config, ProgressSnapshot? progress)
+    public static SequencePreview Build(ActiveSequence sequence, GameConfig config, ProgressSnapshot? progress, int heat = 0)
     {
         var stones = sequence.Stones;
         var snapshot = progress ?? ProgressSnapshot.Start(config);
@@ -135,6 +135,15 @@ public static class SequencePreviewRules
             ? ProgressionStage.Run(stones, config, low, snapshot, loadout, PreviewRunId, UnknownVariations.Instance)
             : null;
         var guaranteed = WalletMath.Sum(low.Ledger.Concat(stage?.Entries ?? []).Where(e => e.IsGuaranteed).Select(e => new RewardAmount(e.RewardType, e.Amount)));
+        if (config.Stoke is { } stoke && heat > 0)
+        {
+            long coins = guaranteed.Where(r => string.Equals(r.RewardType, "Coins", StringComparison.Ordinal)).Sum(r => r.Amount);
+            long bonus = coins * (StokeMath.PayoutBasisPoints(heat, stoke) - StokeMath.BasisPoints) / StokeMath.BasisPoints;
+            if (bonus > 0)
+            {
+                guaranteed = WalletMath.Sum([.. guaranteed, new RewardAmount("Coins", bonus)]);
+            }
+        }
 
         var lowGrants = ReactionGrants.Of(stones, low);
         var highGrants = variable ? ReactionGrants.Of(stones, high) : lowGrants;

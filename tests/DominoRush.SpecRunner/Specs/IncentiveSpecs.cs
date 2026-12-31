@@ -12,10 +12,11 @@ internal static class IncentiveSpecs
     private const int Cycles = 400;
     private const long Seed = 1;
 
-    [Spec("INC-01", "Incentive simulation (spec 13.6) with the active config: spam below the minimum is not the best way to Charge, no strategy wins every metric, long sequences win rare potential, medium TOPPLEs win frequent progression")]
+    [Spec("INC-01", "Incentive simulation (spec 13.6) with the newest linear config (v14): spam below the minimum is not the best way to Charge, no strategy wins every metric, long sequences win rare potential, medium TOPPLEs win frequent progression")]
     public static void IncentiveAcceptance()
     {
-        var config = ConfigCases.Shipped;
+        // v15+ is the endless-line core with its own economy; this simulation is the linear game's acceptance test.
+        var config = ConfigCases.Repo.Find("v14") ?? ConfigCases.Shipped;
         var request = new IncentiveRequest(Cycles, Seed);
         Check.True(IncentiveSimulator.CheckRequest(config, request) is null, "a valid request");
         var watch = Stopwatch.StartNew();

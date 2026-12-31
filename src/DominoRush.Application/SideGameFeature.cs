@@ -17,6 +17,7 @@ public sealed record SideGameView(
     int SideTurnsPerDominoTurn,
     int Columns,
     int Rows,
+    int SpawnPerAction,
     IReadOnlyList<int> Cells,
     int MaxTier,
     int HighestTier,
@@ -32,7 +33,7 @@ public sealed record SideGamesView(IReadOnlyList<SideGameView> Active);
 
 /// <param name="SideTurnsGained">Turns the exchange added; zero for a board action.</param>
 /// <param name="DominoTurnsWon">Domino turns the board action paid; zero for an exchange.</param>
-public sealed record SideGameActionResponse(SideGameView SideGame, int SideTurnsGained, int DominoTurnsWon);
+public sealed record SideGameActionResponse(SideGameView SideGame, int SideTurnsGained, int DominoTurnsWon, int Spawned = 0);
 
 /// <summary>Exchanges Domino turns for side turns and runs the deterministic merge rules.</summary>
 public sealed class SideGameFeature(GameContext context)
@@ -122,6 +123,7 @@ public sealed class SideGameFeature(GameContext context)
                 game.SideTurnsPerDominoTurn,
                 merge.Columns,
                 merge.Rows,
+                merge.SpawnPerAction,
                 run.Cells,
                 merge.MaxTier,
                 run.HighestTier,
@@ -202,7 +204,7 @@ public sealed class SideGameFeature(GameContext context)
         };
         return GameResult<MetaChange<SideGameActionResponse>>.Ok(new MetaChange<SideGameActionResponse>(
             state,
-            new SideGameActionResponse(View(state, input.Active, played, active, game, input.Now), 0, result.Value.DominoTurnsWon)));
+            new SideGameActionResponse(View(state, input.Active, played, active, game, input.Now), 0, result.Value.DominoTurnsWon, result.Value.Spawned)));
     }
 
     private static SideGameView View(
@@ -227,6 +229,7 @@ public sealed class SideGameFeature(GameContext context)
             game.SideTurnsPerDominoTurn,
             merge.Columns,
             merge.Rows,
+            merge.SpawnPerAction,
             run.Cells,
             merge.MaxTier,
             run.HighestTier,

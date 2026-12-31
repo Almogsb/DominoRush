@@ -30,6 +30,13 @@ public static class AttackSessionStatus
     public const string Resolved = "Resolved";
 }
 
+/// <summary>How an attack session measures its tap. v14 attacks use the bouncing marker; line attacks reuse StokeMath.</summary>
+public static class AttackTimingModes
+{
+    public const string Marker = "marker";
+    public const string Stoke = "stoke";
+}
+
 /// <summary>
 /// One attack in progress (continuation spec 3.1). Starting it locks the charge (it leaves the stored charges), freezes
 /// the target's shield count and the multiplier, and fixes the seed of the timing game; a session is resolved once.
@@ -50,6 +57,21 @@ public sealed record AttackSession(
 
     /// <summary>The attacker's base reward, fixed at start from the attacker's level; the defender's loss uses it too.</summary>
     public long BaseReward { get; init; }
+
+    /// <summary>The tower zone the attacker picked (Domino Rush 2.0 line attacks); null for a v14 attack.</summary>
+    public string? ZoneId { get; init; }
+
+    /// <summary>Damage bonus of an armed Attack tile at run end (10000 = no bonus).</summary>
+    public int ArmedBonusBasisPoints { get; init; } = BattleMath.NoBonusBasisPoints;
+
+    /// <summary>The target's Elo rating when the session started (Domino Rush 2.0).</summary>
+    public int TargetRating { get; init; } = 1000;
+
+    /// <summary><see cref="AttackTimingModes.Marker"/> (v14) or <see cref="AttackTimingModes.Stoke"/> (line mode).</summary>
+    public string TimingMode { get; init; } = AttackTimingModes.Marker;
+
+    /// <summary>The server seed of the Stoke bar in line mode; null for a v14 marker session.</summary>
+    public int? StokeSeed { get; init; }
 }
 
 /// <summary>The timing part of an attack's result, judged once from the session, the tap and the server's time.</summary>
@@ -91,7 +113,17 @@ public sealed record AttackResult(
     long DefenderLoss,
     int ShieldsConsumed,
     bool TimedOut,
-    DateTimeOffset ResolvedAt);
+    DateTimeOffset ResolvedAt)
+{
+    /// <summary>Tower damage of a line attack (0 for a v14 attack).</summary>
+    public int TowerDamage { get; init; }
+
+    /// <summary>Tribute looted from the target's tower (0 for a v14 attack).</summary>
+    public long TowerLoot { get; init; }
+
+    /// <summary>The attacker's Elo change (Domino Rush 2.0); 0 when rating is not configured.</summary>
+    public int RatingDelta { get; init; }
+}
 
 public static class AttackRoles
 {
@@ -116,7 +148,17 @@ public sealed record AttackLogEntry(
 }
 
 /// <summary>What an incoming attack did to this defender, kept so that applying it again changes nothing.</summary>
-public sealed record IncomingAttack(string SessionId, string AttackerId, int ShieldsConsumed, long Loss, DateTimeOffset At);
+public sealed record IncomingAttack(string SessionId, string AttackerId, int ShieldsConsumed, long Loss, DateTimeOffset At)
+{
+    /// <summary>Tribute looted from the defender's tower by a Domino Rush 2.0 attack.</summary>
+    public long TowerLoot { get; init; }
+
+    /// <summary>Damage done to the defender's tower zone.</summary>
+    public int TowerDamage { get; init; }
+
+    /// <summary>The defender's Elo change; the attacker's is the opposite.</summary>
+    public int RatingDelta { get; init; }
+}
 
 /// <summary>The earliest time this player may attack <paramref name="TargetId"/> again (per-target cooldown).</summary>
 public sealed record TargetCooldown(string TargetId, DateTimeOffset Until);
@@ -181,4 +223,7 @@ public sealed record BattleState
 
     /// <summary>Set when the PERFECT rate is above the configured threshold, for review; it never changes a result.</summary>
     public bool TimingFlagged { get; init; }
+
+    /// <summary>Elo rating of the attack side game (Domino Rush 2.0); 1000 until the first rated attack.</summary>
+    public int Rating { get; init; } = 1000;
 }

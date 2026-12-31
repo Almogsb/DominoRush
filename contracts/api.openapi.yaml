@@ -1,4 +1,4 @@
-﻿openapi: 3.1.0
+openapi: 3.1.0
 info:
   title: Domino Rush HTTP API
   version: 1.0.0
@@ -799,6 +799,641 @@ paths:
         '200': { description: Player state. }
         '404': { $ref: '#/components/responses/NotFound' }
         default: { $ref: '#/components/responses/Error' }
+  /api/v1/run/stoke/start:
+    post:
+      operationId: startStoke
+      summary: Spend a Spark and draw the server-owned Stoke tap (v13).
+      tags: [run]
+      security: [{ bearerAuth: [] }, { devUser: [] }, {}]
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [expectedRevision]
+              properties:
+                expectedRevision: { type: integer, format: int64 }
+              additionalProperties: false
+      responses:
+        '200':
+          description: StokeStartResponse (revision, Stoke wallet and the pending tap).
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/privacy:
+    get:
+      operationId: getPrivacy
+      summary: The player's analytics and personalization consent, taxonomy version and retention.
+      tags: [privacy]
+      security: [{ bearerAuth: [] }, { devUser: [] }, {}]
+      responses:
+        '200':
+          description: PrivacyResponse.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/privacy/consent:
+    post:
+      operationId: setConsent
+      summary: Record the analytics and personalization choice.
+      tags: [privacy]
+      security: [{ bearerAuth: [] }, { devUser: [] }, {}]
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [expectedRevision, analytics, personalization]
+              properties:
+                expectedRevision: { type: integer, format: int64 }
+                analytics: { type: boolean }
+                personalization: { type: boolean }
+              additionalProperties: false
+      responses:
+        '200':
+          description: PrivacyResponse.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/telemetry/client-error:
+    post:
+      operationId: postClientErrorBeacon
+      summary: Record one allow-listed client error kind and page label (counts only; never a message, stack or id).
+      tags: [privacy]
+      security: [{ bearerAuth: [] }, { devUser: [] }, {}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [kind, route]
+              properties:
+                kind: { type: string, enum: [js-error, unhandled-rejection, fetch-error, stuck-run] }
+                route: { type: string, enum: [preview, game, dev, other] }
+              additionalProperties: false
+      responses:
+        '200':
+          description: ClientErrorReceipt.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/events:
+    post:
+      operationId: postEvents
+      summary: Accept a bounded, numeric-only product-analytics batch after analytics consent.
+      tags: [privacy]
+      security: [{ bearerAuth: [] }, { devUser: [] }, {}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [events]
+              properties:
+                events:
+                  type: array
+                  items:
+                    type: object
+                    required: [name, clientTimestampMs]
+                    properties:
+                      name: { type: string }
+                      clientTimestampMs: { type: integer, format: int64 }
+                      props:
+                        type: array
+                        items:
+                          type: object
+                          required: [key, value]
+                          properties:
+                            key: { type: string }
+                            value: { type: integer, format: int64 }
+              additionalProperties: false
+      responses:
+        '200':
+          description: EventsResponse (accepted count and taxonomy version).
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/build/world:
+    get:
+      operationId: getBuildWorld
+      summary: Installed build/topple worlds and their chapters and levels.
+      tags: [build]
+      security: [{ bearerAuth: [] }, { devUser: [] }, {}]
+      responses:
+        '200':
+          description: The world map of installed levels.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/build/levels/{levelId}:
+    get:
+      operationId: getBuildLevel
+      summary: One installed level schema, budget, inventory and star goals.
+      tags: [build]
+      security: [{ bearerAuth: [] }, { devUser: [] }, {}]
+      parameters:
+        - { name: levelId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: The level schema.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '404': { $ref: '#/components/responses/NotFound' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/build/leaderboard/{levelId}:
+    get:
+      operationId: getBuildLeaderboard
+      summary: Top best runs for one level, with server-masked rival names and your rank.
+      tags: [build]
+      security: [{ bearerAuth: [] }, { devUser: [] }, {}]
+      parameters:
+        - { name: levelId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: BuildLeaderboardView.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '404': { $ref: '#/components/responses/NotFound' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/build/session/{levelId}:
+    get:
+      operationId: getBuildSession
+      summary: The active server-owned build for a level, or an empty revision-0 view.
+      tags: [build]
+      security: [{ bearerAuth: [] }, { devUser: [] }, {}]
+      parameters:
+        - { name: levelId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: BuildSessionView.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '404': { $ref: '#/components/responses/NotFound' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/build/place:
+    post:
+      operationId: buildPlace
+      summary: Place or remove one stone in the server-owned build.
+      tags: [build]
+      security: [{ bearerAuth: [] }, { devUser: [] }, {}]
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [expectedRevision, levelId, slot]
+              properties:
+                expectedRevision: { type: integer, format: int64 }
+                levelId: { type: string }
+                slot: { type: integer }
+                stoneId: { type: string }
+                orientation: { type: string, enum: [forward, branch] }
+                remove: { type: boolean }
+              additionalProperties: false
+      responses:
+        '200':
+          description: BuildSessionView.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/build/topple:
+    post:
+      operationId: buildTopple
+      summary: Commit the build once; the server resolves the chain and pays stars.
+      tags: [build]
+      security: [{ bearerAuth: [] }, { devUser: [] }, {}]
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [expectedRevision, levelId]
+              properties:
+                expectedRevision: { type: integer, format: int64 }
+                levelId: { type: string }
+              additionalProperties: false
+      responses:
+        '200':
+          description: BuildToppleResponse.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/build/daily/claim:
+    post:
+      operationId: buildDailyClaim
+      summary: Claim the daily crown chest once per UTC day.
+      tags: [build]
+      security: [{ bearerAuth: [] }, { devUser: [] }, {}]
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [expectedRevision]
+              properties:
+                expectedRevision: { type: integer, format: int64 }
+              additionalProperties: false
+      responses:
+        '200':
+          description: BuildDailyClaimResponse.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/build/shop/buy:
+    post:
+      operationId: buildShopBuy
+      summary: Buy a crown-shop board theme (or re-equip an owned one for free).
+      tags: [build]
+      security: [{ bearerAuth: [] }, { devUser: [] }, {}]
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [expectedRevision, itemId]
+              properties:
+                expectedRevision: { type: integer, format: int64 }
+                itemId: { type: string }
+              additionalProperties: false
+      responses:
+        '200':
+          description: BuildShopBuyResponse.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/build/goals/claim:
+    post:
+      operationId: buildWeeklyGoalClaim
+      summary: Claim one completed weekly goal for its crown reward.
+      tags: [build]
+      security: [{ bearerAuth: [] }, { devUser: [] }, {}]
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [expectedRevision, goalId]
+              properties:
+                expectedRevision: { type: integer, format: int64 }
+                goalId: { type: string }
+              additionalProperties: false
+      responses:
+        '200':
+          description: BuildWeeklyClaimResponse.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/build/pass/claim:
+    post:
+      operationId: buildPassClaim
+      summary: Claim one earned free season-pass tier for its crowns and board theme.
+      tags: [build]
+      security: [{ bearerAuth: [] }, { devUser: [] }, {}]
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [expectedRevision, tier]
+              properties:
+                expectedRevision: { type: integer, format: int64 }
+                tier: { type: integer }
+              additionalProperties: false
+      responses:
+        '200':
+          description: BuildPassClaimResponse.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/build/ads/claim:
+    post:
+      operationId: buildRewardedAdClaim
+      summary: Watch one opt-in rewarded ad for cosmetic crowns, bounded by the daily cap.
+      tags: [build]
+      security: [{ bearerAuth: [] }, { devUser: [] }, {}]
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [expectedRevision, optIn]
+              properties:
+                expectedRevision: { type: integer, format: int64 }
+                optIn: { type: boolean }
+              additionalProperties: false
+      responses:
+        '200':
+          description: BuildAdClaimResponse.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/build/league:
+    get:
+      operationId: getBuildLeague
+      summary: The open weekly league for the current UTC ISO week, ranked by weekly stars with masked rival names.
+      tags: [build]
+      security: [{ bearerAuth: [] }, { devUser: [] }, {}]
+      responses:
+        '200':
+          description: BuildLeagueView.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/build/replay/{runId}:
+    get:
+      operationId: getBuildReplay
+      summary: One committed build run, verified against its placements and hash.
+      tags: [build]
+      security: [{ bearerAuth: [] }, { devUser: [] }, {}]
+      parameters:
+        - { name: runId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: BuildToppleResult.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '404': { $ref: '#/components/responses/NotFound' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/line:
+    get:
+      operationId: getLine
+      summary: The player's endless-line state and current line.
+      tags: [line]
+      security: [{ bearerAuth: [] }, { devUser: [] }, {}]
+      responses:
+        '200':
+          description: Line state.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/line/knock:
+    post:
+      operationId: knockLine
+      summary: One STRIKE on the endless line; the server draws, reveals and judges.
+      tags: [line]
+      security: [{ bearerAuth: [] }, { devUser: [] }, {}]
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [expectedRevision]
+              properties:
+                expectedRevision: { type: integer, format: int64 }
+                bet: { type: integer, minimum: 1, maximum: 10, default: 1, description: One of line.bets (v16+); x1 on v15. }
+              additionalProperties: false
+      responses:
+        '200':
+          description: The committed knock.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/line/knocks/{knockId}:
+    get:
+      operationId: getLineKnock
+      summary: Replay a committed line knock from the player's own history.
+      tags: [line]
+      security: [{ bearerAuth: [] }, { devUser: [] }, {}]
+      parameters:
+        - { name: knockId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: The knock replay.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '404': { $ref: '#/components/responses/NotFound' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/tower:
+    get:
+      operationId: getTower
+      summary: The owner's five-zone tower.
+      tags: [tower]
+      security: [{ bearerAuth: [] }, { devUser: [] }, {}]
+      responses:
+        '200':
+          description: Tower state.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/tower/upgrade:
+    post:
+      operationId: towerUpgrade
+      summary: Upgrade one tower zone.
+      tags: [tower]
+      security: [{ bearerAuth: [] }, { devUser: [] }, {}]
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [expectedRevision, zoneId]
+              properties:
+                expectedRevision: { type: integer, format: int64 }
+                zoneId: { type: string }
+              additionalProperties: false
+      responses:
+        '200':
+          description: TowerResponse.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/tower/repair:
+    post:
+      operationId: towerRepair
+      summary: Repair one damaged tower zone.
+      tags: [tower]
+      security: [{ bearerAuth: [] }, { devUser: [] }, {}]
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [expectedRevision, zoneId]
+              properties:
+                expectedRevision: { type: integer, format: int64 }
+                zoneId: { type: string }
+              additionalProperties: false
+      responses:
+        '200':
+          description: TowerResponse.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/tower/collect:
+    post:
+      operationId: towerCollect
+      summary: Collect the tower's accumulated rewards.
+      tags: [tower]
+      security: [{ bearerAuth: [] }, { devUser: [] }, {}]
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [expectedRevision]
+              properties:
+                expectedRevision: { type: integer, format: int64 }
+              additionalProperties: false
+      responses:
+        '200':
+          description: TowerResponse.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/attack/rivals:
+    get:
+      operationId: getAttackRivals
+      summary: The eligible attack rivals for this player.
+      tags: [attack]
+      security: [{ bearerAuth: [] }, { devUser: [] }, {}]
+      responses:
+        '200':
+          description: Rival list.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/run/blueprint/select:
+    post:
+      operationId: selectBlueprint
+      summary: Choose one of the three Blueprint offers before the first PLACE.
+      tags: [run]
+      security: [{ bearerAuth: [] }, { devUser: [] }, {}]
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [expectedRevision, cardId]
+              properties:
+                expectedRevision: { type: integer, format: int64 }
+                cardId: { type: string }
+              additionalProperties: false
+      responses:
+        '200':
+          description: BlueprintSelectResponse (revision and the Stoke view with the chosen card).
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/run/stoke/resolve:
+    post:
+      operationId: resolveStoke
+      summary: Resolve the open Stoke tap with the elapsed milliseconds.
+      tags: [run]
+      security: [{ bearerAuth: [] }, { devUser: [] }, {}]
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [expectedRevision, elapsedMs]
+              properties:
+                expectedRevision: { type: integer, format: int64 }
+                elapsedMs: { type: integer, minimum: 0, maximum: 60000 }
+              additionalProperties: false
+      responses:
+        '200':
+          description: StokeResolveResponse (zone, grants, wallet and revision).
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        default: { $ref: '#/components/responses/Error' }
 components:
   securitySchemes:
     bearerAuth:
@@ -825,6 +1460,11 @@ components:
       description: The session's CSRF token (double-submit cookie). Missing or wrong is a 403.
       schema: { type: string }
   responses:
+    BadRequest:
+      description: Malformed request, unknown field or invalid value; nothing changed.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
     Error:
       description: Structured error envelope.
       content:

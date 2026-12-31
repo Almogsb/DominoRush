@@ -141,6 +141,16 @@ public sealed class DevSandbox
             throw new ConfigLoadException([new ConfigValidationReport(path, ConfigVersion, false, check.Issues)]);
         }
 
+        // The sandbox is a fork of the production config (it keeps its own values), but the core is structural:
+        // a dev config still on the legacy sequence while production plays the line hides every new feature.
+        string devCore = check.Config!.Core?.Mode ?? CoreRules.Sequence;
+        string productionCore = installed.Active.Core?.Mode ?? CoreRules.Sequence;
+        if (!string.Equals(devCore, productionCore, StringComparison.OrdinalIgnoreCase))
+        {
+            log($"The dev config plays the '{devCore}' core while production plays '{productionCore}'. "
+                + "Run scripts\\sync-dev-config.ps1 (or reset the config from the /dev panel) so the sandbox mirrors the current game.");
+        }
+
         var configs = new DevConfigProvider(check.Config!, json);
         var host = new LocalGameHost(hostOptions with { GameConfigs = configs, DevTools = true });
         var sandbox = new DevSandbox(host, installed, configs, writer, path, json, productionJson, hostOptions.DataDirectory);

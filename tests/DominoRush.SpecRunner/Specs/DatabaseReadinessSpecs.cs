@@ -316,7 +316,7 @@ internal static class DatabaseReadinessSpecs
         }
     }
 
-    [Spec("MIG-01", "A file data directory migrates into SQLite byte-for-byte: players, runs, the pointer and the audit ledger")]
+    [Spec("MIG-01", "A file data directory migrates into SQLite byte-for-byte: players, runs, build state, the pointer and the audit ledger")]
     public static async Task FileToSqliteMigration()
     {
         string root = Path.Combine(Path.GetTempPath(), "DominoRushSpecs", Guid.NewGuid().ToString("N"));
@@ -338,8 +338,40 @@ internal static class DatabaseReadinessSpecs
             var sourceAudit = new AuditLog(source, new SystemClock());
             sourceAudit.Append(null, document);
 
-            var report = await new PlayerStoreMigrator(source, target).CopyAsync(ct);
+            var sourceBuild = new FileBuildStore(Path.Combine(root, "data"), new AtomicFileWriter());
+            var targetBuild = new SqliteBuildStore(Path.Combine(root, "store.db"));
+            var level = BuildLevelCodec.Parse(File.ReadAllText(Path.Combine(RepoPaths.ConfigDirectory, "build", "levels", "sunny-valley-01.json")));
+            var placements = new List<BuildPlacement>
+            {
+                new(0, BuildStones.Gold), new(1, BuildStones.Gem), new(2, BuildStones.Gold), new(3, BuildStones.Fire), new(4, BuildStones.Wild),
+            };
+            const string buildSeed = "migration-build-seed";
+            const string buildRunId = "build_migrate_1";
+            var buildResult = BuildSolver.Resolve(level, placements, buildSeed, buildRunId);
+            await sourceBuild.SaveSessionAsync(
+                SpecData.PlayerId,
+                new BuildSessionDocument(BuildSessionDocument.CurrentSchemaVersion, SpecData.PlayerId, buildRunId, level.LevelId, level.LevelVersion, buildSeed, 5, placements, []),
+                ct);
+            await sourceBuild.SaveProgressAsync(
+                SpecData.PlayerId,
+                BuildProgressDocument.Initial(SpecData.PlayerId) with
+                {
+                    Stars = new Dictionary<string, int>(StringComparer.Ordinal) { [level.LevelId] = buildResult.Stars },
+                    Commits = [new BuildCommitRecord("migration-build-commit", "fingerprint", 6, buildRunId)],
+                },
+                ct);
+            await sourceBuild.SaveRunAsync(
+                SpecData.PlayerId,
+                new BuildRunDocument(BuildRunDocument.CurrentSchemaVersion, SpecData.PlayerId, buildResult),
+                ct);
+
+            var report = await new PlayerStoreMigrator(source, target, null, sourceBuild, targetBuild).CopyAsync(ct);
             Check.True(report.Clean && report.Players == 1 && report.Runs == 1, $"migration report: {report}");
+            Check.Equal(1, report.BuildSessions, "the build session migrates");
+            Check.Equal(1, report.BuildRuns, "the committed build run migrates");
+            Check.Equal(3, (await targetBuild.LoadProgressAsync(SpecData.PlayerId, ct)).Stars[level.LevelId], "the build stars migrate");
+            Check.Equal(buildResult.Hash, (await targetBuild.LoadRunAsync(SpecData.PlayerId, buildRunId, ct))!.Result.Hash, "the build run migrates byte-for-byte");
+            Check.Equal(5L, (await targetBuild.LoadSessionAsync(SpecData.PlayerId, ct))!.Revision, "the build session migrates");
             Check.Equal(1, report.AuditsVerified, "the migrated audit ledger is verified, not just copied");
             var verification = await new AuditVerifier(target, new AuditLog(target, new SystemClock())).VerifyAsync(SpecData.PlayerId, ct);
             Check.True(verification.IsIntact && verification.IsComplete, $"the migrated ledger is intact and complete (issues: {verification.Issues.Count}, gaps: {verification.Gaps.Count})");
@@ -372,6 +404,59 @@ internal static class DatabaseReadinessSpecs
             await ResetPostgresAsync(connectionString);
             var postgres = new PostgresGameRepository(connectionString, root);
             await ConformsAsync("postgres", postgres, ConfigCases.Shipped);
+        }
+        finally
+        {
+            Npgsql.NpgsqlConnection.ClearAllPools();
+            try { Directory.Delete(root, recursive: true); } catch (IOException) { }
+        }
+    }
+
+    [Spec("REPO-14", "PostgreSQL startup applies the embedded migrations once and enables RLS on the implemented tables")]
+    public static async Task PostgresMigrationsAndRls()
+    {
+        string? connectionString = Environment.GetEnvironmentVariable("DOMINORUSH_POSTGRES");
+        if (string.IsNullOrWhiteSpace(connectionString))
+        {
+            Measurements.Record("REPO-14", "skipped: set DOMINORUSH_POSTGRES to a test database");
+            return;
+        }
+
+        string root = Path.Combine(Path.GetTempPath(), "DominoRushSpecs", Guid.NewGuid().ToString("N"));
+        try
+        {
+            Directory.CreateDirectory(root);
+            await ResetPostgresAsync(connectionString);
+
+            _ = new PostgresGameRepository(connectionString, root);
+            await using var connection = new Npgsql.NpgsqlConnection(connectionString);
+            await connection.OpenAsync();
+
+            await using (var migrations = connection.CreateCommand())
+            {
+                migrations.CommandText = "SELECT count(*) FROM schema_migrations WHERE version = 1;";
+                Check.Equal(1L, (long)(await migrations.ExecuteScalarAsync())!, "migration 0001 is recorded once");
+            }
+
+            await using (var rls = connection.CreateCommand())
+            {
+                rls.CommandText = "SELECT relname, relrowsecurity FROM pg_class WHERE relname IN ('players', 'topple_runs', 'meta') ORDER BY relname;";
+                var state = new Dictionary<string, bool>(StringComparer.Ordinal);
+                await using var reader = await rls.ExecuteReaderAsync();
+                while (await reader.ReadAsync())
+                {
+                    state[reader.GetString(0)] = reader.GetBoolean(1);
+                }
+                Check.Equal(3, state.Count, "all implemented tables exist");
+                Check.True(state.Values.All(enabled => enabled), "RLS is enabled on players, topple_runs and meta");
+            }
+
+            _ = new PostgresGameRepository(connectionString, root);
+            await using (var again = connection.CreateCommand())
+            {
+                again.CommandText = "SELECT count(*) FROM schema_migrations;";
+                Check.Equal(1L, (long)(await again.ExecuteScalarAsync())!, "a second startup does not re-apply a migration");
+            }
         }
         finally
         {
@@ -490,7 +575,7 @@ internal static class DatabaseReadinessSpecs
         await using var connection = new Npgsql.NpgsqlConnection(connectionString);
         await connection.OpenAsync();
         await using var command = connection.CreateCommand();
-        command.CommandText = "DROP TABLE IF EXISTS topple_runs, runs, players, meta CASCADE;";
+        command.CommandText = "DROP TABLE IF EXISTS topple_runs, runs, players, meta, schema_migrations CASCADE;";
         await command.ExecuteNonQueryAsync();
     }
     private static string Amounts(IEnumerable<RewardAmount> amounts) =>

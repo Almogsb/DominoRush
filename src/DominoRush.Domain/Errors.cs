@@ -46,6 +46,12 @@ public enum GameErrorCode
     /// <summary>No eligible attack target is available now.</summary>
     NoEligibleTarget,
 
+    /// <summary>Line mode attacks real players only; no real rival is available and the attack stays armed.</summary>
+    NoRivals,
+
+    /// <summary>A product-analytics batch needs the player's analytics consent first.</summary>
+    ConsentRequired,
+
     /// <summary>The attack session is already resolved or expired.</summary>
     SessionClosed,
 

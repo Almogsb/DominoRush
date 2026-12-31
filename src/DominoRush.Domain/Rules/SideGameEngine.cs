@@ -175,8 +175,8 @@ public static class SideGames
 
         int nextTier = tier + 1;
         var cells = run.Cells.ToArray();
-        cells[fromCell] = nextTier;
-        cells[toCell] = 0;
+        cells[toCell] = nextTier;
+        cells[fromCell] = 0;
 
         bool top = nextTier == merge.MaxTier && run.HighestTier < merge.MaxTier;
         int reward = Reward(merge, nextTier) + (top ? merge.TopTierBonus : 0);

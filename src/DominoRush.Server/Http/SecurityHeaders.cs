@@ -15,7 +15,7 @@ public static class SecurityHeaders
 {
     public const string ContentSecurityPolicy =
         "default-src 'self'; script-src 'self'; worker-src 'self'; manifest-src 'self'; style-src 'self'; img-src 'self'; " +
-        "font-src 'none'; connect-src 'self'; media-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; " +
+        "font-src 'self'; connect-src 'self'; media-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; " +
         "frame-ancestors 'none'";
 
     /// <summary>InternalShared over HTTPS (ADR-0013): one year, this host only (no subdomains, no preload list).</summary>

@@ -13,7 +13,7 @@ namespace DominoRush.SpecRunner;
 /// </summary>
 internal static class SitePlatformSpecs
 {
-    private const string SkyTop = "#1f86ea";
+    private const string SkyTop = "#23aaf5";
 
     [Spec("SEC-07", "Static caching is exact: HTML, manifest and the worker stay no-cache; only the current ?v= fingerprint is immutable; Brotli is negotiated")]
     public static async Task CachingAndCompression()
@@ -221,6 +221,8 @@ internal static class SitePlatformSpecs
         Check.True(pwa.Contains("serviceWorker.register('/sw.js'", StringComparison.Ordinal), "the worker scope");
         Check.True(pwa.Contains("SKIP_WAITING", StringComparison.Ordinal) && pwa.Contains("location.reload()", StringComparison.Ordinal), "an update reloads on request");
         Check.True(pwa.Contains("beforeinstallprompt", StringComparison.Ordinal), "an install prompt");
+        Check.True(pwa.Contains("toast-dismiss", StringComparison.Ordinal) && pwa.Contains("aria-label', 'Dismiss'", StringComparison.Ordinal), "the install offer has a labelled dismiss button");
+        Check.True(pwa.Contains("installDismissed", StringComparison.Ordinal) && pwa.Contains("localStorage.setItem(INSTALL_DISMISSED_KEY", StringComparison.Ordinal), "a dismissed install offer is remembered");
 
         // Cache boundary (G-38): auth and sandbox responses never enter the shell, and a fingerprint is
         // never ignored, so a security fix cannot be masked by a stale cache.
@@ -290,12 +292,19 @@ internal static class SitePlatformSpecs
             RedirectStandardOutput = true,
             RedirectStandardError = true,
         };
-        foreach (string argument in new[]
+        var arguments = new List<string>();
+        if (Environment.GetEnvironmentVariable("DOMINORUSH_EDGE_NO_SANDBOX") == "1")
+        {
+            arguments.Add("--no-sandbox");
+        }
+
+        arguments.AddRange(new[]
         {
             "--headless=new", "--disable-gpu", "--mute-audio", "--no-first-run", "--no-default-browser-check",
             "--disable-extensions", "--disable-sync", "--disable-background-networking", "--disable-component-update",
             "--no-proxy-server", $"--user-data-dir={profile}", "--virtual-time-budget=20000", "--dump-dom", url,
-        })
+        });
+        foreach (string argument in arguments)
         {
             start.ArgumentList.Add(argument);
         }
@@ -365,7 +374,7 @@ internal static class SitePlatformSpecs
         Check.True(index.Contains("<noscript>", StringComparison.Ordinal), "a no-JavaScript notice");
 
         string css = File.ReadAllText(Path.Combine(RepoPaths.WebRoot, "css", "app.css"));
-        Check.True(css.Contains("--sky-top: #1f86ea;", StringComparison.Ordinal), "the sky token");
+        Check.True(css.Contains("--sky-top: #23aaf5;", StringComparison.Ordinal), "the sky token");
         Check.True(css.Contains("color-scheme: light;", StringComparison.Ordinal), "the CSS colour scheme matches the meta");
 
         string theme = File.ReadAllText(Path.Combine(RepoPaths.WebRoot, "visual", "theme.default.json"));
@@ -376,6 +385,88 @@ internal static class SitePlatformSpecs
         Check.True(source.Contains("const THEME_KEYS = new Set([", StringComparison.Ordinal), "theme.js lists the allowed sections");
         Check.True(source.Contains("unknown theme section ignored", StringComparison.Ordinal), "an unknown section is reported");
         Check.True(source.Contains("unknown key ignored", StringComparison.Ordinal), "an unknown text key is reported");
+    }
+
+    [Spec("JS-UI-01", "Golden Boardwalk v4: local OFL fonts register through FontFace, the sprite/state art kit is shipped, the boot splash has an error retry, and the premium layer is precached")]
+    public static void PremiumUiKit()
+    {
+        string web = RepoPaths.WebRoot;
+        string index = File.ReadAllText(Path.Combine(web, "index.html"));
+        Check.True(index.Contains("/css/premium.css", StringComparison.Ordinal), "premium.css is linked");
+        Check.True(index.IndexOf("/css/premium.css", StringComparison.Ordinal) > index.IndexOf("/css/line.css", StringComparison.Ordinal), "premium.css loads after the base stylesheets");
+        Check.True(index.Contains("id=\"boot-screen\"", StringComparison.Ordinal), "the boot splash exists");
+        Check.True(index.Contains("id=\"boot-retry\"", StringComparison.Ordinal) && index.Contains("id=\"boot-error\"", StringComparison.Ordinal), "the boot error panel has a retry");
+        Check.True(index.Contains("/visual/ui/art.svg#loading-medallion", StringComparison.Ordinal) && index.Contains("/visual/ui/art.svg#rocco-error", StringComparison.Ordinal), "the boot splash uses the art sprite");
+        Check.True(index.Contains("images/ui/icons.svg#flame", StringComparison.Ordinal) && index.Contains("images/ui/icons.svg#clock", StringComparison.Ordinal), "the HUD chips carry semantic icons");
+
+        foreach (string font in new[] { "LilitaOne-Regular.ttf", "Sniglet-Regular.ttf", "Sniglet-ExtraBold.ttf", "OFL-LilitaOne.txt", "OFL-Sniglet.txt" })
+        {
+            Check.True(File.Exists(Path.Combine(web, "visual", "fonts", font)), $"local font file {font}");
+        }
+
+        string fonts = File.ReadAllText(Path.Combine(web, "js", "fonts.js"));
+        Check.True(fonts.Contains("new FontFace(", StringComparison.Ordinal) && fonts.Contains("/visual/fonts/", StringComparison.Ordinal), "fonts register through the FontFace API from local files");
+        Check.True(fonts.Contains("export function loadFonts", StringComparison.Ordinal), "the loader has a fallback timeout");
+        foreach (string sheet in new[] { "css/app.css", "css/theme-2.0.css", "css/premium.css" })
+        {
+            string text = File.ReadAllText(Path.Combine(web, sheet.Replace('/', Path.DirectorySeparatorChar)));
+            Check.False(text.Contains("@font-face", StringComparison.Ordinal), $"{sheet}: no CSS @font-face");
+        }
+
+        string headers = File.ReadAllText(Path.Combine(RepoPaths.Root, "src", "DominoRush.Server", "Http", "SecurityHeaders.cs"));
+        Check.True(headers.Contains("font-src 'self'", StringComparison.Ordinal), "CSP allows same-origin fonts only");
+        string host = File.ReadAllText(Path.Combine(RepoPaths.Root, "src", "DominoRush.Server", "Http", "StaticHost.cs"));
+        Check.True(host.Contains(".ttf", StringComparison.Ordinal) && host.Contains("font/ttf", StringComparison.Ordinal), "the static host serves font/ttf");
+
+        string app = File.ReadAllText(Path.Combine(web, "js", "app.js"));
+        Check.True(app.Contains("import { loadFonts } from './fonts.js';", StringComparison.Ordinal), "app.js imports the font loader");
+        Check.True(app.Contains("function markBootReady()", StringComparison.Ordinal) && app.Contains("function showBootError(", StringComparison.Ordinal), "the boot splash has ready and error states");
+        Check.True(app.Contains("ui.bootRetry?.addEventListener('click'", StringComparison.Ordinal), "the boot retry is wired");
+
+        string art = File.ReadAllText(Path.Combine(web, "js", "ui", "art.js"));
+        foreach (string helper in new[] { "export function icon", "export function illustration", "export function loadingState", "export function emptyState", "export function errorState", "export function setBusy" })
+        {
+            Check.True(art.Contains(helper, StringComparison.Ordinal), $"art.js exposes {helper}");
+        }
+
+        string icons = File.ReadAllText(Path.Combine(web, "images", "ui", "icons.svg"));
+        foreach (string id in new[] { "coin", "gem", "bolt", "star", "token", "shield", "tower", "attack", "help", "tap", "close", "gift", "settings", "inbox", "upgrades", "empire", "island", "season", "shop", "back", "chest", "crown", "lock", "check", "clock", "flame", "sparkle", "plus", "minus", "sound", "refresh", "cloud-offline", "warning", "compass", "medal" })
+        {
+            Check.True(icons.Contains($"id=\"{id}\"", StringComparison.Ordinal), $"icon sprite has {id}");
+        }
+
+        string illustrations = File.ReadAllText(Path.Combine(web, "visual", "ui", "art.svg"));
+        foreach (string id in new[] { "empty-chest", "empty-compass", "rocco-error", "loading-medallion", "ribbon-wings" })
+        {
+            Check.True(illustrations.Contains($"id=\"{id}\"", StringComparison.Ordinal), $"art sprite has {id}");
+        }
+
+        string merge = File.ReadAllText(Path.Combine(web, "visual", "ui", "merge-items.svg"));
+        string sideGames = File.ReadAllText(Path.Combine(web, "js", "features", "side-games.js"));
+        Check.False(sideGames.Contains("glyph:", StringComparison.Ordinal), "Merge Island uses sprites instead of emoji glyphs");
+        Check.True(sideGames.Contains("mergeIcon(", StringComparison.Ordinal), "Merge Island draws sprite icons");
+        foreach (string id in new[] { "shell", "fish", "starfish", "crab", "coins", "gem", "crown", "gift", "crystal", "octopus", "dolphin", "statue", "trophy" })
+        {
+            Check.True(merge.Contains($"id=\"{id}\"", StringComparison.Ordinal), $"merge sprite has {id}");
+        }
+
+        string premium = File.ReadAllText(Path.Combine(web, "css", "premium.css"));
+        Check.False(premium.Contains(":root", StringComparison.Ordinal), "premium.css redefines no tokens");
+        Check.True(premium.Contains(".boot-screen", StringComparison.Ordinal) && premium.Contains(".state-error", StringComparison.Ordinal) && premium.Contains(".state-empty", StringComparison.Ordinal), "the premium layer styles the boot and state components");
+        Check.True(premium.Contains("@media (min-width: 700px)", StringComparison.Ordinal) && premium.Contains("body.line-mode .feature-sheet", StringComparison.Ordinal), "the premium layer adds the desktop frame and bottom sheets");
+        Check.False(premium.Contains("http://", StringComparison.OrdinalIgnoreCase) || premium.Contains("https://", StringComparison.OrdinalIgnoreCase), "premium.css references no external URL");
+
+        string sw = File.ReadAllText(Path.Combine(web, "sw.js"));
+        foreach (string entry in new[] { "/css/premium.css", "/js/fonts.js", "/js/ui/art.js", "/visual/ui/art.svg", "/visual/ui/merge-items.svg" })
+        {
+            Check.True(sw.Contains($"'{entry}'", StringComparison.Ordinal), $"service worker shell precaches {entry}");
+        }
+
+        string offline = File.ReadAllText(Path.Combine(web, "offline.html"));
+        Check.True(offline.Contains("/css/premium.css", StringComparison.Ordinal) && offline.Contains("/visual/ui/art.svg#rocco-error", StringComparison.Ordinal), "the offline page uses the premium art layer");
+
+        string i18n = File.ReadAllText(Path.Combine(web, "js", "i18n.js"));
+        Check.True(i18n.Contains("'boot.loading'", StringComparison.Ordinal) && i18n.Contains("'boot.error'", StringComparison.Ordinal) && i18n.Contains("'boot.retry'", StringComparison.Ordinal), "the boot strings are in the catalogue");
     }
 
     [Spec("DOC-01", "STATUS.md and ROADMAP.md state the current spec count, so no document drifts behind the suite")]

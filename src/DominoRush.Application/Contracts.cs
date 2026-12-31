@@ -159,6 +159,14 @@ public sealed record BootstrapResponse(
     /// <summary>The continuation spec features (economy, battle, daily gift, notifications, Machine, Empire, season).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public MetaView? Meta { get; init; }
+
+    /// <summary>Domino Rush 2.0: which core this player plays and what a STRIKE costs (v15+).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public CoreView? Core { get; init; }
+
+    /// <summary>Domino Rush 2.0: the endless line state; null on the sequence core.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public LineView? Line { get; init; }
 }
 
 /// <param name="AuthMode"><c>dev-users</c> or <c>jwt</c>.</param>
@@ -226,3 +234,51 @@ public sealed record ToppleCommand(string IdempotencyKey, long ExpectedRevision,
 public sealed record UpgradeCapacityCommand(string IdempotencyKey, long ExpectedRevision);
 
 public sealed record SetLegacyLoadoutCommand(string IdempotencyKey, long ExpectedRevision, IReadOnlyList<string> Items);
+
+/// <summary>An open Stoke tap: the client shows the bar until it expires. The target comes from the server seed.</summary>
+public sealed record StokePendingView(int TargetMs, DateTimeOffset StartedAt, DateTimeOffset ExpiresAt, int BarMilliseconds);
+
+/// <summary>The Stoke wallet (WP2.1): Sparks, Heat, qualifying runs, free placements and whether a miss sealed the run.</summary>
+public sealed record StokeView(int Sparks, int Heat, long QualifyingTopples, int BonusStones, bool MissSeal)
+{
+    public StokePendingView? Pending { get; init; }
+
+    public int UnlockQualifyingTopples { get; init; }
+
+    public int SparkCost { get; init; }
+
+    public int MaxHeat { get; init; }
+
+    public int MaxSparks { get; init; }
+
+    public IReadOnlyList<BlueprintOfferView> BlueprintOffers { get; init; } = [];
+
+    public string? BlueprintChosen { get; init; }
+
+    public string? BlueprintCompleted { get; init; }
+}
+
+/// <summary>One of the three run-start Blueprint offers (WP2.1).</summary>
+public sealed record BlueprintOfferView(
+    string Id,
+    string Title,
+    string Trigger,
+    int Threshold,
+    string Weakness,
+    int CoinsBonusBasisPoints,
+    int Gems,
+    int Heat,
+    int Sparks,
+    int TowerDamage);
+
+public sealed record StokeStartCommand(string IdempotencyKey, long ExpectedRevision);
+
+public sealed record StokeResolveCommand(string IdempotencyKey, long ExpectedRevision, int ElapsedMs);
+
+public sealed record StokeStartResponse(long Revision, StokeView Stoke);
+
+public sealed record BlueprintSelectCommand(string IdempotencyKey, long ExpectedRevision, string CardId);
+
+public sealed record BlueprintSelectResponse(long Revision, StokeView Stoke);
+
+public sealed record StokeResolveResponse(long Revision, StokeView Stoke, string Zone, int Stones, int HeatDelta, int SparkRefund, bool SealsRun, bool Expired);

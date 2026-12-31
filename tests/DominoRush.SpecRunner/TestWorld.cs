@@ -159,6 +159,24 @@ public sealed class TestWorld : IDisposable
         var world = new TestWorld(root, key ?? DefaultKey);
         Directory.CreateDirectory(world.ConfigDirectory);
         File.Copy(Path.Combine(RepoPaths.ConfigDirectory, FileGameConfigProvider.SchemaFileName), Path.Combine(world.ConfigDirectory, FileGameConfigProvider.SchemaFileName));
+        string rewardsSource = Path.Combine(RepoPaths.ConfigDirectory, "build", "rewards.json");
+        if (File.Exists(rewardsSource))
+        {
+            string rewardsTarget = Path.Combine(world.ConfigDirectory, "build");
+            Directory.CreateDirectory(rewardsTarget);
+            File.Copy(rewardsSource, Path.Combine(rewardsTarget, "rewards.json"));
+        }
+
+        string levelSource = Path.Combine(RepoPaths.ConfigDirectory, "build", "levels");
+        if (Directory.Exists(levelSource))
+        {
+            string levelTarget = Path.Combine(world.ConfigDirectory, "build", "levels");
+            Directory.CreateDirectory(levelTarget);
+            foreach (string file in Directory.GetFiles(levelSource, "*.json"))
+            {
+                File.Copy(file, Path.Combine(levelTarget, Path.GetFileName(file)));
+            }
+        }
         var config = SpecJson.LoadRepoConfig();
         configure?.Invoke(config);
         world.WriteConfig(config);

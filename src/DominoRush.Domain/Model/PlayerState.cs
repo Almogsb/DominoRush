@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 namespace DominoRush.Domain;
 
 /// <summary>A reward or balance amount of one reward type (for example Coins).</summary>
@@ -171,6 +172,26 @@ public sealed record PlayerState(
 
     /// <summary>Progress in temporary side-game events (ADR-0038).</summary>
     public SideGamesState SideGames { get; init; } = new();
+
+    /// <summary>Domino Rush 2.0 Stoke wallet and tap (WP2.1); null until the player first plays a v13 config.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public StokeState? Stoke { get; init; }
+
+    /// <summary>Domino Rush 2.0 endless line state; null until the player first plays a line-mode config.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public LineState? Line { get; init; }
+
+    /// <summary>Analytics and personalization consent (WP5.2); null means both are off.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ConsentState? Consent { get; init; }
+
+    /// <summary>Domino Rush 2.0 tower; null until the player first plays a line-mode config.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public TowerState? Tower { get; init; }
+
+    /// <summary>The newest committed line knocks (bounded), next to the topple history; null when the player has none.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<LineKnock>? LineHistory { get; init; }
 
     public long Balance(string rewardType) =>
         Wallet.FirstOrDefault(b => string.Equals(b.RewardType, rewardType, StringComparison.Ordinal))?.Amount ?? 0;

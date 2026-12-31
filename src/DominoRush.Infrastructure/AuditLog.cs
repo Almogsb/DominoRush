@@ -141,6 +141,19 @@ public static class AuditBalances
     public const string BattleCharges = "charges";
     public const string BattleShields = "shields";
 
+    /// <summary>The Stoke wallet (WP2.1); the group exists only once the player has played a v13 config.</summary>
+    public const string Stoke = "stoke";
+    public const string StokeSparks = "sparks";
+    public const string StokeHeat = "heat";
+    public const string StokeQualifying = "qualifyingTopples";
+    public const string StokeBonus = "bonusStones";
+    public const string StokeSeal = "missSeal";
+
+    /// <summary>Privacy choices (WP5.2); the group exists only after the player records consent.</summary>
+    public const string Privacy = "privacy";
+    public const string PrivacyAnalytics = "analytics";
+    public const string PrivacyPersonalization = "personalization";
+
     /// <summary>The single place that decides which balances are audited; add new economy balances here.</summary>
     public static AuditSnapshot Capture(PlayerState state)
     {
@@ -214,6 +227,26 @@ public static class AuditBalances
             [Turns] = turns,
             [Wallet] = wallet,
         };
+        if (state.Stoke is { } stoke)
+        {
+            balances[Stoke] = new SortedDictionary<string, long>(StringComparer.Ordinal)
+            {
+                [StokeBonus] = stoke.BonusStones,
+                [StokeHeat] = stoke.Heat,
+                [StokeQualifying] = stoke.QualifyingTopples,
+                [StokeSeal] = stoke.MissSeal ? 1 : 0,
+                [StokeSparks] = stoke.Sparks,
+            };
+        }
+
+        if (state.Consent is { } consent)
+        {
+            balances[Privacy] = new SortedDictionary<string, long>(StringComparer.Ordinal)
+            {
+                [PrivacyAnalytics] = consent.Analytics ? 1 : 0,
+                [PrivacyPersonalization] = consent.Personalization ? 1 : 0,
+            };
+        }
 
         var newest = state.ToppleHistory.Count > 0 ? state.ToppleHistory[^1] : null;
         return new AuditSnapshot(

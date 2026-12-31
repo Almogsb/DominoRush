@@ -49,6 +49,8 @@ thing to quote in a report. A 5xx never carries an exception, stack trace or int
 | `LimitReached` | 422 | no | A level, count or cap is already at its configured maximum. |
 | `NoAttackCharge` | 422 | later | Starting an attack needs a stored attack charge. |
 | `NoEligibleTarget` | 422 | later | No eligible attack target is available now. |
+| `NoRivals` | 422 | later | The attack rival list is empty or no rival is eligible. |
+| `ConsentRequired` | 422 | no | Product analytics needs the player's analytics consent. |
 | `SessionClosed` | 422 | no | The attack session is already resolved or expired. |
 | `InvalidTiming` | 422 | no | A tap no human could produce (too fast, after timeout, or later than the server saw). |
 | `MethodNotAllowed` | 405 | no | Fallback for a known path with another method; `Allow` is set. Not a `GameErrorCode`. |
@@ -62,5 +64,5 @@ thing to quote in a report. A 5xx never carries an exception, stack trace or int
 4. `409` and `429` are the only statuses where a client may retry the same intent without a business decision;
    a stale revision needs a fresh bootstrap first.
 5. The source of truth for the enum is `src/DominoRush.Domain/Errors.cs`; the status mapping is
-   `src/DominoRush.Server/Http/ApiInfrastructure.cs` (`ApiResults.StatusFor`). `scripts/check-api-contract.ps1`
+   `src/DominoRush.Server/Http/ApiResults.cs` (`ApiResults.StatusFor`). `scripts/check-api-contract.ps1`
    fails when a code is missing from this file.

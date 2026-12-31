@@ -430,8 +430,14 @@ internal static class DeploymentSpecs
             .Concat(Directory.Exists(Path.Combine(RepoPaths.ConfigDirectory, "seasons"))
                 ? Directory.GetFiles(Path.Combine(RepoPaths.ConfigDirectory, "seasons"), "*.json").Select(f => "seasons/" + Path.GetFileName(f))
                 : [])
+            .Concat(Directory.Exists(Path.Combine(RepoPaths.ConfigDirectory, "build", "levels"))
+                ? Directory.GetFiles(Path.Combine(RepoPaths.ConfigDirectory, "build", "levels"), "*.json").Select(f => "build/levels/" + Path.GetFileName(f))
+                : [])
+            .Concat(File.Exists(Path.Combine(RepoPaths.ConfigDirectory, "build", "rewards.json"))
+                ? ["build/rewards.json"]
+                : [])
             .Order(StringComparer.Ordinal).ToList();
-        Check.Equal(string.Join(",", installedConfigs), string.Join(",", configs.Order(StringComparer.Ordinal)), "the installed configs, the schema and the season files, never config/dev");
+        Check.Equal(string.Join(",", installedConfigs), string.Join(",", configs.Order(StringComparer.Ordinal)), "the installed configs, the schema, the season, level and reward files, never config/dev");
         var web = onDisk.Where(p => p.StartsWith("wwwroot/", StringComparison.Ordinal)).Select(p => p[8..]).Order(StringComparer.Ordinal).ToList();
         var client = Directory.GetFiles(RepoPaths.WebRoot, "*", SearchOption.AllDirectories)
             .Select(f => Path.GetRelativePath(RepoPaths.WebRoot, f).Replace('\\', '/'))
@@ -704,7 +710,40 @@ internal static class ReleaseFixture
 
     static ReleaseFixture() => AppDomain.CurrentDomain.ProcessExit += (_, _) => Cleanup();
 
-    public static string Dotnet { get; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "dotnet", "dotnet.exe");
+    public static string Dotnet { get; } = ResolveDotnet();
+
+    /// <summary>The pinned SDK may live outside Program Files (DOMINORUSH_DOTNET, DOTNET_ROOT or PATH).</summary>
+    private static string ResolveDotnet()
+    {
+        foreach (string? folder in new[] { Environment.GetEnvironmentVariable("DOMINORUSH_DOTNET"), Environment.GetEnvironmentVariable("DOTNET_ROOT") })
+        {
+            if (!string.IsNullOrEmpty(folder))
+            {
+                string candidate = Path.Combine(folder, "dotnet.exe");
+                if (File.Exists(candidate))
+                {
+                    return candidate;
+                }
+            }
+        }
+
+        string installed = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "dotnet", "dotnet.exe");
+        if (File.Exists(installed))
+        {
+            return installed;
+        }
+
+        foreach (string entry in (Environment.GetEnvironmentVariable("PATH") ?? string.Empty).Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
+        {
+            string candidate = Path.Combine(entry.Trim().Trim('"'), "dotnet.exe");
+            if (File.Exists(candidate))
+            {
+                return candidate;
+            }
+        }
+
+        return installed;
+    }
 
     /// <summary><c>src\DominoRush.Server\bin\&lt;configuration&gt;\net10.0</c> of the configuration this runner was built in.</summary>
     public static string ServerBuildDirectory

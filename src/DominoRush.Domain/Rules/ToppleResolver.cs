@@ -10,6 +10,12 @@ public sealed record ToppleSnapshot(string PlayerId, long StateRevision, ActiveS
 
     /// <summary>The player's shields and stored charges (continuation spec 2); null resolves as a new player.</summary>
     public BattleSnapshot? Battle { get; init; }
+
+    /// <summary>The Stoke Heat at resolution (WP2.1); zero for configs and players without Stoke.</summary>
+    public int StokeHeat { get; init; }
+
+    /// <summary>The Blueprint chosen for this run (WP2.1); null when none is chosen.</summary>
+    public string? BlueprintId { get; init; }
 }
 
 public sealed record ToppleOutcome(
@@ -34,6 +40,14 @@ public sealed record ToppleOutcome(
 
     /// <summary>Attack charge and shields granted (continuation spec 2); null when the config has no battles.</summary>
     public ToppleBattle? Battle { get; init; }
+
+    /// <summary>The Blueprint completed by this run (WP2.1); null when none completed.</summary>
+    public string? CompletedBlueprintId { get; init; }
+
+    /// <summary>Bonus Spark and Heat granted by the completed Blueprint (WP2.1).</summary>
+    public int BlueprintSparkDelta { get; init; }
+
+    public int BlueprintHeatDelta { get; init; }
 }
 
 /// <summary>
@@ -93,6 +107,44 @@ public static class ToppleResolver
         ledger = [.. ledger, .. battle.Entries];
         ledger = [.. ledger, .. RewardEngineStage.Run(result.Ledger, progress.Bonuses.RewardBonusBasisPoints, runId, ledger.Count)];
 
+        // Stoke Heat raises the Coins payout as one transparent ledger entry (WP2.1); heat 0 leaves every v1-v12
+        // outcome untouched, and the same entry is added to the preview so a TOPPLE never surprises the player.
+        if (config.Stoke is { } stoke && snapshot.StokeHeat > 0)
+        {
+            long coins = ledger.Where(e => string.Equals(e.RewardType, "Coins", StringComparison.Ordinal)).Sum(e => e.Amount);
+            long bonus = coins * (StokeMath.PayoutBasisPoints(snapshot.StokeHeat, stoke) - StokeMath.BasisPoints) / StokeMath.BasisPoints;
+            if (bonus > 0)
+            {
+                ledger = [.. ledger, new RewardLedgerEntry($"{runId}:heat", "Coins", bonus, "Heat", "stoke-heat", "stoke-heat", true)];
+            }
+        }
+
+        // The chosen Blueprint pays when its trigger is met by this run (WP2.1). Coins and Gems join the ledger; Sparks
+        // and Heat are applied to the wallet by the commit, so a retry cannot grant them twice.
+        string? completedBlueprint = null;
+        int blueprintSparks = 0;
+        int blueprintHeat = 0;
+        if (config.Blueprints is { } blueprints && snapshot.BlueprintId is { } chosen
+            && blueprints.Cards.FirstOrDefault(card => string.Equals(card.Id, chosen, StringComparison.Ordinal)) is { } blueprint
+            && BlueprintMath.IsMet(blueprint, stones, result.Reactions))
+        {
+            long coins = ledger.Where(e => string.Equals(e.RewardType, "Coins", StringComparison.Ordinal)).Sum(e => e.Amount);
+            long coinBonus = coins * blueprint.CoinsBonusBasisPoints / StokeMath.BasisPoints;
+            if (coinBonus > 0)
+            {
+                ledger = [.. ledger, new RewardLedgerEntry($"{runId}:blueprint", "Coins", coinBonus, "Blueprint", blueprint.Id, blueprint.Id, true)];
+            }
+
+            if (blueprint.Gems > 0)
+            {
+                ledger = [.. ledger, new RewardLedgerEntry($"{runId}:blueprint-gem", "Gems", blueprint.Gems, "Blueprint", blueprint.Id, blueprint.Id, true)];
+            }
+
+            completedBlueprint = blueprint.Id;
+            blueprintSparks = blueprint.Sparks;
+            blueprintHeat = blueprint.Heat;
+        }
+
         var totals = WalletMath.Sum(ledger.Select(e => new RewardAmount(e.RewardType, e.Amount)));
         var timeline = TimelineBuilder.Build(stones, ledger, result.Mysteries, result.PaidCombos, result.Reactions, config.Animation, toppleProgress, battle.Battle);
         bool isQualifying = stones.Count >= config.Sequence.MinimumQualifyingLength;
@@ -109,6 +161,9 @@ public static class ToppleResolver
         {
             Progress = toppleProgress,
             Battle = battle.Battle,
+            CompletedBlueprintId = completedBlueprint,
+            BlueprintSparkDelta = blueprintSparks,
+            BlueprintHeatDelta = blueprintHeat,
         };
     }
 
@@ -471,7 +526,31 @@ public static class ToppleCommit
         newState = Economy.RecordApplied(newState, Economy.ForTopple(outcome.Totals, outcome.RunId), idempotencyKey, now);
 
         newState = outcome.Progress is { } progress ? ApplyProgress(newState, progress) : newState;
+        newState = ApplyBlueprint(newState, outcome);
         return new ToppleCommitResult(outcome.Battle is { } battle ? ApplyBattle(newState, battle, outcome.RunId, now) : newState, run);
+    }
+
+    /// <summary>
+    /// The chosen Blueprint ends with the run. A completed card records its id and adds its Sparks and Heat in the same
+    /// state as the wallet, so the grant is committed exactly once with the run.
+    /// </summary>
+    private static PlayerState ApplyBlueprint(PlayerState state, ToppleOutcome outcome)
+    {
+        if (state.Stoke is not { } stoke)
+        {
+            return state;
+        }
+
+        return state with
+        {
+            Stoke = stoke with
+            {
+                BlueprintChosen = null,
+                BlueprintCompleted = outcome.CompletedBlueprintId ?? stoke.BlueprintCompleted,
+                Sparks = Math.Clamp(stoke.Sparks + outcome.BlueprintSparkDelta, 0, 99),
+                Heat = Math.Clamp(stoke.Heat + outcome.BlueprintHeatDelta, 0, 10),
+            },
+        };
     }
 
     /// <summary>
