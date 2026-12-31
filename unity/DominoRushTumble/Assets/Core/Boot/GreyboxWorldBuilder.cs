@@ -915,8 +915,11 @@ namespace DominoRush.Core.Boot
             Part(ruin, PrimitiveType.Cylinder, "PebbleA", new Vector3(1.25f, 0.16f, 0.78f), new Vector3(0.36f, 0.14f, 0.32f), p.stone);
             Part(ruin, PrimitiveType.Cube, "ToolBox", new Vector3(-1.05f, 0.32f, -0.55f), new Vector3(0.46f, 0.36f, 0.36f), ruinAccent, new Vector3(0f, -18f, 0f));
 
-            float height;
-            if (worldIndex == 1)
+            float height = worldIndex >= 1 ? BuildModelLandmark(root, id, view, stepCount, worldIndex, index) : -1f;
+            if (height > 0f)
+            {
+            }
+            else if (worldIndex == 1)
             {
                 height = BuildCandyLandmark(root, id, p, view, stepCount, -1);
             }
@@ -1628,7 +1631,7 @@ namespace DominoRush.Core.Boot
         }
 
         // Valley landmarks as models: construction stages A-C, then the finished building. One stage shows at a time.
-        private static float BuildModelLandmark(Transform root, string id, LandmarkView view, int stepCount)
+        private static float BuildModelLandmark(Transform root, string id, LandmarkView view, int stepCount, int worldIndex = 0, int index = 0)
         {
             string main; string side; float height;
             switch (id)
@@ -1639,6 +1642,19 @@ namespace DominoRush.Core.Boot
                 case "town-gate": main = "building_tower_A_red"; side = "flag_red"; height = 3.8f; break;
                 case "orchard": main = "trees_A_large"; side = "building_well_red"; height = 2.6f; break;
                 default: main = "building_home_B_red"; side = "barrel"; height = 2.6f; break;
+            }
+
+            if (worldIndex > 0)
+            {
+                // Later worlds: each plot gets a different building, in that world's roof colour.
+                var kinds = new[] { "market", "tavern", "church", "tower_A", "castle", "blacksmith", "lumbermill", "home_A", "windmill", "watermill", "home_B", "well" };
+                var heights = new[] { 2.4f, 2.8f, 3.4f, 3.8f, 3.6f, 2.5f, 2.6f, 2.5f, 3.6f, 2.7f, 2.6f, 1.6f };
+                var colours = new[] { "red", "yellow", "blue", "green", "yellow", "blue" };
+                var props = new[] { "barrel", "crate_A_big", "sack", "flag_red", "wheelbarrow", "resource_lumber" };
+                var k = (index + worldIndex * 5) % kinds.Length;
+                main = "building_" + kinds[k] + "_" + colours[worldIndex % colours.Length];
+                side = props[(index + worldIndex) % props.Length];
+                height = heights[k];
             }
 
             if (Resources.Load<GameObject>("KayKit/" + main) == null || !GreyboxGame.RealisticLook) return -1f;
