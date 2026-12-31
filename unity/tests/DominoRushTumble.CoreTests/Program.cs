@@ -165,6 +165,23 @@ internal static class Program
             var guard = CountOutcomes(config, LaneIds.Guard, 250, 20);
             Check(fortune[TumbleOutcomes.Relic] < relics[TumbleOutcomes.Relic], "Relics lane yields more relic cards than Fortune");
             Check(fortune[TumbleOutcomes.Shield] < guard[TumbleOutcomes.Shield], "Guard lane yields more shields than Fortune");
+
+            // The HUD promises "big win next push" even when the visible-progress window ends on the same push.
+            foreach (var lane in config.lanes)
+            {
+                var rng = new SeededRng(7u);
+                for (var i = 0; i < 500; i++)
+                {
+                    var state = new TumbleResolverState
+                    {
+                        totalPushes = 50, everRaid = true, everShield = true,
+                        pushesSinceMeaningful = config.pity.meaningfulWithinPushes - 1,
+                        pushesSinceBigMoment = config.pity.bigMomentWithinPushes - 1,
+                    };
+                    var outcome = TumbleOutcomeResolver.Resolve(config, lane.id, state, rng, 0, i % 2 == 0);
+                    Check(TumbleOutcomes.IsBigMoment(outcome) && TumbleOutcomes.IsMeaningful(outcome), lane.id + " keeps the big win promise, got " + outcome);
+                }
+            }
         });
 
         Test("TIMELINE-UNITY-01 every outcome produces an ordered timeline with chain and settled", () =>
