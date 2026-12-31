@@ -71,6 +71,8 @@ async function main() {
 
   await send('Runtime.enable');
   await send('Page.enable');
+  // CI runners have system animations off, which makes the page skip the replay this test watches.
+  await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] });
   await sleep(2000);
 
   const expression = `(async () => {
