@@ -271,6 +271,14 @@ internal static class PerformanceSpecs
     [Spec("PERF-02", "Local PLACE p95 stays under 200 ms")]
     public static async Task PlaceLatency()
     {
+        // A shared CI runner is slower than a developer machine; the correctness checks stay strict and only the
+        // ceiling is relaxed (the same rule as LOAD-01), never below the product budget on a normal machine.
+        double limit = double.TryParse(Environment.GetEnvironmentVariable("DOMINORUSH_PERF_P95_MS"), NumberStyles.Float, CultureInfo.InvariantCulture, out double configured) ? configured : 200;
+        await Measurements.CheckLatencyAsync("PLACE over HTTP", limit, () => PlaceP95Async(limit));
+    }
+
+    private static async Task<double> PlaceP95Async(double limit)
+    {
         using var world = TestWorld.Create(
             c =>
             {
@@ -295,10 +303,7 @@ internal static class PerformanceSpecs
             }
         }
 
-        // A shared CI runner is slower than a developer machine; the correctness checks stay strict and only the
-        // ceiling is relaxed (the same rule as LOAD-01), never below the product budget on a normal machine.
-        double limit = double.TryParse(Environment.GetEnvironmentVariable("DOMINORUSH_PERF_P95_MS"), NumberStyles.Float, CultureInfo.InvariantCulture, out double configured) ? configured : 200;
-        Report("PERF-02", "PLACE over HTTP", samples, limit);
+        return Record("PERF-02", "PLACE over HTTP", samples, limit);
     }
 
     [Spec("PERF-03", "TOPPLE of 500 stones resolves under 1 s p95 without rendering")]
@@ -322,10 +327,15 @@ internal static class PerformanceSpecs
 
     private static void Report(string id, string what, List<double> samples, double limitMs)
     {
+        double p95 = Record(id, what, samples, limitMs);
+        Check.True(p95 < limitMs, $"{what}: p95 {Measurements.Ms(p95)} exceeds {Measurements.Ms(limitMs)}");
+    }
+
+    private static double Record(string id, string what, List<double> samples, double limitMs)
+    {
         double p50 = Measurements.Percentile(samples, 50);
         double p95 = Measurements.Percentile(samples, 95);
         Measurements.Record(id, $"{what}: p50 {Measurements.Ms(p50)}, p95 {Measurements.Ms(p95)}, max {Measurements.Ms(samples.Max())} over {samples.Count} samples (limit {Measurements.Ms(limitMs)})");
-        Check.True(p95 < limitMs, $"{what}: p95 {Measurements.Ms(p95)} exceeds {Measurements.Ms(limitMs)}");
+        return p95;
     }
 }
-

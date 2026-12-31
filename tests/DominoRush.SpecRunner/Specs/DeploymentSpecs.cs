@@ -17,13 +17,14 @@ namespace DominoRush.SpecRunner;
 /// <summary>
 /// Phase 6 release mechanics (docs/deployment.md, ADR-0012): the health endpoint, release packages, install, upgrade,
 /// automatic and manual rollback, start and stop. The DEP specs run the real scripts with Windows PowerShell 5.1 and
-/// real server processes on loopback port 5091 (5093 for the foreign server of DEP-04), in temporary directories, and
+/// real server processes on two free loopback ports (the second for the foreign server of DEP-04), so two runs on one PC do not collide, in temporary directories, and
 /// stop everything they start.
 /// </summary>
 internal static class DeploymentSpecs
 {
-    public const int Port = 5091;
-    public const int ForeignPort = 5093;
+    private static readonly int[] Ports = FreePorts(2);
+    private static int Port => Ports[0];
+    private static int ForeignPort => Ports[1];
 
     private static readonly string[] SecurityHeaderNames =
     [
@@ -100,7 +101,7 @@ internal static class DeploymentSpecs
         };
         foreach (var (what, candidate, extra, reason) in refusals)
         {
-            using var deployment = new Deployment();
+            using var deployment = new Deployment(Port);
             var run = deployment.Install(candidate, extra);
             ExpectFailure(run, reason, what);
             Check.True(run.Output.Contains("package refused", StringComparison.Ordinal), $"{what}: refused as a package: {run.Output}");
@@ -112,7 +113,7 @@ internal static class DeploymentSpecs
     public static async Task FreshInstall()
     {
         var package = ReleaseFixture.Prebuilt;
-        await using var deployment = new Deployment();
+        await using var deployment = new Deployment(Port);
         ExpectSuccess(deployment.Install(package.Zip, "-ExpectedManifestSha256", package.ManifestSha256), "first install");
         Check.Equal(package.Version, (await deployment.HealthAsync())["version"]!.GetValue<string>(), "health reports the package version");
 
@@ -147,11 +148,18 @@ internal static class DeploymentSpecs
         Check.Empty(PackageProblems(Path.Combine(deployment.Root, "versions", package.Version)), "the installed version matches its manifest");
 
         var boot = await deployment.BootstrapAsync();
-        long coins = WalletTotal(boot);
         Check.Equal(6L, await deployment.PlaceAsync(5), "five PLACEs over HTTP");
         var topple = await deployment.ToppleAsync();
         Check.Equal(7L, topple["revision"]!.GetValue<long>(), "TOPPLE over HTTP");
-        Check.True(WalletTotal(await deployment.BootstrapAsync()) > coins, "the TOPPLE granted its rewards");
+
+        // A random hand of utility stones (Bomb, Shield, Key) rightly pays nothing, so the ledger says what is due.
+        var paid = Amounts(topple["ledgerSummary"]!["totals"]!);
+        var before = Amounts(boot["wallet"]!);
+        foreach (var (type, amount) in Amounts((await deployment.BootstrapAsync())["wallet"]!))
+        {
+            Check.Equal(before.GetValueOrDefault(type) + paid.GetValueOrDefault(type), amount, $"the TOPPLE granted exactly its {type}");
+        }
+
         Check.Equal(topple["outcomeHash"]!.GetValue<string>(), (await deployment.GetJsonAsync("/api/v1/topples/" + topple["runId"]!.GetValue<string>()))["outcomeHash"]!.GetValue<string>(), "replay");
 
         int pid = record["pid"]!.GetValue<int>();
@@ -184,7 +192,7 @@ internal static class DeploymentSpecs
 
         var package = ReleaseFixture.Prebuilt;
         var broken = ReleaseFixture.Broken;
-        await using var deployment = new Deployment();
+        await using var deployment = new Deployment(Port);
         ExpectSuccess(deployment.Install(package.Zip), "install");
         Check.Equal(4L, await deployment.PlaceAsync(3), "three PLACEs");
         string data = DataSnapshot(deployment.Data);
@@ -221,7 +229,7 @@ internal static class DeploymentSpecs
         using var probe = Deployment.Client(ForeignPort);
         await WaitUntilHealthyAsync(probe, foreign, "the foreign server");
 
-        await using var deployment = new Deployment();
+        await using var deployment = new Deployment(Port);
         Directory.CreateDirectory(deployment.Root);
         string ownApp = Path.Combine(deployment.Root, "versions", "9.9.9", "app", "DominoRush.Server.dll");
         foreach (var (what, process, app) in new[]
@@ -263,7 +271,7 @@ internal static class DeploymentSpecs
     {
         var older = ReleaseFixture.Prebuilt;
         var newer = (await ReleaseFixture.Published).Package;
-        await using var deployment = new Deployment();
+        await using var deployment = new Deployment(Port);
         ExpectSuccess(deployment.Install(older.Zip), "install");
         Check.Equal(4L, await deployment.PlaceAsync(3), "three PLACEs");
         string stones = StoneIds(await deployment.BootstrapAsync());
@@ -355,21 +363,21 @@ internal static class DeploymentSpecs
             string zip = Scripts.Value(output, "Package zip");
             string version = Scripts.Value(output, "Version");
 
-            await using var foreign = new Deployment();
+            await using var foreign = new Deployment(Port);
             ExpectFailure(
                 foreign.Install(zip, "-ExpectedPublisherThumbprint", impostor.Thumbprint),
                 "not signed by the expected publisher",
                 "another publisher's signature");
             foreign.ExpectNothingInstalled("another publisher's signature");
 
-            await using var unsigned = new Deployment();
+            await using var unsigned = new Deployment(Port);
             ExpectFailure(
                 unsigned.Install(ReleaseFixture.Prebuilt.Zip, "-ExpectedPublisherThumbprint", publisher.Thumbprint),
                 "not signed by the expected publisher",
                 "an unsigned package");
             unsigned.ExpectNothingInstalled("an unsigned package");
 
-            await using var accepted = new Deployment();
+            await using var accepted = new Deployment(Port);
             ExpectSuccess(accepted.Install(zip, "-ExpectedPublisherThumbprint", publisher.Thumbprint), "the expected publisher");
             Check.Equal(version, (await accepted.HealthAsync())["version"]!.GetValue<string>(), "health reports the installed version");
             ExpectSuccess(accepted.Stop(), "stop");
@@ -585,7 +593,16 @@ internal static class DeploymentSpecs
             .Select(f => Path.GetRelativePath(directory, f).Replace('\\', '/') + " " + Sha256(f))
             .Order(StringComparer.Ordinal));
 
-    private static long WalletTotal(JsonObject bootstrap) => bootstrap["wallet"]!.AsArray().Sum(w => w!["amount"]!.GetValue<long>());
+    private static int[] FreePorts(int count)
+    {
+        var listeners = Enumerable.Range(0, count).Select(_ => new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0)).ToList();
+        listeners.ForEach(l => l.Start());
+        int[] ports = [.. listeners.Select(l => ((System.Net.IPEndPoint)l.LocalEndpoint).Port)];
+        listeners.ForEach(l => l.Stop());
+        return ports;
+    }
+
+    private static Dictionary<string, long> Amounts(JsonNode rewards) => rewards.AsArray().ToDictionary(r => r!["rewardType"]!.GetValue<string>(), r => r!["amount"]!.GetValue<long>());
 
     private static string StoneIds(JsonObject bootstrap) =>
         string.Join(",", bootstrap["activeSequence"]!["stones"]!.AsArray().Select(s => s!["instanceId"]!.GetValue<string>()));
@@ -932,7 +949,7 @@ internal sealed class Deployment : IDisposable, IAsyncDisposable
 {
     private readonly string _directory;
 
-    public Deployment(int port = DeploymentSpecs.Port)
+    public Deployment(int port)
     {
         _directory = Path.Combine(Path.GetTempPath(), "DominoRushSpecs", "deploy-" + Guid.NewGuid().ToString("N"));
         Root = Path.Combine(_directory, "root");

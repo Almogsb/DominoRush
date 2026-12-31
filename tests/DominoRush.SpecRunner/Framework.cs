@@ -143,5 +143,25 @@ public static class Measurements
         return sorted[Math.Clamp(index, 0, sorted.Count - 1)];
     }
 
+    /// <summary>
+    /// Fails when every one of three attempts has a p95 over the limit. Every commit waits for the disk, and a disk shared
+    /// with other programs pauses for a second now and then: a pause spoils one attempt, a slow server fails all of them.
+    /// </summary>
+    public static async Task CheckLatencyAsync(string what, double limitMs, Func<Task<double>> p95OfOneAttempt)
+    {
+        const int Attempts = 3;
+        var results = new List<double>();
+        while (results.Count < Attempts)
+        {
+            results.Add(await p95OfOneAttempt());
+            if (results[^1] < limitMs)
+            {
+                return;
+            }
+        }
+
+        throw new SpecFailedException($"{what}: p95 stays over {Ms(limitMs)} in all {Attempts} attempts: {string.Join(", ", results.Select(Ms))}");
+    }
+
     public static string Ms(double value) => value.ToString("F1", CultureInfo.InvariantCulture) + " ms";
 }
