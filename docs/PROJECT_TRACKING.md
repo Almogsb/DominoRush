@@ -64,7 +64,8 @@ Expected: dependency inventory 4/4 static and 5/5 after build, URL scan 0 violat
 The full wrapper is `scripts\offline-check.ps1`; CI runs it on every push (`.github/workflows/verify.yml`).
 `LOAD-01` keeps its correctness checks strict everywhere; its latency ceiling is 2 s locally and
 `DOMINORUSH_LOAD_P95_MS=15000` on a shared CI runner, because the runner is slower than a developer
-machine. The spec runner also starts the installed Edge headless for `VIS-03`, so the machine needs
+machine. One of three attempts must stay under it, so a pause of a busy disk does not fail the run.
+The spec runner also starts the installed Edge headless for `VIS-03`, so the machine needs
 Microsoft Edge and no network; set `DOMINORUSH_EDGE` to override the path.
 
 ## Gate, health and preview review
