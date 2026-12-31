@@ -30,16 +30,16 @@ namespace DominoRush.Core.UI
 
         private static readonly string[] RoccoTips =
         {
-            "Pick the lane that matches what you need: Fortune for coins, Relics for cards, Guard for shields.",
-            "Every Push adds a segment to the Charge meter. At 5/5 your next Push is a Charged Push.",
-            "A big moment is never more than 8 pushes away - the next-goal bar always shows the countdown.",
-            "Spend coins on the cheapest glowing landmark first - each upgrade also levels you up.",
-            "Relic cards fill album sets. Duplicates turn into Dust that crafts missing cards automatically.",
-            "Shields block one incoming wrecks or raid. You can hold two - Guard helps top up.",
-            "Raid and Wreck tokens let you choose one of three labeled Sparring rivals.",
-            "If you get hit, a Revenge bonus adds 20% to your next raid on that rival for 12 hours.",
-            "Daily quests refresh at midnight UTC and the weekly quest pays 25 pushes for big rewards.",
-            "If you are in a hurry, tap SKIP after the chain starts - the result is already locked in.",
+            "Fortune is for coins, Relics for cards, Guard for shields.",
+            "Fill all five pips and your next push is a charged one!",
+            "A big win is never more than 8 pushes away.",
+            "Build the cheapest landmark first. Every upgrade levels you up.",
+            "Duplicate cards become dust, and dust makes missing cards.",
+            "A shield blocks one raid or wreck. You can hold two.",
+            "When you find a raid, you choose which rival to visit.",
+            "Got hit? Raid them back within 12 hours for 20% more.",
+            "New quests arrive every day at midnight UTC.",
+            "In a hurry? Tap Skip. The result is already decided.",
         };
 
         public static string CardName(int globalIndex)
@@ -68,27 +68,13 @@ namespace DominoRush.Core.UI
 
         public static int TipCount => RoccoTips.Length;
 
-        public static string ShopBadge(string skuId)
-        {
-            switch (skuId)
-            {
-                case "starter-pack": return "ONE TIME - BEST START";
-                case "coins-4000": return "MOST COINS";
-                case "pass-premium": return "30 TIERS + CARDS";
-                case "rocco-skin": return "COSMETIC";
-                case "kingdom-frame": return "COSMETIC";
-                case "push-refill": return "PLAY MORE TODAY";
-                default: return string.Empty;
-            }
-        }
-
         public static string RoccoLineForState(bool charged, bool noPushes, bool landmarkAffordable, bool questReady, bool hasToken)
         {
-            if (hasToken) return "Raid token ready! Pick a Sparring rival - or push and I'll pick the highlighted one.";
-            if (charged) return "The chain is glowing gold - push now for a Charged Push!";
-            if (noPushes) return "Out of pushes. They recharge every 20 minutes, or check Quests for a boost.";
-            if (questReady) return "A quest is ready to claim - tap QUESTS on the rail for your reward!";
-            if (landmarkAffordable) return "You have enough coins for a landmark - tap a glowing building to upgrade it!";
+            if (hasToken) return "Raid ready! Pick a rival, or push and I'll choose.";
+            if (charged) return "Fully charged! This push is a big one.";
+            if (noPushes) return "Out of pushes. A new one arrives every 20 minutes.";
+            if (questReady) return "A quest is done! Tap Quests to collect.";
+            if (landmarkAffordable) return "You can build! Tap a landmark with a coin price.";
             return string.Empty;
         }
     }

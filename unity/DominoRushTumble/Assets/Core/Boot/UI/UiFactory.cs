@@ -2,8 +2,8 @@ using System;
 using System.Collections.Generic;
 using DominoRush.Core.Accessibility;
 using UnityEngine;
-using UnityEngine.EventSystems;
 using TMPro;
+using UnityEngine.EventSystems;
 using UnityEngine.TextCore.LowLevel;
 using UnityEngine.UI;
 using Text = DominoRush.Core.UI.UiLabel;
@@ -22,8 +22,11 @@ namespace DominoRush.Core.UI
             if (loaded) return;
             loaded = true;
             legacy = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            display = Resources.Load<Font>("Fonts/LilitaOne-Regular");
-            body = Resources.Load<Font>("Fonts/Sniglet-Regular"); // ExtraBold clogs at body sizes on phones
+            // One geometric sans for the whole game; the earlier rounded pair stays as the fallback.
+            display = Resources.Load<Font>("Fonts/Poppins-SemiBold");
+            body = Resources.Load<Font>("Fonts/Poppins-Medium");
+            if (display == null) display = Resources.Load<Font>("Fonts/LilitaOne-Regular");
+            if (body == null) body = Resources.Load<Font>("Fonts/Sniglet-Regular"); // ExtraBold clogs at body sizes on phones
             if (body == null) body = Resources.Load<Font>("Fonts/Sniglet-ExtraBold");
             if (display == null) display = legacy;
             if (body == null) body = legacy;
@@ -59,6 +62,7 @@ namespace DominoRush.Core.UI
                 {
                     asset.material.shader = fallback.material.shader; // the one TMP shader guaranteed to be in a player build
                     asset.fallbackFontAssetTable = new List<TMP_FontAsset> { fallback };
+                    if (font == display) asset.material.SetFloat("_FaceDilate", 0.14f); // a touch heavier: titles and buttons carry the hierarchy
                 }
             }
 
@@ -77,11 +81,11 @@ namespace DominoRush.Core.UI
             if (shadow)
             {
                 material.EnableKeyword("UNDERLAY_ON");
-                material.SetColor("_UnderlayColor", new Color(0.10f, 0.05f, 0.14f, 0.7f));
+                material.SetColor("_UnderlayColor", new Color(0.09f, 0.08f, 0.23f, 0.8f));
                 material.SetFloat("_UnderlayOffsetX", 0f);
                 material.SetFloat("_UnderlayOffsetY", -0.5f);
-                material.SetFloat("_UnderlayDilate", 0.15f);
-                material.SetFloat("_UnderlaySoftness", 0.12f);
+                material.SetFloat("_UnderlayDilate", 0.4f);
+                material.SetFloat("_UnderlaySoftness", 0.4f);
             }
 
             if (outline)
@@ -126,8 +130,6 @@ namespace DominoRush.Core.UI
             return font != null && font == display && display != legacy;
         }
     }
-
-    public enum PanelStyle { Parchment, Velvet, Gold }
 
     public sealed class UiFactory
     {
@@ -197,14 +199,21 @@ namespace DominoRush.Core.UI
             rect.pivot = pivot;
         }
 
-        public static void AddShadow(Image image, float alpha = 0.32f, float y = -5f)
+        private static bool Hc => AccessibilitySettings.HighContrast;
+
+        public static Sprite Rounded(int radius)
         {
-            if (image == null) return;
-            var shadow = image.gameObject.GetComponent<Shadow>();
-            if (shadow == null) shadow = image.gameObject.AddComponent<Shadow>();
-            shadow.effectColor = new Color(0.08f, 0.04f, 0.16f, alpha);
-            shadow.effectDistance = new Vector2(0f, y);
-            shadow.useGraphicAlpha = true;
+            var size = Mathf.Max(96, radius * 2 + 8);
+            return ProceduralTextures.RoundedRect(radius, size, size);
+        }
+
+        // Pins a rect to one point of its parent.
+        public static void Pin(RectTransform rect, float ax, float ay, float x, float y, float width, float height)
+        {
+            var a = new Vector2(ax, ay);
+            Anchor(rect, a, a, a);
+            rect.sizeDelta = new Vector2(width, height);
+            rect.anchoredPosition = new Vector2(x, y);
         }
 
         public static Image AddOverlay(Transform parent, string name, Sprite sprite, Color color)
@@ -213,7 +222,7 @@ namespace DominoRush.Core.UI
             Stretch(rect);
             var image = rect.gameObject.AddComponent<Image>();
             image.sprite = sprite;
-            image.type = Image.Type.Sliced;
+            image.type = sprite != null && sprite.border.sqrMagnitude > 0f ? Image.Type.Sliced : Image.Type.Simple;
             image.color = color;
             image.raycastTarget = false;
             return image;
@@ -221,231 +230,58 @@ namespace DominoRush.Core.UI
 
         public static Image Panel(Transform parent, string name, Color color, int radius = 28)
         {
-            var rect = CreateRect(name, parent);
-            var image = rect.gameObject.AddComponent<Image>();
-            image.sprite = ProceduralTextures.RoundedRect(radius);
-            image.type = Image.Type.Sliced;
-            image.color = color;
+            var image = AddOverlay(parent, name, Rounded(radius), color);
             image.raycastTarget = true;
             return image;
         }
 
-        // Semantic skin-first panel. Returns the root Image (use its transform as the container).
-        public static Image SkinPanel(Transform parent, string name, PanelStyle style, bool raycast = true)
+        // The one surface everything is built from: soft shadow, optional darker lip under it, then the face.
+        // Returns the face; its parent is the root to position and to put content on.
+        public static Image Surface(Transform parent, string name, int radius, Color fill, float shadow = 0.12f, float depth = 0f, Color? lip = null)
         {
-            var spriteName = style == PanelStyle.Velvet ? "panel_velvet" : style == PanelStyle.Gold ? "panel_gold" : "panel_parchment";
-            var sprite = UiSkin.Get(spriteName);
-            if (sprite != null && !AccessibilitySettings.HighContrast)
+            var root = CreateRect(name, parent);
+            if (shadow > 0f && !Hc)
             {
-                var rect = CreateRect(name, parent);
-                var image = rect.gameObject.AddComponent<Image>();
-                image.sprite = sprite;
-                image.type = Image.Type.Sliced;
-                image.color = Color.white;
-                image.raycastTarget = raycast;
-                AddShadow(image, 0.40f, -10f);
-                return image;
+                const int blur = 20;
+                var soft = AddOverlay(root, "Shadow", ProceduralTextures.SoftShadow(radius, blur), new Color(UiTheme.Ink.r, UiTheme.Ink.g, UiTheme.Ink.b, shadow));
+                soft.rectTransform.offsetMin = new Vector2(-blur, -blur - 10f);
+                soft.rectTransform.offsetMax = new Vector2(blur, blur - 10f);
             }
 
-            var fill = style == PanelStyle.Velvet
-                ? GlassPanel(parent, name, 36, null, null)
-                : FramedPanel(parent, name, style == PanelStyle.Gold ? UiTheme.PanelAlt : UiTheme.Panel, UiTheme.PanelFrame, 34, 4);
-            return (Image)fill.transform.parent.GetComponent<Image>();
+            if (Hc)
+            {
+                AddOverlay(root, "Lip", Rounded(radius), depth > 0f ? UiTheme.Frame : UiTheme.CardBorder);
+                var hcFace = AddOverlay(root, "Fill", Rounded(Mathf.Max(4, radius - 3)), fill);
+                hcFace.rectTransform.offsetMin = new Vector2(3f, 3f);
+                hcFace.rectTransform.offsetMax = new Vector2(-3f, -3f);
+                return hcFace;
+            }
+
+            if (depth > 0f) AddOverlay(root, "Lip", Rounded(radius), lip ?? UiTheme.Lip(fill));
+            var face = AddOverlay(root, "Fill", Rounded(radius), fill);
+            face.rectTransform.offsetMin = new Vector2(0f, depth);
+            return face;
         }
 
-        public static Image FramedPanel(Transform parent, string name, Color fill, Color frame, int radius = 30, int border = 6)
+        public static Image Card(Transform parent, string name, int radius = 32)
         {
-            var hc = AccessibilitySettings.HighContrast;
-            if (!hc && UiSkin.Has("panel_parchment"))
-            {
-                var skinRoot = SkinPanel(parent, name, PanelStyle.Parchment);
-                skinRoot.name = name;
-                var skinFillRect = CreateRect("Fill", skinRoot.transform);
-                Stretch(skinFillRect);
-                var skinInner = skinFillRect.gameObject.AddComponent<Image>();
-                skinInner.sprite = ProceduralTextures.RoundedRect(radius);
-                skinInner.type = Image.Type.Sliced;
-                skinInner.color = new Color(1f, 1f, 1f, 0.001f);
-                skinInner.raycastTarget = false;
-                return skinInner;
-            }
-
-            var outlineColor = hc ? new Color(1f, 0.95f, 0.2f, 1f) : (Color)new Color32(0x2A, 0x14, 0x30, 0xFF);
-            var outer = Panel(parent, name, outlineColor, radius);
-            AddShadow(outer, 0.44f, -8f);
-            var outlineW = hc ? 3f : 4f;
-            var frameW = hc ? 3f : Mathf.Clamp(4f + border, 6f, 10f);
-            var frameRadius = Mathf.Max(4, radius - (int)outlineW);
-            var frameRect = CreateRect("Frame", outer.transform);
-            Stretch(frameRect);
-            frameRect.offsetMin = new Vector2(outlineW, outlineW);
-            frameRect.offsetMax = new Vector2(-outlineW, -outlineW);
-            var frameImage = frameRect.gameObject.AddComponent<Image>();
-            frameImage.sprite = ProceduralTextures.RoundedRect(frameRadius);
-            frameImage.type = Image.Type.Sliced;
-            frameImage.color = frame;
-            frameImage.raycastTarget = false;
-            if (!hc)
-            {
-                AddOverlay(frameRect, "FrameShade", ProceduralTextures.RoundedShade(frameRadius), new Color(0.28f, 0.14f, 0.02f, 0.40f));
-                AddOverlay(frameRect, "FrameHi", ProceduralTextures.RoundedHighlight(frameRadius), new Color(1f, 1f, 1f, 0.46f));
-            }
-
-            var inset = outlineW + frameW;
-            var innerRadius = Mathf.Max(4, radius - (int)inset);
-            var fillRect2 = CreateRect("Fill", outer.transform);
-            Stretch(fillRect2);
-            fillRect2.offsetMin = new Vector2(inset, inset);
-            fillRect2.offsetMax = new Vector2(-inset, -inset);
-            var inner2 = fillRect2.gameObject.AddComponent<Image>();
-            inner2.sprite = ProceduralTextures.RoundedRect(innerRadius);
-            inner2.type = Image.Type.Sliced;
-            inner2.color = fill;
-            inner2.raycastTarget = false;
-            if (!hc)
-            {
-                AddOverlay(fillRect2, "InnerShade", ProceduralTextures.InnerShadow(innerRadius), new Color(0.30f, 0.17f, 0.06f, 0.22f));
-                AddOverlay(fillRect2, "InnerHi", ProceduralTextures.RoundedHighlight(innerRadius), new Color(1f, 1f, 1f, 0.22f));
-            }
-
-            return inner2;
+            return Surface(parent, name, radius, UiTheme.Card, 0.09f);
         }
 
-        public static Image GlassPanel(Transform parent, string name, int radius, Color? tint = null, Color? stroke = null)
+        // Deep colour card for the one thing that matters most on a sheet, with a quiet domino-pip motif.
+        public static Image HeroSurface(Transform parent, string name, Color color, int radius = 40)
         {
-            var hc = AccessibilitySettings.HighContrast;
-            if (!hc && UiSkin.Has("panel_velvet"))
+            if (Hc) return Surface(parent, name, radius, UiTheme.Card, 0f);
+            var face = Surface(parent, name, radius, color, 0.20f);
+            AddOverlay(face.transform, "Light", ProceduralTextures.RoundedHighlight(radius), new Color(1f, 1f, 1f, 0.10f));
+            AddOverlay(face.transform, "Deep", ProceduralTextures.RoundedShade(radius), new Color(UiTheme.Ink.r, UiTheme.Ink.g, UiTheme.Ink.b, 0.30f));
+            for (var i = 0; i < 3; i++)
             {
-                var vSkinRoot = SkinPanel(parent, name, PanelStyle.Velvet);
-                vSkinRoot.name = name;
-                var vSkinFillRect = CreateRect("Fill", vSkinRoot.transform);
-                Stretch(vSkinFillRect);
-                var vSkinInner = vSkinFillRect.gameObject.AddComponent<Image>();
-                vSkinInner.sprite = ProceduralTextures.RoundedRect(radius);
-                vSkinInner.type = Image.Type.Sliced;
-                vSkinInner.color = new Color(1f, 1f, 1f, 0.001f);
-                vSkinInner.raycastTarget = false;
-                return vSkinInner;
+                var pip = AddOverlay(face.transform, "Pip" + i, ProceduralTextures.Circle(), new Color(1f, 1f, 1f, 0.07f));
+                Pin(pip.rectTransform, 1f, 0.5f, -30f - i * 44f, 42f - i * 42f, 40f, 40f);
             }
 
-            var outlineColor = hc ? new Color(1f, 0.95f, 0.2f, 1f) : (Color)new Color32(0x19, 0x0B, 0x36, 0xFF);
-            var outer = Panel(parent, name, outlineColor, radius);
-            AddShadow(outer, 0.44f, -6f);
-            var rimRect = CreateRect("Rim", outer.transform);
-            Stretch(rimRect);
-            rimRect.offsetMin = new Vector2(3f, 3f);
-            rimRect.offsetMax = new Vector2(-3f, -3f);
-            var rim = rimRect.gameObject.AddComponent<Image>();
-            rim.sprite = ProceduralTextures.RoundedRect(Mathf.Max(4, radius - 3));
-            rim.type = Image.Type.Sliced;
-            rim.color = stroke ?? UiTheme.GlassStroke;
-            rim.raycastTarget = false;
-            var fillRect = CreateRect("Fill", outer.transform);
-            Stretch(fillRect);
-            fillRect.offsetMin = new Vector2(6f, 6f);
-            fillRect.offsetMax = new Vector2(-6f, -6f);
-            var innerRadius = Mathf.Max(4, radius - 6);
-            var inner = fillRect.gameObject.AddComponent<Image>();
-            inner.sprite = ProceduralTextures.RoundedRect(innerRadius);
-            inner.type = Image.Type.Sliced;
-            inner.color = tint ?? UiTheme.Glass;
-            inner.raycastTarget = false;
-            AddOverlay(fillRect, "Shade", ProceduralTextures.RoundedShade(innerRadius), new Color(0f, 0f, 0f, hc ? 0f : 0.32f));
-            AddOverlay(fillRect, "Gloss", ProceduralTextures.GlossArc(innerRadius), new Color(1f, 1f, 1f, hc ? 0f : 0.14f));
-            return inner;
-        }
-
-        public static Image Card(Transform parent, string name, int radius = 24, Color? fill = null, Color? border = null)
-        {
-            var hc = AccessibilitySettings.HighContrast;
-            if (!hc && !UiTheme.OnDark && UiSkin.Has("card") && (fill == null || (Mathf.Abs(fill.Value.r - UiTheme.Card.r) < 0.02f && Mathf.Abs(fill.Value.g - UiTheme.Card.g) < 0.02f && Mathf.Abs(fill.Value.b - UiTheme.Card.b) < 0.02f))) // red alone also matched orange and gold fills
-            {
-                var cardSkinRoot = CreateRect(name, parent);
-                var cardSkinRootImage = cardSkinRoot.gameObject.AddComponent<Image>();
-                cardSkinRootImage.sprite = UiSkin.Get("card");
-                cardSkinRootImage.type = Image.Type.Sliced;
-                cardSkinRootImage.color = Color.white;
-                cardSkinRootImage.raycastTarget = false;
-                AddShadow(cardSkinRootImage, 0.26f, -6f);
-                var cardSkinFillRect = CreateRect("Fill", cardSkinRoot);
-                Stretch(cardSkinFillRect);
-                var cardSkinInner = cardSkinFillRect.gameObject.AddComponent<Image>();
-                cardSkinInner.sprite = ProceduralTextures.RoundedRect(radius);
-                cardSkinInner.type = Image.Type.Sliced;
-                cardSkinInner.color = new Color(1f, 1f, 1f, 0.001f);
-                cardSkinInner.raycastTarget = false;
-                return cardSkinInner;
-            }
-
-            var outer = Panel(parent, name, border ?? UiTheme.CardBorder, radius);
-            AddShadow(outer, 0.26f, -4f);
-            var innerRadius = Mathf.Max(4, radius - 2);
-            var fillRect = CreateRect("Fill", outer.transform);
-            Stretch(fillRect);
-            var rim = UiTheme.OnDark && !hc ? 4f : 2f; // a readable gold rim on the blue menu cards
-            fillRect.offsetMin = new Vector2(rim, rim);
-            fillRect.offsetMax = new Vector2(-rim, -rim);
-            var inner = fillRect.gameObject.AddComponent<Image>();
-            inner.sprite = ProceduralTextures.RoundedRect(innerRadius);
-            inner.type = Image.Type.Sliced;
-            inner.color = fill ?? UiTheme.Card;
-            inner.raycastTarget = false;
-            if (!hc)
-            {
-                AddOverlay(fillRect, "Hi", ProceduralTextures.RoundedHighlight(innerRadius), new Color(1f, 1f, 1f, 0.38f));
-                AddOverlay(fillRect, "Shade", ProceduralTextures.RoundedShade(innerRadius), new Color(0.35f, 0.22f, 0.06f, 0.10f));
-            }
-
-            return inner;
-        }
-
-        public static Image Card(Transform parent, string name, string state)
-        {
-            if (!AccessibilitySettings.HighContrast && UiSkin.Has("card_" + state))
-            {
-                var rootRect = CreateRect(name, parent);
-                var rootImage = rootRect.gameObject.AddComponent<Image>();
-                rootImage.sprite = UiSkin.Get("card_" + state);
-                rootImage.type = Image.Type.Sliced;
-                rootImage.color = Color.white;
-                rootImage.raycastTarget = false;
-                if (state == "selected" || state == "highlight") AddShadow(rootImage, 0.34f, -7f);
-                else AddShadow(rootImage, 0.24f, -5f);
-                var fillRect = CreateRect("Fill", rootRect);
-                Stretch(fillRect);
-                var inner = fillRect.gameObject.AddComponent<Image>();
-                inner.sprite = ProceduralTextures.RoundedRect(24);
-                inner.type = Image.Type.Sliced;
-                inner.color = new Color(1f, 1f, 1f, 0.001f);
-                inner.raycastTarget = false;
-                return inner;
-            }
-
-            if (state == "highlight") return Card(parent, name, 24, UiTheme.Card, UiTheme.Gold);
-            if (state == "selected") return Card(parent, name, 24, UiTheme.CreamV3, UiTheme.Gold);
-            if (state == "locked") return Card(parent, name, 24, new Color(0.86f, 0.82f, 0.88f, 1f), new Color(0.62f, 0.56f, 0.70f, 1f));
-            return Card(parent, name);
-        }
-
-        public static Image CandyPanel(Transform parent, string name, Color color, int radius = 22)
-        {
-            var hc = AccessibilitySettings.HighContrast;
-            var outer = Panel(parent, name, hc ? new Color(1f, 0.95f, 0.2f, 1f) : (Color)new Color32(0x2A, 0x14, 0x30, 0xFF), radius);
-            AddShadow(outer, 0.40f, -6f);
-            var innerRadius = Mathf.Max(4, radius - 4);
-            var fillRect = CreateRect("Fill", outer.transform);
-            Stretch(fillRect);
-            fillRect.offsetMin = new Vector2(4f, 4f);
-            fillRect.offsetMax = new Vector2(-4f, -4f);
-            var fill = fillRect.gameObject.AddComponent<Image>();
-            fill.sprite = ProceduralTextures.RoundedRect(innerRadius);
-            fill.type = Image.Type.Sliced;
-            fill.color = color;
-            fill.raycastTarget = false;
-            AddOverlay(fillRect, "Shade", ProceduralTextures.RoundedShade(innerRadius), new Color(0f, 0f, 0f, hc ? 0f : 0.30f));
-            AddOverlay(fillRect, "Gloss", ProceduralTextures.GlossArc(innerRadius), new Color(1f, 1f, 1f, hc ? 0f : 0.28f));
-            AddOverlay(fillRect, "Bevel", ProceduralTextures.RoundedRectStroked(innerRadius, 2), new Color(1f, 1f, 1f, 0.18f));
-            return outer;
+            return face;
         }
 
         public static Image Solid(Transform parent, string name, Color color)
@@ -458,264 +294,254 @@ namespace DominoRush.Core.UI
 
         public static Image Halo(Transform parent, string name, Color color)
         {
-            var rect = CreateRect(name, parent);
-            var image = rect.gameObject.AddComponent<Image>();
-            image.sprite = ProceduralTextures.RadialGlow();
-            image.type = Image.Type.Simple;
-            image.color = color;
-            image.raycastTarget = false;
-            return image;
+            return AddOverlay(parent, name, ProceduralTextures.RadialGlow(), color);
         }
 
-        public static Image Icon(Transform parent, string name, string kind, Color color, float size)
+        private static readonly Dictionary<string, Sprite> iconSprites = new Dictionary<string, Sprite>();
+
+        // Original icon art: Resources/UiIcons, drawn by Tools~/make_ui_icons.py. The procedural set is the fallback.
+        public static Sprite IconSprite(string kind)
         {
-            var rect = CreateRect(name, parent);
-            var image = rect.gameObject.AddComponent<Image>();
-            var baked = UiSkin.Get("icon_" + kind);
-            if (baked != null)
-            {
-                image.sprite = baked;
-                image.color = AccessibilitySettings.HighContrast ? color : Color.white;
-            }
-            else
-            {
-                image.sprite = ProceduralTextures.Icon(kind);
-                image.color = color;
-            }
-
-            image.raycastTarget = false;
-            rect.sizeDelta = new Vector2(size, size);
-            return image;
+            if (string.IsNullOrEmpty(kind)) return null;
+            Sprite sprite;
+            if (iconSprites.TryGetValue(kind, out sprite) && sprite != null) return sprite;
+            var texture = Resources.Load<Texture2D>("UiIcons/" + kind);
+            if (texture != null) sprite = Sprite.Create(texture, new Rect(0f, 0f, texture.width, texture.height), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect);
+            else sprite = kind.StartsWith("glyph_") ? ProceduralTextures.Icon(kind.Substring(6)) : ProceduralTextures.RichIcon(kind);
+            iconSprites[kind] = sprite;
+            return sprite;
         }
 
+        // Full-colour picture.
         public static Image RichIcon(Transform parent, string name, string kind, float size)
         {
-            var rect = CreateRect(name, parent);
-            var image = rect.gameObject.AddComponent<Image>();
-            image.sprite = ProceduralTextures.RichIcon(kind);
-            image.type = Image.Type.Simple;
-            image.color = Color.white;
-            image.raycastTarget = false;
-            rect.sizeDelta = new Vector2(size, size);
+            var image = AddOverlay(parent, name, IconSprite(kind), Color.white);
+            image.preserveAspect = true;
+            Pin(image.rectTransform, 0.5f, 0.5f, 0f, 0f, size, size);
             return image;
         }
 
-        public static Image Badge(Transform parent, string name, string iconKind, Color fill, Color iconColor, float size, Color? frame = null)
+        // One-colour control symbol (close, lock, back...).
+        public static Image Glyph(Transform parent, string kind, Color color, float size)
         {
-            var hc = AccessibilitySettings.HighContrast;
-            var rect = CreateRect(name, parent);
-            rect.sizeDelta = new Vector2(size, size);
-            var outer = rect.gameObject.AddComponent<Image>();
-            outer.sprite = ProceduralTextures.Circle();
-            outer.color = hc ? new Color(1f, 0.95f, 0.2f, 1f) : (Color)new Color32(0x2A, 0x14, 0x30, 0xFF);
-            outer.raycastTarget = false;
-            AddShadow(outer, 0.36f, -Mathf.Max(2f, size * 0.06f));
-            var ringRect = CreateRect("Ring", rect);
-            Stretch(ringRect);
-            var ringInset = Mathf.Max(2f, size * 0.045f);
-            ringRect.offsetMin = new Vector2(ringInset, ringInset);
-            ringRect.offsetMax = new Vector2(-ringInset, -ringInset);
-            var ring = ringRect.gameObject.AddComponent<Image>();
-            ring.sprite = ProceduralTextures.Circle();
-            ring.color = frame ?? new Color(fill.r * 0.72f, fill.g * 0.72f, fill.b * 0.72f, 1f);
-            ring.raycastTarget = false;
-            var innerRect = CreateRect("Fill", rect);
-            Stretch(innerRect);
-            var inset = Mathf.Max(3.5f, size * 0.1f);
-            innerRect.offsetMin = new Vector2(inset, inset);
-            innerRect.offsetMax = new Vector2(-inset, -inset);
-            var inner = innerRect.gameObject.AddComponent<Image>();
-            inner.sprite = ProceduralTextures.Circle();
-            inner.color = fill;
-            inner.raycastTarget = false;
-            var glossRect = CreateRect("Gloss", innerRect);
-            Stretch(glossRect);
-            var gloss = glossRect.gameObject.AddComponent<Image>();
-            gloss.sprite = ProceduralTextures.CircleGloss();
-            gloss.color = new Color(1f, 1f, 1f, hc ? 0f : 0.85f);
-            gloss.raycastTarget = false;
-            if (!string.IsNullOrEmpty(iconKind))
-            {
-                var icon = Icon(innerRect, "Icon", iconKind, iconColor, size * 0.56f);
-                Anchor(icon.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f));
-                icon.rectTransform.anchoredPosition = new Vector2(0f, -size * 0.015f);
-                var shadow = icon.gameObject.AddComponent<Shadow>();
-                shadow.effectColor = new Color(0.10f, 0.05f, 0.02f, 0.45f);
-                shadow.effectDistance = new Vector2(0f, -Mathf.Max(1.5f, size * 0.035f));
-                shadow.useGraphicAlpha = true;
-            }
-
-            return outer;
+            var image = RichIcon(parent, "Glyph", "glyph_" + kind, size);
+            image.color = color;
+            return image;
         }
 
-        public static Image Medallion(Transform parent, string name, string iconKind, Color ramp, float size)
+        // Picture on a pale plate in the owner's accent.
+        public static RectTransform IconPlate(Transform parent, string kind, Color accent, float size)
         {
-            var baked = UiSkin.Get(AccessibilitySettings.HighContrast ? null : "medallion_gold");
-            if (baked != null)
-            {
-                var rect = CreateRect(name, parent);
-                rect.sizeDelta = new Vector2(size, size);
-                var image = rect.gameObject.AddComponent<Image>();
-                image.sprite = baked;
-                image.type = Image.Type.Simple;
-                image.color = Color.white;
-                image.raycastTarget = false;
-                AddShadow(image, 0.36f, -Mathf.Max(2f, size * 0.06f));
-                if (!string.IsNullOrEmpty(iconKind))
-                {
-                    var icon = Icon(rect, "Icon", iconKind, Color.white, size * 0.54f);
-                    Anchor(icon.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f));
-                    icon.rectTransform.anchoredPosition = new Vector2(0f, 0f);
-                }
-
-                return image;
-            }
-
-            return Badge(parent, name, iconKind, ramp, Color.white, size, UiTheme.Gold);
+            var plate = AddOverlay(parent, "Plate", Rounded(Mathf.RoundToInt(size * 0.29f)), UiTheme.Tint(accent));
+            Pin(plate.rectTransform, 0f, 0.5f, 24f, 0f, size, size);
+            RichIcon(plate.transform, "Icon", kind, size * 0.76f);
+            return plate.rectTransform;
         }
 
-        public static Image Ribbon(Transform parent, string name, string text, string spriteName, int fontSize, Color textColor)
+        public static RectTransform CountBadge(Transform parent, out Text label, float size = 46f)
         {
-            var rect = CreateRect(name, parent);
-            var image = rect.gameObject.AddComponent<Image>();
-            var baked = UiSkin.Get(AccessibilitySettings.HighContrast ? null : spriteName);
-            if (baked != null)
-            {
-                image.sprite = baked;
-                image.type = Image.Type.Sliced;
-                image.color = Color.white;
-                image.raycastTarget = false;
-                AddShadow(image, 0.32f, -5f);
-            }
-            else
-            {
-                image.sprite = ProceduralTextures.RoundedRect(20);
-                image.type = Image.Type.Sliced;
-                image.color = UiTheme.Gold;
-                image.raycastTarget = false;
-            }
-
-            var label = Label(rect, "Text", text, fontSize, textColor, TextAnchor.MiddleCenter, true, true);
+            var ring = AddOverlay(parent, "Badge", ProceduralTextures.Circle(), Hc ? Color.black : Color.white);
+            Pin(ring.rectTransform, 1f, 1f, size * 0.26f, size * 0.26f, size, size);
+            var disc = AddOverlay(ring.transform, "Fill", ProceduralTextures.Circle(), UiTheme.ButtonPrimary);
+            disc.rectTransform.offsetMin = new Vector2(4f, 4f);
+            disc.rectTransform.offsetMax = new Vector2(-4f, -4f);
+            label = Label(disc.transform, "Count", string.Empty, 25, UiTheme.PrimaryText, TextAnchor.MiddleCenter, true);
             Stretch(label.rectTransform);
-            label.rectTransform.offsetMin = new Vector2(40f, 4f);
-            label.rectTransform.offsetMax = new Vector2(-40f, -4f);
-            label.verticalOverflow = VerticalWrapMode.Truncate;
-            return image;
+            Fit(label);
+            return ring.rectTransform;
         }
 
-        public static Image SpeechBubble(Transform parent, string name)
+        // Rounded label sized to its text.
+        public static RectTransform Pill(Transform parent, string name, string text, Color fill, Color textColor, int fontSize = 25, float height = 44f)
         {
-            var rect = CreateRect(name, parent);
-            var image = rect.gameObject.AddComponent<Image>();
-            var baked = UiSkin.Get("speech");
-            if (baked != null)
-            {
-                image.sprite = baked;
-                image.type = Image.Type.Sliced;
-                image.color = Color.white;
-                AddShadow(image, 0.34f, -8f);
-            }
-            else
-            {
-                image.sprite = ProceduralTextures.RoundedRect(30);
-                image.type = Image.Type.Sliced;
-                image.color = UiTheme.Cream;
-                AddShadow(image, 0.34f, -8f);
-            }
-
-            image.raycastTarget = false;
-            return image;
+            var pill = AddOverlay(parent, name, Rounded(Mathf.RoundToInt(height * 0.5f)), fill);
+            var label = Label(pill.transform, "Text", text, fontSize, textColor, TextAnchor.MiddleCenter, true);
+            Stretch(label.rectTransform);
+            label.horizontalOverflow = HorizontalWrapMode.Overflow;
+            Pin(pill.rectTransform, 1f, 0.5f, 0f, 0f, TextWidth(label) + height * 0.8f, height);
+            return pill.rectTransform;
         }
 
-        public static Image ToastBar(Transform parent, string name)
+        public static Image ProgressBar(Transform parent, string name, float fraction, Color fill, float height = 20f)
         {
-            var rect = CreateRect(name, parent);
-            var image = rect.gameObject.AddComponent<Image>();
-            var baked = UiSkin.Get(AccessibilitySettings.HighContrast ? null : "toast");
-            if (baked != null)
-            {
-                image.sprite = baked;
-                image.type = Image.Type.Sliced;
-                image.color = Color.white;
-            }
-            else
-            {
-                image.sprite = ProceduralTextures.RoundedRect(28);
-                image.type = Image.Type.Sliced;
-                image.color = UiTheme.VelvetV3;
-            }
-
-            image.raycastTarget = false;
-            return image;
+            var radius = Mathf.RoundToInt(height * 0.5f);
+            var track = AddOverlay(parent, name, Rounded(radius), UiTheme.Track);
+            var bar = AddOverlay(track.transform, "Fill", Rounded(radius), Hc ? UiTheme.Accent : fill);
+            SetProgress(bar, fraction);
+            return bar;
         }
 
-        public static Image ProgressBar(Transform parent, string name, float fraction, Color fill)
+        public static void SetProgress(Image bar, float fraction)
         {
-            var hc = AccessibilitySettings.HighContrast;
-            var back = Panel(parent, name + "Back", hc ? new Color(0.25f, 0.25f, 0.25f, 1f) : new Color(0.26f, 0.16f, 0.30f, 0.20f), 8);
-            back.raycastTarget = false;
-            var clamped = Mathf.Clamp01(fraction);
-            var fillImage = Panel(back.transform, name + "Fill", fill, 8);
-            Anchor(fillImage.rectTransform, new Vector2(0f, 0f), new Vector2(Mathf.Max(0.02f, clamped), 1f), new Vector2(0f, 0.5f));
-            fillImage.rectTransform.offsetMin = new Vector2(2f, 2f);
-            fillImage.rectTransform.offsetMax = new Vector2(-2f, -2f);
-            fillImage.raycastTarget = false;
-            var gloss = AddOverlay(fillImage.transform, "Gloss", ProceduralTextures.RoundedHighlight(8), new Color(1f, 1f, 1f, hc ? 0f : 0.35f));
-            gloss.rectTransform.offsetMin = new Vector2(2f, 2f);
-            gloss.rectTransform.offsetMax = new Vector2(-2f, -2f);
-            return fillImage;
+            if (bar == null) return;
+            var show = fraction > 0.001f;
+            if (bar.gameObject.activeSelf != show) bar.gameObject.SetActive(show);
+            bar.rectTransform.anchorMax = new Vector2(Mathf.Clamp(fraction, 0.05f, 1f), 1f); // never thinner than its round caps
         }
 
-        public static Image ProgressRing(Transform parent, string name, float fraction, float size, Color fill)
+        // Domino pips: how the game counts small steps.
+        public static Image[] Pips(Transform parent, int value, int count, float size, Color on, Color off, float gap = 8f)
         {
-            var rect = CreateRect(name, parent);
-            rect.sizeDelta = new Vector2(size, size);
-            var back = rect.gameObject.AddComponent<Image>();
-            back.sprite = ProceduralTextures.Ring();
-            back.color = AccessibilitySettings.HighContrast ? new Color(0.3f, 0.3f, 0.3f, 1f) : new Color(0.26f, 0.16f, 0.30f, 0.22f);
-            back.raycastTarget = false;
-            var ringRect = CreateRect("Fill", rect);
-            Stretch(ringRect);
-            var ring = ringRect.gameObject.AddComponent<Image>();
-            ring.sprite = ProceduralTextures.Ring();
-            ring.color = fill;
-            ring.raycastTarget = false;
-            ring.type = Image.Type.Filled;
-            ring.fillMethod = Image.FillMethod.Radial360;
-            ring.fillOrigin = (int)Image.Origin360.Top;
-            ring.fillClockwise = true;
-            ring.fillAmount = Mathf.Clamp01(fraction);
-            return ring;
+            var row = CreateRect("Pips", parent);
+            Pin(row, 0f, 0.5f, 0f, 0f, count * (size + gap) - gap, size);
+            var pips = new Image[count];
+            for (var i = 0; i < count; i++)
+            {
+                pips[i] = AddOverlay(row, "Pip" + i, ProceduralTextures.Circle(), i < value ? on : off);
+                Pin(pips[i].rectTransform, 0f, 0.5f, i * (size + gap), 0f, size, size);
+            }
+
+            return pips;
         }
 
         public static Button Switch(Transform parent, string name, bool on, Action onClick)
         {
-            var rect = CreateRect(name, parent);
-            rect.sizeDelta = new Vector2(132f, 72f);
-            var image = rect.gameObject.AddComponent<Image>();
-            var baked = UiSkin.Get(AccessibilitySettings.HighContrast ? null : (on ? "switch_on" : "switch_off"));
-            image.sprite = baked != null ? baked : ProceduralTextures.RoundedRect(30);
-            image.type = Image.Type.Sliced;
-            image.color = baked != null ? Color.white : (on ? UiTheme.Green : UiTheme.Disabled);
-            image.raycastTarget = true;
-            var button = rect.gameObject.AddComponent<Button>();
-            button.targetGraphic = image;
-            button.colors = PressColors();
-            var press = rect.gameObject.AddComponent<UiButtonPress>();
-            press.Configure(rect);
-            if (onClick != null) button.onClick.AddListener(() => onClick());
-            return button;
+            var track = AddOverlay(parent, name, Rounded(36), on ? (Hc ? UiTheme.Accent : UiTheme.Mint) : UiTheme.WellLip);
+            track.rectTransform.sizeDelta = new Vector2(132f, 72f);
+            track.raycastTarget = true;
+            var knob = AddOverlay(track.transform, "Knob", ProceduralTextures.Circle(), Hc ? Color.black : Color.white);
+            Pin(knob.rectTransform, on ? 1f : 0f, 0.5f, on ? -8f : 8f, 0f, 56f, 56f);
+            return MakeButton(track.gameObject, track, null, 0f, onClick);
         }
 
-        public static Button IconMedallionButton(Transform parent, string name, string iconKind, Color fill, Action onClick, float size = 108f)
+        // Shrinks a one-line label instead of clipping or overflowing it.
+        public static void Fit(Text label, float floor = 0.55f)
         {
-            var button = CircleButton(parent, name, fill, AccessibilitySettings.HighContrast ? UiTheme.PanelFrame : UiTheme.Gold, onClick);
-            var rect = button.GetComponent<RectTransform>();
-            rect.sizeDelta = new Vector2(size, size);
-            var icon = Icon(button.transform, "Icon", iconKind, Color.white, size * 0.62f);
-            Anchor(icon.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f));
-            icon.rectTransform.anchoredPosition = Vector2.zero;
-            return button;
+            label.textWrappingMode = TextWrappingModes.NoWrap;
+            label.fontSizeMax = label.fontSize;
+            label.fontSizeMin = label.fontSize * floor;
+            label.enableAutoSizing = true;
+        }
+
+        // Shrinks wrapped text until it fits its box, for copy whose length we do not control.
+        public static void FitBox(Text label, float floor = 0.72f)
+        {
+            label.horizontalOverflow = HorizontalWrapMode.Wrap;
+            label.fontSizeMax = label.fontSize;
+            label.fontSizeMin = label.fontSize * floor;
+            label.enableAutoSizing = true;
+            label.overflowMode = TextOverflowModes.Ellipsis;
+        }
+
+        // Row and card heights grow with the large text setting so nothing is squeezed.
+        public static float Tall(float height)
+        {
+            return height * Mathf.Max(1f, UiTheme.Font(100) / 100f);
+        }
+
+        // Turns a surface root into a padded column that sizes itself to its content.
+        public static RectTransform MakeColumn(RectTransform root, int padX, int padY, float spacing, bool selfSize = false)
+        {
+            for (var i = 0; i < root.childCount; i++) root.GetChild(i).gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
+            var layout = root.gameObject.AddComponent<VerticalLayoutGroup>();
+            layout.padding = new RectOffset(padX, padX, padY, padY);
+            layout.spacing = spacing;
+            layout.childControlWidth = true;
+            layout.childControlHeight = true;
+            layout.childForceExpandWidth = true;
+            layout.childForceExpandHeight = false;
+            if (selfSize) root.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            return root;
+        }
+
+        public static RectTransform MakeRow(Transform parent, string name, float height, float spacing, bool equalWidths = true)
+        {
+            var row = CreateRect(name, parent);
+            PreferredHeight(row.gameObject, height);
+            var layout = row.gameObject.AddComponent<HorizontalLayoutGroup>();
+            layout.spacing = spacing;
+            layout.childAlignment = TextAnchor.MiddleCenter;
+            layout.childControlWidth = equalWidths;
+            layout.childControlHeight = equalWidths;
+            layout.childForceExpandWidth = equalWidths;
+            layout.childForceExpandHeight = equalWidths;
+            return row;
+        }
+
+        // Darkens everything behind a sheet or dialog, notch included. A tap on it backs out when that is safe.
+        public static void Dim(Transform parent, Action onTap)
+        {
+            var dim = Solid(parent, "Dim", UiTheme.Backdrop);
+            Stretch(dim.rectTransform);
+            dim.rectTransform.offsetMin = new Vector2(-2000f, -400f);
+            dim.rectTransform.offsetMax = new Vector2(2000f, 400f);
+            if (onTap == null) return;
+            var button = dim.gameObject.AddComponent<Button>();
+            button.transition = Selectable.Transition.None;
+            button.onClick.AddListener(() => onTap());
+        }
+
+        // Every dialog and prompt: picture, title, message, then whatever the caller adds to the returned column.
+        // anchorY 0.5 centres it over a dimmed screen; anchorY 0 parks it `lift` above the bottom with the game still live.
+        public static RectTransform Dialog(Transform layer, string name, string icon, string title, string body, out RectTransform root, float anchorY = 0.5f, float lift = 0f)
+        {
+            root = CreateRect(name, layer);
+            Stretch(root);
+            if (anchorY > 0f) Dim(root, null);
+            var face = Surface(root, "Panel", 52, UiTheme.Card, 0.30f);
+            face.raycastTarget = true;
+            var panel = (RectTransform)face.transform.parent;
+            Anchor(panel, new Vector2(0f, anchorY), new Vector2(1f, anchorY), new Vector2(0.5f, anchorY));
+            panel.offsetMin = new Vector2(anchorY > 0f ? 56f : 24f, 0f);
+            panel.offsetMax = new Vector2(anchorY > 0f ? -56f : -24f, 0f);
+            panel.anchoredPosition = new Vector2(0f, lift);
+            MakeColumn(panel, 44, 40, 20f, true);
+            if (!string.IsNullOrEmpty(icon))
+            {
+                var holder = CreateRect("Art", panel);
+                PreferredHeight(holder.gameObject, 170f);
+                RichIcon(holder, "Icon", icon, 170f);
+            }
+
+            Label(panel, "Title", title, UiTheme.Title, UiTheme.Text, TextAnchor.MiddleCenter, true);
+            if (!string.IsNullOrEmpty(body)) Label(panel, "Body", body, UiTheme.Body, UiTheme.Muted, TextAnchor.MiddleCenter);
+            UiMotion.Pop(panel, 0.92f, 0.22f, 1.4f);
+            return panel;
+        }
+
+        // The full-height sheet frame: rounded porcelain panel, picture, title, close button and a scrolling list.
+        public static ScrollRect Sheet(Transform layer, string name, string icon, string title, string subtitle, Action onClose, out RectTransform root, out RectTransform panel, out RectTransform content)
+        {
+            root = CreateRect(name, layer);
+            Stretch(root);
+            Dim(root, onClose);
+            var face = Surface(root, "Panel", 60, UiTheme.Panel, 0.34f);
+            face.raycastTarget = true;
+            panel = (RectTransform)face.transform.parent;
+            Stretch(panel);
+            panel.offsetMin = new Vector2(0f, -300f); // runs past the bottom edge and the home indicator
+            panel.offsetMax = new Vector2(0f, -72f);
+
+            Pin(RichIcon(panel, "Icon", icon, 104f).rectTransform, 0f, 1f, 32f, -28f, 104f, 104f);
+            HeaderLine(Label(panel, "Title", title, UiTheme.Display, UiTheme.Text, TextAnchor.MiddleLeft, true), -26f, 72f);
+            HeaderLine(Label(panel, "Subtitle", subtitle, UiTheme.Caption, UiTheme.Muted, TextAnchor.MiddleLeft), -96f, 40f);
+            var close = IconButton(panel, "Close", "close", UiTheme.ButtonDark, Color.white, onClose, 96f);
+            Pin((RectTransform)close.transform, 1f, 1f, -32f, -32f, 96f, 96f);
+
+            var area = CreateRect("ContentArea", panel);
+            Stretch(area);
+            area.offsetMin = new Vector2(0f, 300f);
+            area.offsetMax = new Vector2(0f, -156f);
+            var scroll = Scroll(area, "Scroll", out content);
+            if (Hc) return scroll;
+            var fade = AddOverlay(area, "TopFade", ProceduralTextures.FadeDown(), UiTheme.Panel);
+            Anchor(fade.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f));
+            fade.rectTransform.offsetMin = new Vector2(0f, -22f);
+            fade.rectTransform.offsetMax = Vector2.zero;
+            return scroll;
+        }
+
+        private static void HeaderLine(Text label, float top, float height)
+        {
+            Anchor(label.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1f));
+            label.rectTransform.offsetMin = new Vector2(156f, top - height);
+            label.rectTransform.offsetMax = new Vector2(-150f, top);
+            Fit(label);
+        }
+
+        public static float TextWidth(Text label)
+        {
+            return label.GetPreferredValues(label.text, 10000f, 1000f).x;
         }
 
         public static Text Label(Transform parent, string name, string text, int fontSize, Color color, TextAnchor anchor = TextAnchor.MiddleCenter, bool bold = false, bool shadow = false)
@@ -732,203 +558,71 @@ namespace DominoRush.Core.UI
             label.raycastTarget = false;
             label.horizontalOverflow = HorizontalWrapMode.Wrap;
             label.verticalOverflow = VerticalWrapMode.Overflow;
-            if (shadow && color.grayscale > 0.55f)
-            {
-                label.SetShadow(true, !AccessibilitySettings.HighContrast && UiFonts.IsDisplay(font));
-            }
+            if (shadow) label.SetShadow(true, false); // only for text drawn straight over the 3D world
 
             return label;
         }
 
-        public static Text TitleLabel(Transform parent, string name, string text, int fontSize, Color color, TextAnchor anchor = TextAnchor.MiddleCenter)
+        // Tile button: a coloured face over a darker lip; pressing pushes the face down onto it.
+        public static Button Button(Transform parent, string name, string label, Color background, Color textColor, Action onClick, int fontSize = 32, bool primary = false)
         {
-            return Label(parent, name, text, fontSize, color, anchor, true, true);
+            var depth = primary ? 12f : 8f;
+            var radius = primary ? 40 : 30;
+            var face = Surface(parent, name, radius, background, background == UiTheme.Well ? 0f : 0.14f, depth);
+            face.raycastTarget = true;
+            if (!Hc && background != UiTheme.Well && background != Color.white) AddOverlay(face.transform, "Light", ProceduralTextures.RoundedHighlight(radius), new Color(1f, 1f, 1f, background == UiTheme.ButtonDark ? 0.05f : 0.11f));
+            var text = Label(face.transform, "Label", label, fontSize, textColor, TextAnchor.MiddleCenter, true);
+            Stretch(text.rectTransform);
+            text.rectTransform.offsetMin = new Vector2(18f, 2f);
+            text.rectTransform.offsetMax = new Vector2(-18f, -2f);
+            Fit(text);
+            return MakeButton(face.transform.parent.gameObject, face, face.rectTransform, depth, onClick);
         }
 
-        public static string Spaced(string text)
-        {
-            if (string.IsNullOrEmpty(text)) return string.Empty;
-            var builder = new System.Text.StringBuilder(text.Length * 2);
-            for (var i = 0; i < text.Length; i++)
-            {
-                if (i > 0) builder.Append('\u2009');
-                builder.Append(text[i]);
-            }
-
-            return builder.ToString();
-        }
-
-        public static Button Button(Transform parent, string name, string label, Color background, Color textColor, Action onClick, int fontSize = 30, bool primary = false, bool goldRim = false)
-        {
-            var hc = AccessibilitySettings.HighContrast;
-            var isGreen = Mathf.Abs(background.g - UiTheme.GreenV3.g) < 0.08f && background.g > background.r + 0.15f && background.g > background.b + 0.1f;
-            var skinName = !hc && primary && isGreen ? "btn_primary" : null;
-            var skinSprite = skinName != null ? UiSkin.Get(skinName) : UiSkin.Get(hc ? null : "btn_generic");
-            if (skinSprite != null)
-            {
-                var rect = CreateRect(name, parent);
-                var image = rect.gameObject.AddComponent<Image>();
-                image.sprite = skinSprite;
-                image.type = Image.Type.Sliced;
-                image.color = skinName != null ? Color.white : background;
-                image.raycastTarget = true;
-                AddShadow(image, 0.46f, primary ? -9f : -6f);
-                var text = Label(rect, "Label", label, fontSize, textColor, TextAnchor.MiddleCenter, true, true);
-                Stretch(text.rectTransform);
-                text.rectTransform.offsetMin = new Vector2(20f, 6f);
-                text.rectTransform.offsetMax = new Vector2(-20f, -10f);
-                text.verticalOverflow = VerticalWrapMode.Truncate;
-                var skinButton = rect.gameObject.AddComponent<Button>();
-                skinButton.targetGraphic = image;
-                skinButton.colors = PressColors();
-                var skinPress = rect.gameObject.AddComponent<UiButtonPress>();
-                skinPress.Configure(rect);
-                if (onClick != null) skinButton.onClick.AddListener(() => onClick());
-                return skinButton;
-            }
-
-            var radius = primary ? 38 : 30;
-            var rim = hc ? new Color(1f, 0.95f, 0.2f, 1f) : (Color)new Color32(0x2A, 0x14, 0x30, 0xFF);
-            var rimImage = Panel(parent, name, rim, radius);
-            AddShadow(rimImage, 0.46f, primary ? -9f : -6f);
-            var outlineW = primary ? 5f : 4f;
-            var hasGold = !hc && (primary || goldRim);
-            var goldW = hasGold ? (primary ? 6f : 5f) : 0f;
-
-            RectTransform fillParent;
-            if (hasGold)
-            {
-                var goldRect = CreateRect("Gold", rimImage.transform);
-                Stretch(goldRect);
-                goldRect.offsetMin = new Vector2(outlineW, outlineW);
-                goldRect.offsetMax = new Vector2(-outlineW, -outlineW);
-                var goldRadius = Mathf.Max(4, radius - (int)outlineW);
-                var goldImg = goldRect.gameObject.AddComponent<Image>();
-                goldImg.sprite = ProceduralTextures.RoundedRect(goldRadius);
-                goldImg.type = Image.Type.Sliced;
-                goldImg.color = UiTheme.Gold;
-                goldImg.raycastTarget = false;
-                AddOverlay(goldRect, "GoldShade", ProceduralTextures.RoundedShade(goldRadius), new Color(0.28f, 0.14f, 0.02f, 0.38f));
-                AddOverlay(goldRect, "GoldHi", ProceduralTextures.RoundedHighlight(goldRadius), new Color(1f, 1f, 1f, 0.55f));
-                fillParent = CreateRect("Fill", goldRect);
-                Stretch(fillParent);
-                fillParent.offsetMin = new Vector2(goldW, goldW);
-                fillParent.offsetMax = new Vector2(-goldW, -goldW);
-            }
-            else
-            {
-                fillParent = CreateRect("Fill", rimImage.transform);
-                Stretch(fillParent);
-                fillParent.offsetMin = new Vector2(outlineW, outlineW);
-                fillParent.offsetMax = new Vector2(-outlineW, -outlineW);
-            }
-
-            var innerRadius = Mathf.Max(4, radius - (int)(outlineW + goldW + 2f));
-            var fill = fillParent.gameObject.AddComponent<Image>();
-            fill.sprite = ProceduralTextures.RoundedRect(innerRadius);
-            fill.type = Image.Type.Sliced;
-            fill.color = background;
-            fill.raycastTarget = false;
-            AddOverlay(fillParent, "Shade", ProceduralTextures.RoundedShade(innerRadius), new Color(0f, 0f, 0f, hc ? 0f : (primary ? 0.42f : 0.32f)));
-            AddOverlay(fillParent, "Gloss", ProceduralTextures.GlossArc(innerRadius), new Color(1f, 1f, 1f, hc ? 0f : (primary ? 0.42f : 0.32f)));
-            AddOverlay(fillParent, "Bevel", ProceduralTextures.RoundedRectStroked(innerRadius, 2), new Color(1f, 1f, 1f, hc ? 0f : 0.24f));
-
-            var text2 = Label(rimImage.transform, "Label", label, fontSize, textColor, TextAnchor.MiddleCenter, true, true);
-            Stretch(text2.rectTransform);
-            text2.rectTransform.offsetMin = new Vector2(16f, 6f);
-            text2.rectTransform.offsetMax = new Vector2(-16f, -8f);
-            text2.verticalOverflow = VerticalWrapMode.Truncate;
-            var button = rimImage.gameObject.AddComponent<Button>();
-            button.targetGraphic = fill;
-            button.colors = PressColors();
-            var buttonPress = rimImage.gameObject.AddComponent<UiButtonPress>();
-            buttonPress.Configure(rimImage.rectTransform);
-            if (onClick != null) button.onClick.AddListener(() => onClick());
-            return button;
-        }
-
-        public static Button ButtonPrimary(Transform parent, string name, string label, Action onClick, int fontSize = 34)
+        public static Button ButtonPrimary(Transform parent, string name, string label, Action onClick, int fontSize = 36)
         {
             return Button(parent, name, label, UiTheme.ButtonPrimary, UiTheme.PrimaryText, onClick, fontSize, true);
         }
 
-        public static Button ButtonSecondary(Transform parent, string name, string label, Action onClick, int fontSize = 30)
+        public static Button ButtonDark(Transform parent, string name, string label, Action onClick, int fontSize = 32)
         {
-            return Button(parent, name, label, UiTheme.Button, UiTheme.ButtonText, onClick, fontSize);
+            return Button(parent, name, label, UiTheme.ButtonDark, Color.white, onClick, fontSize);
         }
 
-        public static Button ButtonTertiary(Transform parent, string name, string label, Action onClick, int fontSize = 28)
+        public static Button ButtonQuiet(Transform parent, string name, string label, Action onClick, int fontSize = 32)
         {
-            return Button(parent, name, label, AccessibilitySettings.HighContrast ? UiTheme.Panel : UiTheme.CreamV3, UiTheme.Text, onClick, fontSize);
+            return Button(parent, name, label, UiTheme.ButtonQuiet, UiTheme.QuietText, onClick, fontSize);
         }
 
-        public static Button CircleButton(Transform parent, string name, Color fillColor, Color frameColor, Action onClick)
+        // Picture before the label, the pair centred together. Call after the final label is set.
+        public static Image AddButtonIcon(Button button, string kind, float size)
         {
-            var hc = AccessibilitySettings.HighContrast;
-            var rect = CreateRect(name, parent);
-            rect.sizeDelta = new Vector2(108f, 108f);
-            var outer = rect.gameObject.AddComponent<Image>();
-            var medallion = UiSkin.Get(hc ? null : "medallion_ring");
-            if (medallion != null)
-            {
-                outer.sprite = medallion;
-                outer.color = Color.white;
-                outer.raycastTarget = true;
-                AddShadow(outer, 0.44f, -6f);
-                var discRect = CreateRect("Fill", rect);
-                Stretch(discRect);
-                discRect.offsetMin = new Vector2(20f, 20f);
-                discRect.offsetMax = new Vector2(-20f, -20f);
-                var disc = discRect.gameObject.AddComponent<Image>();
-                disc.sprite = ProceduralTextures.Circle();
-                disc.color = fillColor;
-                disc.raycastTarget = false;
-                var glossRect = CreateRect("Gloss", discRect);
-                Stretch(glossRect);
-                var gloss0 = glossRect.gameObject.AddComponent<Image>();
-                gloss0.sprite = ProceduralTextures.CircleGloss();
-                gloss0.color = new Color(1f, 1f, 1f, hc ? 0f : 0.55f);
-                gloss0.raycastTarget = false;
-                var button0 = rect.gameObject.AddComponent<Button>();
-                button0.targetGraphic = disc;
-                button0.colors = PressColors();
-                var press0 = rect.gameObject.AddComponent<UiButtonPress>();
-                press0.Configure(rect);
-                if (onClick != null) button0.onClick.AddListener(() => onClick());
-                return button0;
-            }
+            var label = button.GetComponentInChildren<Text>();
+            var icon = RichIcon(label.transform.parent, "Icon", kind, size);
+            var width = string.IsNullOrEmpty(label.text) ? 0f : TextWidth(label);
+            icon.rectTransform.anchoredPosition = new Vector2(width > 0f ? -(width + 10f) * 0.5f : 0f, 0f);
+            label.rectTransform.offsetMin = new Vector2(18f + size + 10f, 2f);
+            return icon;
+        }
 
-            outer.sprite = ProceduralTextures.Circle();
-            outer.color = hc ? new Color(1f, 0.95f, 0.2f, 1f) : (Color)new Color32(0x2A, 0x14, 0x30, 0xFF);
-            outer.raycastTarget = true;
-            AddShadow(outer, 0.44f, -6f);
-            var ringRect = CreateRect("Ring", rect);
-            Stretch(ringRect);
-            ringRect.offsetMin = new Vector2(4f, 4f);
-            ringRect.offsetMax = new Vector2(-4f, -4f);
-            var ring = ringRect.gameObject.AddComponent<Image>();
-            ring.sprite = ProceduralTextures.Circle();
-            ring.color = frameColor;
-            ring.raycastTarget = false;
-            var innerRect = CreateRect("Fill", rect);
-            Stretch(innerRect);
-            innerRect.offsetMin = new Vector2(9f, 9f);
-            innerRect.offsetMax = new Vector2(-9f, -9f);
-            var inner = innerRect.gameObject.AddComponent<Image>();
-            inner.sprite = ProceduralTextures.Circle();
-            inner.color = fillColor;
-            inner.raycastTarget = false;
-            var glossRect2 = CreateRect("Gloss", innerRect);
-            Stretch(glossRect2);
-            var gloss = glossRect2.gameObject.AddComponent<Image>();
-            gloss.sprite = ProceduralTextures.CircleGloss();
-            gloss.color = new Color(1f, 1f, 1f, hc ? 0f : 0.7f);
-            gloss.raycastTarget = false;
-            var button = rect.gameObject.AddComponent<Button>();
-            button.targetGraphic = inner;
+        // Square tile holding one glyph.
+        public static Button IconButton(Transform parent, string name, string glyph, Color fill, Color glyphColor, Action onClick, float size = 92f)
+        {
+            var face = Surface(parent, name, Mathf.RoundToInt(size * 0.31f), fill, 0.14f, 7f);
+            face.raycastTarget = true;
+            Glyph(face.transform, glyph, glyphColor, size * 0.46f);
+            var root = face.transform.parent.gameObject;
+            ((RectTransform)root.transform).sizeDelta = new Vector2(size, size);
+            return MakeButton(root, face, face.rectTransform, 7f, onClick);
+        }
+
+        public static Button MakeButton(GameObject root, Image target, RectTransform face, float depth, Action onClick)
+        {
+            target.raycastTarget = true;
+            var button = root.AddComponent<Button>();
+            button.targetGraphic = target;
             button.colors = PressColors();
-            var buttonPress = rect.gameObject.AddComponent<UiButtonPress>();
-            buttonPress.Configure(rect);
+            root.AddComponent<UiButtonPress>().Configure((RectTransform)root.transform, face, depth);
             if (onClick != null) button.onClick.AddListener(() => onClick());
             return button;
         }
@@ -937,8 +631,8 @@ namespace DominoRush.Core.UI
         {
             var colors = ColorBlock.defaultColorBlock;
             colors.normalColor = Color.white;
-            colors.highlightedColor = new Color(1.06f, 1.06f, 1.06f, 1f);
-            colors.pressedColor = new Color(0.84f, 0.84f, 0.84f, 1f);
+            colors.highlightedColor = new Color(0.96f, 0.96f, 0.98f, 1f);
+            colors.pressedColor = new Color(0.90f, 0.90f, 0.92f, 1f);
             colors.selectedColor = Color.white;
             colors.disabledColor = Color.white;
             colors.fadeDuration = 0.08f;
@@ -950,24 +644,30 @@ namespace DominoRush.Core.UI
         {
             if (button == null) return;
             var label = button.GetComponentInChildren<Text>();
-            if (label != null) label.text = text ?? string.Empty;
+            SetText(label, text);
         }
 
-        public static void SetButtonLabelColor(Button button, Color color)
+        private static UiButtonFill StyleOf(Button button)
         {
-            if (button == null) return;
-            var label = button.GetComponentInChildren<Text>();
-            if (label != null) label.color = color;
-        }
-
-        public static void SetButtonInteractable(Button button, bool interactable, float alpha = 1f)
-        {
-            if (button == null) return;
-            button.interactable = interactable;
             var style = button.GetComponent<UiButtonFill>();
-            if (style == null) style = button.gameObject.AddComponent<UiButtonFill>();
+            if (style != null) return style;
+            style = button.gameObject.AddComponent<UiButtonFill>();
             style.Capture(button.targetGraphic as Image, button.GetComponentInChildren<Text>());
-            style.Apply(interactable, alpha);
+            return style;
+        }
+
+        public static void SetButtonColors(Button button, Color fill, Color text)
+        {
+            if (button != null) StyleOf(button).Recolor(fill, text);
+        }
+
+        public static void SetButtonInteractable(Button button, bool interactable)
+        {
+            if (button == null) return;
+            var style = StyleOf(button);
+            if (button.interactable == interactable && style.Applied == interactable) return;
+            button.interactable = interactable;
+            style.Apply(interactable);
         }
 
         public static void SetText(Text label, string text)
@@ -975,10 +675,9 @@ namespace DominoRush.Core.UI
             if (label != null && label.text != text) label.text = text ?? string.Empty;
         }
 
-        public static ScrollRect Scroll(Transform parent, string name, out RectTransform content, float spacing = 16f, bool darkWell = false)
+        public static ScrollRect Scroll(Transform parent, string name, out RectTransform content, float spacing = 20f)
         {
-            var viewportColor = AccessibilitySettings.HighContrast ? new Color(1f, 1f, 1f, 0.06f) : (darkWell ? new Color(0.15f, 0.09f, 0.52f, 1f) : new Color(0.30f, 0.18f, 0.34f, 0.06f)); // dark well makes cream cards stand out
-            var viewportImage = Panel(parent, name, viewportColor, 24);
+            var viewportImage = Panel(parent, name, new Color(1f, 1f, 1f, 0f), 24);
             viewportImage.rectTransform.anchorMin = new Vector2(0f, 0f);
             viewportImage.rectTransform.anchorMax = new Vector2(1f, 1f);
             viewportImage.rectTransform.offsetMin = new Vector2(0f, 0f);
@@ -996,7 +695,7 @@ namespace DominoRush.Core.UI
             layout.childControlHeight = true;
             layout.childForceExpandWidth = true;
             layout.childForceExpandHeight = false;
-            layout.padding = new RectOffset(12, 12, 10, 18);
+            layout.padding = new RectOffset(28, 28, 14, 60);
             var fitter = content.gameObject.AddComponent<ContentSizeFitter>();
             fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
             var scroll = viewportImage.gameObject.AddComponent<ScrollRect>();
@@ -1004,7 +703,8 @@ namespace DominoRush.Core.UI
             scroll.content = content;
             scroll.horizontal = false;
             scroll.vertical = true;
-            scroll.movementType = ScrollRect.MovementType.Clamped;
+            scroll.movementType = ScrollRect.MovementType.Elastic;
+            scroll.elasticity = 0.08f;
             scroll.scrollSensitivity = 40f;
             return scroll;
         }
@@ -1019,62 +719,50 @@ namespace DominoRush.Core.UI
         }
     }
 
+    // Keeps a button's own colours so it can go to the shared disabled look and back.
     public sealed class UiButtonFill : MonoBehaviour
     {
         private Image fill;
+        private Image lip;
         private Text label;
         private Color baseFill = Color.white;
         private Color baseLabel = Color.white;
         private bool captured;
-        private bool onColour; // built on a vivid menu card: disabled is a dark glass pill, not grey
+        private bool enabledLook = true;
+        public bool Applied => enabledLook;
 
         public void Capture(Image image, Text text)
         {
             if (captured) return;
-            onColour = UiTheme.OnDark;
             fill = image;
             label = text;
+            var lipTransform = transform.Find("Lip");
+            if (lipTransform != null) lip = lipTransform.GetComponent<Image>();
             if (fill != null) baseFill = fill.color;
             if (label != null) baseLabel = label.color;
             captured = true;
         }
 
-        public void Recolor(Color? fillColor, Color? labelColor)
+        public void Recolor(Color fillColor, Color labelColor)
         {
-            if (!captured) Capture(GetComponent<Image>(), GetComponentInChildren<Text>());
-            if (fill != null && fillColor.HasValue)
-            {
-                baseFill = fillColor.Value;
-                fill.color = baseFill;
-            }
-
-            if (label != null && labelColor.HasValue)
-            {
-                baseLabel = labelColor.Value;
-                label.color = baseLabel;
-            }
+            if (captured && fillColor == baseFill && labelColor == baseLabel) return;
+            baseFill = fillColor;
+            baseLabel = labelColor;
+            Apply(enabledLook);
         }
 
-        public void Apply(bool interactable, float alpha)
+        public void Apply(bool interactable)
         {
-            if (fill != null)
-            {
-                var c = interactable ? baseFill : (AccessibilitySettings.HighContrast ? UiTheme.Disabled : (onColour ? new Color(0.08f, 0.04f, 0.22f, 0.50f) : new Color(0.60f, 0.56f, 0.66f, 0.96f)));
-                c.a = interactable ? alpha * baseFill.a : alpha * (onColour && !AccessibilitySettings.HighContrast ? 0.50f : 0.92f);
-                if (interactable && AccessibilitySettings.HighContrast) c = baseFill;
-                fill.color = c;
-            }
-
-            if (label != null)
-            {
-                // Dark text on the grey disabled fill was unreadable; soft white reads and still looks inactive.
-                label.color = interactable ? baseLabel : (AccessibilitySettings.HighContrast ? UiTheme.DisabledText : new Color(1f, 1f, 1f, 0.86f));
-            }
+            enabledLook = interactable;
+            if (fill != null) fill.color = interactable ? baseFill : UiTheme.Disabled;
+            if (lip != null && !AccessibilitySettings.HighContrast) lip.color = interactable ? UiTheme.Lip(baseFill) : UiTheme.WellLip;
+            if (label != null) label.color = interactable ? baseLabel : UiTheme.DisabledText;
         }
     }
 
     public sealed class SafeAreaFitter : MonoBehaviour
     {
+        private const float MaxAspect = 0.75f;
         private RectTransform target;
         private RectTransform canvasRect;
         private Rect lastSafeArea;
@@ -1100,6 +788,17 @@ namespace DominoRush.Core.UI
             if (width <= 0 || height <= 0) return;
             var anchorMin = new Vector2(lastSafeArea.xMin / width, lastSafeArea.yMin / height);
             var anchorMax = new Vector2(lastSafeArea.xMax / width, lastSafeArea.yMax / height);
+            // Landscape and fullscreen PC windows: the portrait UI stays a centred tablet-shaped column over the full-width world.
+            var wide = width > height * MaxAspect;
+            var scaler = canvasRect.GetComponent<CanvasScaler>();
+            scaler.referenceResolution = wide ? new Vector2(UiTheme.RefResolution.x, 1663f) : UiTheme.RefResolution; // 1663 = canvas height at MaxAspect
+            scaler.matchWidthOrHeight = wide ? 1f : 0.5f;
+            if (wide)
+            {
+                var half = height * MaxAspect * 0.5f / width;
+                anchorMin.x = Mathf.Max(anchorMin.x, 0.5f - half);
+                anchorMax.x = Mathf.Min(anchorMax.x, 0.5f + half);
+            }
             target.anchorMin = anchorMin;
             target.anchorMax = anchorMax;
             target.offsetMin = Vector2.zero;
@@ -1115,10 +814,23 @@ namespace DominoRush.Core.UI
         private float scale = 1f;
         private bool pressing;
         private float releaseAt = -10f;
+        private RectTransform face; // the tile face that sinks onto its lip
+        private float depth;
 
-        public void Configure(RectTransform target)
+        public void Configure(RectTransform target, RectTransform tileFace = null, float lipDepth = 0f)
         {
             rect = target;
+            face = tileFace;
+            depth = lipDepth;
+        }
+
+        private void Sink(bool down)
+        {
+            if (face == null || depth <= 0f || AccessibilitySettings.HighContrast) return;
+            var y = down ? 2f : depth;
+            if (face.offsetMin.y == y) return;
+            face.offsetMax = new Vector2(0f, y - depth);
+            face.offsetMin = new Vector2(0f, y);
         }
 
         private void OnDisable()
@@ -1126,6 +838,7 @@ namespace DominoRush.Core.UI
             if (rect != null) rect.localScale = Vector3.one;
             scale = 1f;
             pressing = false;
+            Sink(false);
         }
 
         private void Update()
@@ -1141,10 +854,11 @@ namespace DominoRush.Core.UI
             var dt = Time.unscaledDeltaTime;
             var interactable = button == null || button.interactable;
             var hovered = interactable && Input.GetMouseButton(0) && RectTransformUtility.RectangleContainsScreenPoint(rect, Input.mousePosition, null);
+            Sink(hovered);
             if (hovered)
             {
                 if (!pressing) pressing = true;
-                scale = Mathf.Lerp(scale, 0.95f, dt * 26f);
+                scale = Mathf.Lerp(scale, 0.97f, dt * 26f);
             }
             else
             {
@@ -1172,7 +886,7 @@ namespace DominoRush.Core.UI
         }
     }
 
-    // Sheet open: slide 26 px + fade + row cascade (24 ms stagger). Close remains instant (150 ms handled by callers).
+    // Sheet open: slide up + fade + row cascade (24 ms stagger).
     public sealed class UiSheetAnimator : MonoBehaviour
     {
         private RectTransform rect;
@@ -1189,8 +903,7 @@ namespace DominoRush.Core.UI
             group = GetComponent<CanvasGroup>();
             if (group == null) group = gameObject.AddComponent<CanvasGroup>();
             targetY = rect != null ? rect.anchoredPosition.y : 0f;
-            var slide = Mathf.Clamp(Mathf.Abs(slideFrom) * 0.4f, 22f, 40f);
-            startY = targetY - slide;
+            startY = targetY - Mathf.Abs(slideFrom);
             elapsed = 0f;
             duration = UiStyle.DurationSlide;
             rows.Clear();
@@ -1213,7 +926,7 @@ namespace DominoRush.Core.UI
             // Rows live under the sheet's scroll content; find it by name.
             var content = FindDeep(root, "Content");
             if (content == null) return;
-            for (var i = 0; i < content.childCount && i < 24; i++)
+            for (var i = 0; i < content.childCount && i < 12; i++) // about one screen; anything further is simply there
             {
                 var child = content.GetChild(i);
                 var cg = child.GetComponent<CanvasGroup>();
@@ -1246,8 +959,7 @@ namespace DominoRush.Core.UI
             rect.anchoredPosition = new Vector2(rect.anchoredPosition.x, Mathf.LerpUnclamped(startY, targetY, eased));
             for (var i = 0; i < rows.Count; i++)
             {
-                var delay = i * 0.024f;
-                rows[i].alpha = Mathf.Clamp01((elapsed - delay) / 0.14f);
+                rows[i].alpha = Mathf.Clamp01((elapsed - i * 0.018f) / 0.12f);
             }
 
             if (k >= 1f) enabled = false;

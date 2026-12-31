@@ -131,6 +131,9 @@ namespace DominoRush.Core.Audio
             StopAll();
         }
 
+        // Automated runs (tests, screenshots) stay silent whatever the saved volume says.
+        public static bool Silent;
+
         public void RefreshVolumes()
         {
             cachedEnabled = AccessibilitySettings.AudioEnabled;
@@ -142,7 +145,7 @@ namespace DominoRush.Core.Audio
             bool enabled = AccessibilitySettings.AudioEnabled;
             float music = Mathf.Clamp01(AccessibilitySettings.MusicVolume);
 
-            AudioListener.volume = enabled ? Mathf.Clamp01(AccessibilitySettings.MasterVolume) : 0f;
+            AudioListener.volume = enabled && !Silent ? Mathf.Clamp01(AccessibilitySettings.MasterVolume) : 0f;
 
             if (!initialized)
             {

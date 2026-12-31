@@ -30,8 +30,8 @@ namespace DominoRush.Core.Boot
         private RectTransform codexRoot;
         private int buildSpeed;
         private Button speedButton;
-        private Text titleText;
         private Text statusText;
+        private RectTransform toastRoot;
         private Text toastText;
         private Text selectedText;
         private Button toppleButton;
@@ -137,8 +137,8 @@ namespace DominoRush.Core.Boot
             overlayRoot = null;
             slotLayer = null;
             trayRoot = null;
-            titleText = null;
             statusText = null;
+            toastRoot = null;
             toastText = null;
             selectedText = null;
             toppleButton = null;
@@ -246,6 +246,8 @@ namespace DominoRush.Core.Boot
             if (hudRoot != null) Destroy(hudRoot.gameObject);
             if (overlayRoot != null) Destroy(overlayRoot.gameObject);
             if (slotLayer != null) Destroy(slotLayer.gameObject);
+            if (toastRoot != null) Destroy(toastRoot.gameObject);
+            if (codexRoot != null) Destroy(codexRoot.gameObject);
             selectRoot = null;
             hudRoot = null;
             overlayRoot = null;
@@ -256,8 +258,8 @@ namespace DominoRush.Core.Boot
             levelButtons.Clear();
             codexRoot = null;
             speedButton = null;
-            titleText = null;
             statusText = null;
+            toastRoot = null;
             toastText = null;
             selectedText = null;
             toppleButton = null;
@@ -278,136 +280,103 @@ namespace DominoRush.Core.Boot
             ClearScreen();
             ApplyBuildCamera();
 
-            selectRoot = UiFactory.CreateRect("BuildLevelSelect", ui.SafeRoot);
-            UiFactory.Stretch(selectRoot);
-            var dim = UiFactory.Solid(selectRoot, "Dim", new Color(0.07f, 0.03f, 0.13f, 0.55f));
-            UiFactory.Stretch(dim.rectTransform);
-            dim.raycastTarget = true;
-
-            var panel = UiFactory.FramedPanel(selectRoot, "Panel", UiTheme.Panel, UiTheme.PanelFrame, 34, 8);
-            var panelRect = (RectTransform)panel.transform.parent;
-            panelRect.anchorMin = new Vector2(0.03f, 0.04f);
-            panelRect.anchorMax = new Vector2(0.97f, 0.96f);
-            panelRect.offsetMin = Vector2.zero;
-            panelRect.offsetMax = Vector2.zero;
-
             var stars = StarsMap();
-            var title = UiFactory.TitleLabel(panel.transform, "Title", "BUILD & TOPPLE", 40, UiTheme.Text, TextAnchor.MiddleLeft);
-            UiFactory.Anchor(title.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f));
-            title.rectTransform.offsetMin = new Vector2(32f, -96f);
-            title.rectTransform.offsetMax = new Vector2(-250f, -16f);
-            var subtitle = UiFactory.Label(panel.transform, "Subtitle", "Build a guided domino run, commit once, watch the server-style timeline topple.  Total stars: " + campaign.TotalStars(stars) + "/180", 22, UiTheme.Muted, TextAnchor.MiddleLeft, true);
-            UiFactory.Anchor(subtitle.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f));
-            subtitle.rectTransform.offsetMin = new Vector2(32f, -138f);
-            subtitle.rectTransform.offsetMax = new Vector2(-250f, -98f);
-            var codexButton = UiFactory.Button(panel.transform, "Codex", "STONE CODEX", UiTheme.Teal, Color.white, ShowCodex, 21);
-            UiFactory.Anchor(codexButton.GetComponent<RectTransform>(), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f));
-            codexButton.GetComponent<RectTransform>().sizeDelta = new Vector2(200f, 76f);
-            codexButton.GetComponent<RectTransform>().anchoredPosition = new Vector2(-136f, -26f);
-
-            var close = UiFactory.CircleButton(panel.transform, "Close", UiTheme.Rose, UiTheme.Gold, Close);
-            UiFactory.Anchor(close.GetComponent<RectTransform>(), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f));
-            close.GetComponent<RectTransform>().sizeDelta = new Vector2(104f, 104f);
-            close.GetComponent<RectTransform>().anchoredPosition = new Vector2(-18f, -14f);
-            var closeIcon = UiFactory.Icon(close.transform, "Icon", "close", Color.white, 42f);
-            UiFactory.Stretch(closeIcon.rectTransform);
-            closeIcon.rectTransform.offsetMin = new Vector2(31f, 31f);
-            closeIcon.rectTransform.offsetMax = new Vector2(-31f, -31f);
-            closeIcon.raycastTarget = false;
-
-            var contentArea = UiFactory.CreateRect("ContentArea", panel.transform);
-            UiFactory.Anchor(contentArea, new Vector2(0f, 0f), new Vector2(1f, 1f), new Vector2(0.5f, 0.5f));
-            contentArea.offsetMin = new Vector2(20f, 20f);
-            contentArea.offsetMax = new Vector2(-20f, -152f);
+            RectTransform panel;
             RectTransform content;
-            UiFactory.Scroll(contentArea, "Scroll", out content);
+            var scroll = UiFactory.Sheet(ui.SheetLayer, "BuildLevelSelect", "build", "Build & Topple", campaign.TotalStars(stars) + " of " + campaign.Levels.Count * 3 + " stars", Close, out selectRoot, out panel, out content);
+            RectTransform playNext = null;
 
-            var hcBuild = AccessibilitySettings.HighContrast;
-            var worldTints = new[]
-            {
-                UiTheme.GreenV3, UiTheme.RoseV3, UiTheme.Amethyst, UiTheme.Azure, UiTheme.RedV3, UiTheme.Royal,
-            };
+            var intro = UiFactory.MakeRow(content, "Intro", UiFactory.Tall(108f), 20f);
+            UiFactory.AddButtonIcon(UiFactory.ButtonQuiet(intro, "Codex", "Meet the stones", ShowCodex), "how", 56f);
+
             for (var w = 0; w < BuildCampaign.WorldOrder.Length; w++)
             {
                 var worldId = BuildCampaign.WorldOrder[w];
                 var worldLevels = campaign.LevelsForWorld(worldId);
                 var unlockedWorld = campaign.IsWorldUnlocked(worldId, stars);
-                var header = UiFactory.CreateRect("WorldHeader", content);
-                UiFactory.PreferredHeight(header.gameObject, 96f);
-                var ribbon = UiFactory.Ribbon(header, "WorldRibbon", BuildCampaign.WorldName(worldId).ToUpperInvariant() + (unlockedWorld ? "  \u2022  " + worldLevels.Count + " LEVELS" : "  \u2022  LOCKED"), hcBuild ? null : "ribbon_velvet", 26, hcBuild ? UiTheme.AccentText : UiTheme.CreamHi);
-                UiFactory.Stretch(ribbon.rectTransform);
-                ribbon.rectTransform.offsetMin = new Vector2(24f, 18f);
-                ribbon.rectTransform.offsetMax = new Vector2(-24f, -8f);
-                if (!unlockedWorld) ribbon.color = new Color(0.62f, 0.62f, 0.68f, 1f);
+                var worldStars = 0;
+                foreach (var level in worldLevels) worldStars += BuildCampaign.GetStars(stars, level.LevelId);
 
-                var rowsNeeded = Mathf.Max(1, Mathf.CeilToInt(worldLevels.Count / 5f));
-                var trail = UiFactory.CreateRect("Trail" + w, content);
-                UiFactory.PreferredHeight(trail.gameObject, rowsNeeded * 232f + 120f); // room for the level names under the last row
+                var card = (RectTransform)UiFactory.Card(content, "World" + w, 40).transform.parent;
+                UiFactory.MakeColumn(card, 22, 24, 18f);
+                var head = UiFactory.CreateRect("Head", card);
+                UiFactory.PreferredHeight(head.gameObject, UiFactory.Tall(104f));
+                var art = UiFactory.RichIcon(head, "Icon", "world" + w, 104f);
+                UiFactory.Pin(art.rectTransform, 0f, 0.5f, 2f, 0f, 104f, 104f);
+                var name = UiFactory.Label(head, "Name", BuildCampaign.WorldName(worldId), UiTheme.Heading, UiTheme.Text, TextAnchor.LowerLeft, true);
+                Region(name.rectTransform, 0.48f, 1f, 126f, -80f);
+                UiFactory.Fit(name);
+                var detail = UiFactory.Label(head, "Detail", unlockedWorld ? worldStars + " of " + worldLevels.Count * 3 + " stars" : "Finish the world before to open it", UiTheme.Caption, UiTheme.Muted, TextAnchor.UpperLeft);
+                Region(detail.rectTransform, 0f, 0.48f, 126f, -80f);
+                UiFactory.Fit(detail);
+                if (!unlockedWorld)
+                {
+                    art.color = new Color(1f, 1f, 1f, 0.5f);
+                    UiFactory.Pin(UiFactory.Glyph(head, "lock", UiTheme.Muted, 48f).rectTransform, 1f, 0.5f, -12f, 0f, 48f, 48f);
+                }
+
+                if (!unlockedWorld) continue; // locked worlds stay one quiet line until they open
+
+                RectTransform row = null;
                 for (var index = 0; index < worldLevels.Count; index++)
                 {
+                    if (index % 5 == 0) row = UiFactory.MakeRow(card, "Levels", UiFactory.Tall(206f), 12f);
                     var level = worldLevels[index];
                     var unlocked = campaign.IsLevelUnlocked(worldId, level.LevelId, stars);
                     var best = BuildCampaign.GetStars(stars, level.LevelId);
-                    var captured = level;
-                    var rowIndex = index / 5;
-                    var within = index % 5;
-                    var nodeCenterX = 74f + within * 194f;
-                    var rowOffset = (rowsNeeded - 1) * 116f - rowIndex * 232f;
-                    var nodeCenterY = rowOffset + (within % 2 == 0 ? -46f : 40f);
-                    if (within < 4 && index + 1 < worldLevels.Count)
-                    {
-                        var nextYOffset = (within + 1) % 2 == 0 ? -46f : 40f;
-                        var nextY = rowOffset + nextYOffset;
-                        for (var d = 0; d < 4; d++)
-                        {
-                            var t = (d + 1) / 5f;
-                            var x1 = nodeCenterX + 68f;
-                            var x2 = nodeCenterX + 194f - 68f;
-                            var dot = UiFactory.Panel(trail, "PathDot", hcBuild ? new Color(0.5f, 0.5f, 0.5f, 1f) : new Color(0.55f, 0.40f, 0.22f, 0.40f), 6);
-                            dot.sprite = ProceduralTextures.Circle();
-                            dot.raycastTarget = false;
-                            UiFactory.Anchor(dot.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0.5f, 0.5f));
-                            dot.rectTransform.sizeDelta = new Vector2(12f, 12f);
-                            dot.rectTransform.anchoredPosition = new Vector2(Mathf.Lerp(x1, x2, t), Mathf.Lerp(nodeCenterY, nextY, t));
-                        }
-                    }
-
-                    var discColor = unlocked ? (hcBuild ? new Color(0.14f, 0.14f, 0.14f, 1f) : worldTints[w % worldTints.Length]) : (hcBuild ? new Color(0.28f, 0.28f, 0.28f, 1f) : UiTheme.Slate);
-                    var button = UiFactory.CircleButton(trail, "Level_" + level.LevelId, discColor, hcBuild ? UiTheme.Accent : UiTheme.Gold, () =>
-                    {
-                        if (campaign.IsLevelUnlocked(captured.WorldId, captured.LevelId, StarsMap())) StartLevel(captured);
-                        else ShowToastSelect("Clear the previous level to unlock this one.");
-                    });
-                    var rect = button.GetComponent<RectTransform>();
-                    UiFactory.Anchor(rect, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0.5f, 0.5f));
-                    rect.sizeDelta = new Vector2(128f, 128f);
-                    rect.anchoredPosition = new Vector2(nodeCenterX, nodeCenterY);
-                    var num = UiFactory.TitleLabel(rect, "Number", (index + 1).ToString(CultureInfo.InvariantCulture), 44, unlocked ? UiTheme.PrimaryText : UiTheme.CreamLo, TextAnchor.MiddleCenter);
-                    UiFactory.Stretch(num.rectTransform);
-                    num.rectTransform.offsetMin = new Vector2(0f, 8f);
-                    num.rectTransform.offsetMax = Vector2.zero;
-                    var starsLabel = UiFactory.Label(rect, "Stars", unlocked ? (best > 0 ? new string('\u2605', best) : "\u2606") : string.Empty, 20, unlocked ? UiTheme.GoldHiV3 : UiTheme.CreamLo, TextAnchor.MiddleCenter, true, true);
-                    UiFactory.Stretch(starsLabel.rectTransform);
-                    starsLabel.rectTransform.offsetMin = new Vector2(0f, -50f);
-                    starsLabel.rectTransform.offsetMax = new Vector2(0f, -24f);
-                    var nameLabel = UiFactory.Label(trail, "LevelName", level.DisplayName, 18, UiTheme.Text, TextAnchor.MiddleCenter, true, false);
-                    UiFactory.Anchor(nameLabel.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0.5f, 1f));
-                    nameLabel.rectTransform.sizeDelta = new Vector2(176f, 56f);
-                    nameLabel.rectTransform.anchoredPosition = new Vector2(nodeCenterX, nodeCenterY - 72f);
-                    nameLabel.horizontalOverflow = HorizontalWrapMode.Wrap;
-                    nameLabel.verticalOverflow = VerticalWrapMode.Truncate;
-                    if (!unlocked)
-                    {
-                        var lockIcon = UiFactory.Icon(rect, "Lock", "lock", Color.white, 44f);
-                        UiFactory.Anchor(lockIcon.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f));
-                        lockIcon.rectTransform.anchoredPosition = Vector2.zero;
-                        num.gameObject.SetActive(false);
-                    }
-                    if (!unlocked) UiFactory.SetButtonInteractable(button, false);
+                    var next = unlocked && best == 0 && playNext == null;
+                    var button = LevelTile(row, level, index + 1, unlocked, next, best);
+                    if (next) playNext = card;
                     levelButtons.Add(button);
                 }
             }
+
+            LayoutRebuilder.ForceRebuildLayoutImmediate(content);
+            if (playNext != null) content.anchoredPosition = new Vector2(0f, Mathf.Clamp(-playNext.anchoredPosition.y - playNext.rect.height * 0.5f - 150f, 0f, Mathf.Max(0f, content.rect.height - scroll.viewport.rect.height)));
+            BuildToast();
+            panel.gameObject.AddComponent<UiSheetAnimator>().Begin(AccessibilitySettings.ReducedMotion ? 0f : 90f);
         }
+
+        private static void Region(RectTransform rect, float yMin, float yMax, float left, float right)
+        {
+            UiFactory.Anchor(rect, new Vector2(0f, yMin), new Vector2(1f, yMax), new Vector2(0f, 0.5f));
+            rect.offsetMin = new Vector2(left, 0f);
+            rect.offsetMax = new Vector2(right, 0f);
+        }
+
+        // A level is a domino: number on the upper half, stars and name on the lower one.
+        private Button LevelTile(Transform row, BuildLevel level, int number, bool unlocked, bool next, int best)
+        {
+            var fill = !unlocked ? UiTheme.InfoFill : next ? UiTheme.ButtonPrimary : UiTheme.ButtonDark;
+            var ink = !unlocked ? UiTheme.Muted : next ? UiTheme.PrimaryText : Color.white;
+            var face = UiFactory.Surface(row, "Level_" + level.LevelId, 26, fill, 0f, unlocked ? 8f : 0f);
+            var button = UiFactory.MakeButton(face.transform.parent.gameObject, face, face.rectTransform, unlocked ? 8f : 0f, () =>
+            {
+                if (game.AudioDirector != null) game.AudioDirector.PlayUiClick();
+                if (campaign.IsLevelUnlocked(level.WorldId, level.LevelId, StarsMap())) StartLevel(level);
+                else ShowToastSelect("Earn a star on the level before this one first.");
+            });
+            if (unlocked)
+            {
+                var label = UiFactory.Label(face.transform, "Number", number.ToString(CultureInfo.InvariantCulture), 52, ink, TextAnchor.MiddleCenter, true);
+                Region(label.rectTransform, 0.56f, 1f, 4f, -4f);
+                UiFactory.Fit(label);
+            }
+            else UiFactory.Pin(UiFactory.Glyph(face.transform, "lock", ink, 44f).rectTransform, 0.5f, 0.76f, 0f, 0f, 44f, 44f);
+
+            for (var i = 0; i < 3; i++)
+            {
+                var star = UiFactory.RichIcon(face.transform, "Star" + i, i < best ? "star" : "glyph_star", 36f);
+                UiFactory.Pin(star.rectTransform, 0.5f, 0.47f, (i - 1) * 38f, 0f, 36f, 36f);
+                if (i >= best) star.color = new Color(ink.r, ink.g, ink.b, 0.28f);
+            }
+
+            var name = UiFactory.Label(face.transform, "Name", level.DisplayName, 25, ink, TextAnchor.MiddleCenter);
+            Region(name.rectTransform, 0.03f, 0.36f, 6f, -6f);
+            UiFactory.FitBox(name, 0.72f);
+            return button;
+        }
+
         private void ShowToastSelect(string message)
         {
             ShowToast(message);
@@ -477,126 +446,123 @@ namespace DominoRush.Core.Boot
             hudRoot = UiFactory.CreateRect("BuildHud", ui.HudLayer);
             UiFactory.Stretch(hudRoot);
 
-            // Top bar.
-            var topBar = AccessibilitySettings.HighContrast
-                ? UiFactory.FramedPanel(hudRoot, "TopBar", UiTheme.TopBarFill, UiTheme.PanelFrame, 30, 6)
-                : UiFactory.GlassPanel(hudRoot, "TopBar", 30, new Color(0.165f, 0.082f, 0.33f, 0.97f), new Color(1f, 0.77f, 0.24f, 0.75f));
-            var topRect = (RectTransform)topBar.transform.parent;
-            UiFactory.Anchor(topRect, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f));
-            topRect.offsetMin = new Vector2(16f, -178f);
-            topRect.offsetMax = new Vector2(-16f, -12f);
-            var back = UiFactory.Button(topBar.transform, "Back", "LEVELS", UiTheme.Button, UiTheme.ButtonText, BackToLevels, 22);
-            UiFactory.Anchor(back.GetComponent<RectTransform>(), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f));
-            back.GetComponent<RectTransform>().sizeDelta = new Vector2(150f, 82f);
-            back.GetComponent<RectTransform>().anchoredPosition = new Vector2(14f, 0f);
-            titleText = UiFactory.TitleLabel(topBar.transform, "Title", currentLevel.DisplayName, 32, Color.white, TextAnchor.MiddleLeft);
-            UiFactory.Anchor(titleText.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 1f), new Vector2(0f, 0.5f));
-            titleText.rectTransform.offsetMin = new Vector2(180f, 44f);
-            titleText.rectTransform.offsetMax = new Vector2(-200f, -8f);
-            statusText = UiFactory.Label(topBar.transform, "Status", "", 23, new Color(1f, 0.92f, 0.7f, 1f), TextAnchor.MiddleLeft, true);
-            UiFactory.Anchor(statusText.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 1f), new Vector2(0f, 0.5f));
-            statusText.rectTransform.offsetMin = new Vector2(182f, 10f);
-            statusText.rectTransform.offsetMax = new Vector2(-200f, -56f);
-            skipButton = UiFactory.Button(topBar.transform, "Skip", "SKIP", UiTheme.Pink, Color.white, OnSkip, 24);
-            UiFactory.Anchor(skipButton.GetComponent<RectTransform>(), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f));
-            skipButton.GetComponent<RectTransform>().sizeDelta = new Vector2(140f, 82f);
-            skipButton.GetComponent<RectTransform>().anchoredPosition = new Vector2(-14f, 0f);
+            // ----- Top: back, level name, speed -----
+            var back = UiFactory.IconButton(hudRoot, "Back", "back", UiTheme.ButtonDark, Color.white, BackToLevels, 100f);
+            UiFactory.Pin((RectTransform)back.transform, 0f, 1f, 20f, -20f, 100f, 100f);
+
+            var titleFace = UiFactory.Surface(hudRoot, "TitleCard", 32, UiTheme.Card, 0.16f, 6f);
+            var titleRect = (RectTransform)titleFace.transform.parent;
+            UiFactory.Anchor(titleRect, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f));
+            titleRect.offsetMin = new Vector2(134f, -120f);
+            titleRect.offsetMax = new Vector2(-196f, -20f);
+            var title = UiFactory.Label(titleFace.transform, "Title", currentLevel.DisplayName, 34, UiTheme.Text, TextAnchor.LowerLeft, true);
+            Region(title.rectTransform, 0.46f, 0.96f, 28f, -20f);
+            UiFactory.Fit(title);
+            statusText = UiFactory.Label(titleFace.transform, "Status", "", UiTheme.Caption, UiTheme.Muted, TextAnchor.UpperLeft);
+            Region(statusText.rectTransform, 0.06f, 0.46f, 28f, -20f);
+            UiFactory.Fit(statusText);
+
+            speedButton = UiFactory.ButtonDark(hudRoot, "Speed", SpeedLabel(), OnCycleSpeed, 30);
+            UiFactory.Pin((RectTransform)speedButton.transform, 1f, 1f, -20f, -20f, 162f, 100f);
+            skipButton = UiFactory.ButtonPrimary(hudRoot, "Skip", "Skip", OnSkip, 32);
+            UiFactory.Pin((RectTransform)skipButton.transform, 1f, 1f, -20f, -136f, 162f, 88f);
             skipButton.gameObject.SetActive(false);
-            speedButton = UiFactory.Button(topBar.transform, "Speed", SpeedLabel(), UiTheme.Teal, Color.white, OnCycleSpeed, 21);
-            UiFactory.Anchor(speedButton.GetComponent<RectTransform>(), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f));
-            speedButton.GetComponent<RectTransform>().sizeDelta = new Vector2(148f, 82f);
-            speedButton.GetComponent<RectTransform>().anchoredPosition = new Vector2(-162f, 0f);
-            statusText.rectTransform.offsetMax = new Vector2(-320f, -56f);
-            titleText.rectTransform.offsetMax = new Vector2(-320f, -8f);
 
-            // Goals strip.
-            var goalsPanel = UiFactory.FramedPanel(hudRoot, "Goals", UiTheme.InfoFill, UiTheme.InfoBorder, 22, 4);
-            var goalsRect = (RectTransform)goalsPanel.transform.parent;
-            UiFactory.Anchor(goalsRect, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f));
-            goalsRect.offsetMin = new Vector2(24f, -238f);
-            goalsRect.offsetMax = new Vector2(-24f, -188f);
-            var goalText = UiFactory.Label(goalsPanel.transform, "GoalText", GoalsLine(currentLevel), 23, UiTheme.Text, TextAnchor.MiddleCenter, true);
-            UiFactory.Stretch(goalText.rectTransform);
-            goalText.rectTransform.offsetMin = new Vector2(14f, 2f);
-            goalText.rectTransform.offsetMax = new Vector2(-14f, -2f);
-
-            // Toast.
-            toastText = UiFactory.Label(hudRoot, "Toast", "", 25, Color.white, TextAnchor.MiddleCenter, true, true);
-            UiFactory.Anchor(toastText.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f));
-            toastText.rectTransform.offsetMin = new Vector2(24f, -304f);
-            toastText.rectTransform.offsetMax = new Vector2(-24f, -246f);
-            toastText.gameObject.SetActive(false);
-
-            // Stone tray.
-            trayRoot = UiFactory.CreateRect("Tray", hudRoot);
-            UiFactory.Stretch(trayRoot);
-            var trayPanel = UiFactory.FramedPanel(trayRoot, "TrayPanel", UiTheme.Panel, UiTheme.PanelFrame, 28, 6);
-            var trayRect = (RectTransform)trayPanel.transform.parent;
-            UiFactory.Anchor(trayRect, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0f));
-            trayRect.offsetMin = new Vector2(14f, 218f);
-            trayRect.offsetMax = new Vector2(-14f, 386f);
-            var trayHeader = UiFactory.Label(trayPanel.transform, "TrayLabel", "STONES", 20, UiTheme.Muted, TextAnchor.UpperLeft, true);
-            UiFactory.Anchor(trayHeader.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f));
-            trayHeader.rectTransform.offsetMin = new Vector2(24f, -34f);
-            trayHeader.rectTransform.offsetMax = new Vector2(-24f, -6f);
-            selectedText = UiFactory.Label(trayPanel.transform, "Selected", "", 21, UiTheme.Text, TextAnchor.UpperRight, true);
-            UiFactory.Anchor(selectedText.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f));
-            selectedText.rectTransform.offsetMin = new Vector2(300f, -34f);
-            selectedText.rectTransform.offsetMax = new Vector2(-24f, -6f);
-
-            var stones = new List<string>();
-            foreach (var stone in BuildStones.All)
-            {
-                int total;
-                if (currentLevel.Inventory.TryGetValue(stone.Id, out total) && total > 0) stones.Add(stone.Id);
-            }
-
-            var chipWidth = Mathf.Min(148f, (980f - (stones.Count - 1) * 8f) / Mathf.Max(1, stones.Count));
-            for (var i = 0; i < stones.Count; i++)
-            {
-                var stoneId = stones[i];
-                var button = UiFactory.Button(trayPanel.transform, "Chip_" + stoneId, "", BuildStage.StoneColor(stoneId), BuildStage.StoneTextColor(stoneId), () => SelectStone(stoneId), 21);
-                UiFactory.Anchor(button.GetComponent<RectTransform>(), new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f));
-                button.GetComponent<RectTransform>().sizeDelta = new Vector2(chipWidth, 112f);
-                button.GetComponent<RectTransform>().anchoredPosition = new Vector2(20f + i * (chipWidth + 8f), 18f);
-                chipButtons[stoneId] = button;
-            }
-
-            // Action bar.
-            var actionBar = UiFactory.CreateRect("Actions", hudRoot);
-            UiFactory.Anchor(actionBar, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0f));
-            actionBar.offsetMin = new Vector2(14f, 36f);
-            actionBar.offsetMax = new Vector2(-14f, 200f);
-            clearButton = UiFactory.Button(actionBar, "Clear", "CLEAR", UiTheme.Button, UiTheme.ButtonText, OnClear, 26);
-            UiFactory.Anchor(clearButton.GetComponent<RectTransform>(), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f));
-            clearButton.GetComponent<RectTransform>().sizeDelta = new Vector2(168f, 124f);
-            clearButton.GetComponent<RectTransform>().anchoredPosition = new Vector2(0f, 0f);
-            autoButton = UiFactory.Button(actionBar, "Auto", "AUTO", UiTheme.Teal, Color.white, OnAuto, 26);
-            UiFactory.Anchor(autoButton.GetComponent<RectTransform>(), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f));
-            autoButton.GetComponent<RectTransform>().sizeDelta = new Vector2(168f, 124f);
-            autoButton.GetComponent<RectTransform>().anchoredPosition = new Vector2(180f, 0f);
-            toppleButton = UiFactory.Button(actionBar, "Topple", "TOPPLE!", UiTheme.ButtonPrimary, UiTheme.PrimaryText, OnTopple, 40, true);
-            UiFactory.Anchor(toppleButton.GetComponent<RectTransform>(), new Vector2(0f, 0.5f), new Vector2(1f, 0.5f), new Vector2(0.5f, 0.5f));
-            toppleButton.GetComponent<RectTransform>().offsetMin = new Vector2(360f, -62f);
-            toppleButton.GetComponent<RectTransform>().offsetMax = new Vector2(0f, 62f);
-        }
-
-        private static string GoalsLine(BuildLevel level)
-        {
-            var parts = new List<string>();
-            var ordered = new List<BuildStarGoal>(level.Goals);
+            // ----- Goals: one card per star -----
+            var goals = UiFactory.MakeRow(hudRoot, "Goals", 88f, 12f);
+            UiFactory.Anchor(goals, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f));
+            goals.offsetMin = new Vector2(20f, -224f);
+            goals.offsetMax = new Vector2(-20f, -136f);
+            var ordered = new List<BuildStarGoal>(currentLevel.Goals);
             ordered.Sort((a, b) => a.Stars.CompareTo(b.Stars));
             foreach (var goal in ordered)
             {
-                string text;
-                if (goal.Kind == BuildGoalKinds.ToppleAll) text = "topple all";
-                else if (goal.Kind == BuildGoalKinds.ScoreAtLeast) text = goal.Target + " score";
-                else if (goal.Kind == BuildGoalKinds.GemsAtLeast) text = goal.Target + " gem" + (goal.Target == 1 ? string.Empty : "s");
-                else text = goal.Kind;
-                parts.Add(goal.Stars + "-star: " + text);
+                var chip = UiFactory.Surface(goals, "Goal" + goal.Stars, 28, UiTheme.Card, 0.14f);
+                for (var i = 0; i < goal.Stars; i++) UiFactory.Pin(UiFactory.RichIcon(chip.transform, "Star", "star", 34f).rectTransform, 0.5f, 1f, (i - (goal.Stars - 1) * 0.5f) * 36f, -8f, 34f, 34f);
+                var text = UiFactory.Label(chip.transform, "Text", GoalText(goal), 26, UiTheme.Text, TextAnchor.MiddleCenter, true);
+                Region(text.rectTransform, 0.06f, 0.52f, 10f, -10f);
+                UiFactory.Fit(text);
             }
 
-            return "Goals  -  " + string.Join("   |   ", parts.ToArray());
+            BuildToast();
+
+            // ----- Dock: stones, then actions -----
+            trayRoot = UiFactory.CreateRect("Tray", hudRoot);
+            UiFactory.Stretch(trayRoot);
+            var dockFace = UiFactory.Surface(trayRoot, "Dock", 56, UiTheme.Panel, 0.30f);
+            dockFace.raycastTarget = true;
+            var dock = (RectTransform)dockFace.transform.parent;
+            UiFactory.Anchor(dock, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0f));
+            dock.offsetMin = new Vector2(0f, -400f);
+            dock.offsetMax = new Vector2(0f, 396f);
+            selectedText = UiFactory.Label(trayRoot, "Selected", "", UiTheme.Caption, UiTheme.Muted, TextAnchor.MiddleCenter, true);
+            UiFactory.Anchor(selectedText.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0f));
+            selectedText.rectTransform.offsetMin = new Vector2(32f, 334f);
+            selectedText.rectTransform.offsetMax = new Vector2(-32f, 382f);
+            UiFactory.Fit(selectedText);
+
+            var stones = UiFactory.MakeRow(trayRoot, "Stones", 130f, 12f);
+            UiFactory.Anchor(stones, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0f));
+            stones.offsetMin = new Vector2(28f, 196f);
+            stones.offsetMax = new Vector2(-28f, 326f);
+            foreach (var stone in BuildStones.All)
+            {
+                int total;
+                if (!currentLevel.Inventory.TryGetValue(stone.Id, out total) || total <= 0) continue;
+                var stoneId = stone.Id;
+                var button = UiFactory.Button(stones, "Chip_" + stoneId, "", BuildStage.StoneColor(stoneId), BuildStage.StoneTextColor(stoneId), () => SelectStone(stoneId), 28);
+                chipButtons[stoneId] = button;
+            }
+
+            var actions = UiFactory.CreateRect("Actions", trayRoot);
+            UiFactory.Anchor(actions, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0f));
+            actions.offsetMin = new Vector2(28f, 32f);
+            actions.offsetMax = new Vector2(-28f, 176f);
+            clearButton = UiFactory.IconButton(actions, "Clear", "trash", UiTheme.ButtonQuiet, UiTheme.QuietText, OnClear, 144f);
+            UiFactory.Pin((RectTransform)clearButton.transform, 0f, 0.5f, 0f, 0f, 124f, 144f);
+            autoButton = UiFactory.IconButton(actions, "Auto", "wand", UiTheme.ButtonQuiet, UiTheme.QuietText, OnAuto, 144f);
+            UiFactory.Pin((RectTransform)autoButton.transform, 0f, 0.5f, 140f, 0f, 124f, 144f);
+            CaptionUnder(clearButton, "Clear");
+            CaptionUnder(autoButton, "Auto");
+            toppleButton = UiFactory.ButtonPrimary(actions, "Topple", "TOPPLE", OnTopple, 58);
+            var topple = (RectTransform)toppleButton.transform;
+            UiFactory.Stretch(topple);
+            topple.offsetMin = new Vector2(280f, 0f);
+        }
+
+        // An icon alone does not say what it does.
+        private static void CaptionUnder(Button button, string text)
+        {
+            var face = button.targetGraphic.transform;
+            ((RectTransform)face.Find("Glyph")).sizeDelta = new Vector2(58f, 58f);
+            ((RectTransform)face.Find("Glyph")).anchoredPosition = new Vector2(0f, 20f);
+            var label = UiFactory.Label(face, "Label", text, UiTheme.Tiny, UiTheme.QuietText, TextAnchor.MiddleCenter, true);
+            Region(label.rectTransform, 0.06f, 0.36f, 6f, -6f);
+            UiFactory.Fit(label);
+        }
+
+        private void BuildToast()
+        {
+            var face = UiFactory.Surface(ui.ToastLayer, "Toast", 36, UiTheme.ButtonDark, 0.34f);
+            toastRoot = (RectTransform)face.transform.parent;
+            UiFactory.Anchor(toastRoot, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f));
+            toastRoot.offsetMin = new Vector2(36f, -356f);
+            toastRoot.offsetMax = new Vector2(-36f, -244f); // under the goals, over the board
+            toastRoot.gameObject.AddComponent<CanvasGroup>().blocksRaycasts = false;
+            toastText = UiFactory.Label(face.transform, "Text", "", UiTheme.Body, Color.white, TextAnchor.MiddleCenter, true);
+            UiFactory.Stretch(toastText.rectTransform);
+            toastText.rectTransform.offsetMin = new Vector2(28f, 10f);
+            toastText.rectTransform.offsetMax = new Vector2(-28f, -10f);
+            UiFactory.FitBox(toastText);
+            toastRoot.gameObject.SetActive(false);
+        }
+
+        private static string GoalText(BuildStarGoal goal)
+        {
+            if (goal.Kind == BuildGoalKinds.ToppleAll) return "Topple all";
+            if (goal.Kind == BuildGoalKinds.ScoreAtLeast) return "Score " + goal.Target;
+            if (goal.Kind == BuildGoalKinds.GemsAtLeast) return goal.Target + (goal.Target == 1 ? " gem" : " gems");
+            return goal.Kind;
         }
 
         private void BuildSlotButtons()
@@ -608,10 +574,10 @@ namespace DominoRush.Core.Boot
             foreach (var edge in currentLevel.Edges)
             {
                 var slot = edge.Slot;
-                var button = UiFactory.Button(slotLayer, "Slot_" + slot, "+", UiTheme.Gold, UiTheme.AccentText, () => OnSlotClicked(slot), 19);
+                var button = UiFactory.Button(slotLayer, "Slot_" + slot, "+", UiTheme.Card, UiTheme.Text, () => OnSlotClicked(slot), 28);
                 var rect = button.GetComponent<RectTransform>();
                 UiFactory.Anchor(rect, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f));
-                rect.sizeDelta = new Vector2(128f, 80f);
+                rect.sizeDelta = new Vector2(150f, 84f);
                 slotButtons[slot] = button;
             }
         }
@@ -638,24 +604,16 @@ namespace DominoRush.Core.Boot
                 }
                 else
                 {
-                    label = "+ " + BuildStage.SlotTag(currentLevel, edge);
                     var special = edge.Gate || edge.Hazard || edge.Branch || currentLevel.IsGemSlot(slot);
-                    fill = special ? new Color(0.32f, 0.26f, 0.6f, 0.92f) : new Color(1f, 0.97f, 0.88f, 0.92f);
+                    label = special ? "+ " + BuildStage.SlotTag(currentLevel, edge) : "+";
+                    fill = special ? UiTheme.ButtonDark : UiTheme.Card;
                     text = special ? Color.white : UiTheme.Text;
                 }
 
                 UiFactory.SetButtonLabel(button, label);
-                StyleButton(button, fill, text);
+                button.GetComponentInChildren<Text>().fontSizeMax = UiTheme.Font(label == "+" ? 60 : 28);
+                UiFactory.SetButtonColors(button, fill, text);
             }
-        }
-
-        public static void StyleButton(Button button, Color fill, Color text)
-        {
-            if (button == null) return;
-            var style = button.GetComponent<UiButtonFill>();
-            if (style == null) style = button.gameObject.AddComponent<UiButtonFill>();
-            style.Capture(button.targetGraphic as Image, button.GetComponentInChildren<Text>());
-            style.Recolor(fill, text);
         }
 
         private void SelectStone(string stoneId)
@@ -706,7 +664,7 @@ namespace DominoRush.Core.Boot
 
             if (placements.Count >= currentLevel.StoneBudget)
             {
-                ShowToast("Stone budget reached - remove a stone before placing another.");
+                ShowToast("All stones are placed. Tap one on the board to take it back.");
                 return;
             }
 
@@ -715,7 +673,7 @@ namespace DominoRush.Core.Boot
                 selectedStone = FirstAvailableStone();
                 if (selectedStone == null || Remaining(selectedStone) <= 0)
                 {
-                    ShowToast("No stones left in the inventory.");
+                    ShowToast("No stones left. Tap one on the board to take it back.");
                     return;
                 }
             }
@@ -742,7 +700,7 @@ namespace DominoRush.Core.Boot
             }
 
             selectedStone = FirstAvailableStone();
-            ShowToast("Auto plan placed - tap TOPPLE to commit.");
+            ShowToast("A working plan is on the board. Tap TOPPLE!");
             UpdateUi();
         }
 
@@ -757,14 +715,18 @@ namespace DominoRush.Core.Boot
         private void UpdateUi()
         {
             if (currentLevel == null) return;
-            if (titleText != null) UiFactory.SetText(titleText, currentLevel.DisplayName + "  -  " + BuildCampaign.WorldName(currentLevel.WorldId));
             if (statusText != null)
             {
-                if (Busy && LastResult != null) UiFactory.SetText(statusText, "Score " + LastResult.Score + "  -  Gems " + LastResult.Gems);
-                else UiFactory.SetText(statusText, "Placed " + placements.Count + "/" + currentLevel.StoneBudget + "  -  Gems on board " + currentLevel.GemSlots.Count);
+                if (Busy && LastResult != null) UiFactory.SetText(statusText, "Score " + LastResult.Score + ", gems " + LastResult.Gems);
+                else UiFactory.SetText(statusText, "Placed " + placements.Count + " of " + currentLevel.StoneBudget);
             }
 
-            if (selectedText != null) UiFactory.SetText(selectedText, selectedStone != null ? "Selected: " + BuildStage.ShortName(selectedStone) + "  -  tap a slot" : "No stones left");
+            if (selectedText != null)
+            {
+                UiFactory.SetText(selectedText, placements.Count >= currentLevel.StoneBudget || selectedStone == null || Remaining(selectedStone) <= 0
+                    ? "Ready to topple" : StoneDisplayName(selectedStone) + " selected. Tap a spot on the board.");
+            }
+
             foreach (var pair in chipButtons)
             {
                 var stone = pair.Key;
@@ -773,15 +735,20 @@ namespace DominoRush.Core.Boot
                 var count = Remaining(stone);
                 var selected = stone == selectedStone;
                 UiFactory.SetButtonLabel(button, BuildStage.ShortName(stone) + "\nx" + count);
-                StyleButton(button, BuildStage.StoneColor(stone), BuildStage.StoneTextColor(stone));
-                button.transform.localScale = selected ? Vector3.one * 1.06f : Vector3.one;
-                var graphic = button.targetGraphic as Image;
-                if (graphic != null)
+                UiFactory.SetButtonColors(button, BuildStage.StoneColor(stone), BuildStage.StoneTextColor(stone));
+                var group = button.GetComponent<CanvasGroup>();
+                if (group == null) group = button.gameObject.AddComponent<CanvasGroup>();
+                group.alpha = count > 0 ? 1f : 0.4f;
+                var ring = button.transform.Find("Ring");
+                if (ring == null)
                 {
-                    var c = graphic.color;
-                    c.a = count > 0 ? 1f : 0.45f;
-                    graphic.color = c;
+                    var image = UiFactory.AddOverlay(button.transform, "Ring", ProceduralTextures.RoundedRectStroked(38, 7), UiTheme.Text);
+                    image.rectTransform.offsetMin = new Vector2(-9f, -9f);
+                    image.rectTransform.offsetMax = new Vector2(9f, 9f);
+                    ring = image.transform;
                 }
+
+                ring.gameObject.SetActive(selected && count > 0);
             }
 
             if (toppleButton != null) UiFactory.SetButtonInteractable(toppleButton, !Busy && placements.Count > 0);
@@ -795,7 +762,9 @@ namespace DominoRush.Core.Boot
         {
             if (toastText == null) return;
             toastText.text = message;
-            toastText.gameObject.SetActive(true);
+            toastRoot.gameObject.SetActive(true);
+            toastRoot.SetAsLastSibling();
+            UiMotion.Pop(toastRoot, 0.9f, 0.24f, 1.6f);
             toastUntil = Time.unscaledTime + 3f;
         }
 
@@ -821,6 +790,7 @@ namespace DominoRush.Core.Boot
             }
 
             Busy = true;
+            toastUntil = 0f;
             skipReplay = false;
             ScreenState = "toppling";
             UpdateUi();
@@ -928,7 +898,7 @@ namespace DominoRush.Core.Boot
                     if (vfx != null && !skipReplay)
                     {
                         vfx.DominoDust(pos, ClackMaterial(stoneId));
-                        if (stoneId == BuildStones.Gold && ev.ScoreDelta > 0) vfx.FloatingText("+" + ev.ScoreDelta, pos + Vector3.up * 1.3f, VfxPools.Gold, 0.85f);
+                        if (stoneId == BuildStones.Gold && ev.ScoreDelta > 0) vfx.FloatingText("+" + ev.ScoreDelta, pos + Vector3.up * 1.3f, VfxPools.Gold, 0.5f);
                     }
 
                     if (vfx != null && !skipReplay && stoneId != BuildStones.Gold)
@@ -936,7 +906,7 @@ namespace DominoRush.Core.Boot
                         vfx.SparkleBurst(pos + Vector3.up * 0.8f, VfxColor(stoneId), 8, 1.6f);
                         if (stoneId == BuildStones.Gem || stoneId == BuildStones.Mystery || stoneId == BuildStones.Wild)
                         {
-                            vfx.FloatingText(stoneId == BuildStones.Gem ? "GEM +15" : BuildStage.ShortName(stoneId) + "!", pos + Vector3.up * 1.4f, VfxColor(stoneId), 0.9f);
+                            vfx.FloatingText(stoneId == BuildStones.Gem ? "GEM +15" : BuildStage.ShortName(stoneId) + "!", pos + new Vector3(0.9f, 1.2f, 0f), VfxColor(stoneId), 0.5f);
                         }
                     }
 
@@ -945,7 +915,7 @@ namespace DominoRush.Core.Boot
                         stage.GemCollect(ev.Slot);
                         runningGems++;
                         if (audio != null) audio.PlayCoin();
-                        if (vfx != null && !skipReplay) vfx.FloatingText("+20 GEM", pos + Vector3.up * 1.8f, VfxPools.Cyan, 1f);
+                        if (vfx != null && !skipReplay) vfx.FloatingText("+20 GEM", pos + new Vector3(-0.9f, 1.8f, 0f), VfxPools.Cyan, 0.5f);
                     }
 
                     if (stoneId == BuildStones.Gem) runningGems++;
@@ -957,7 +927,7 @@ namespace DominoRush.Core.Boot
                     if (vfx != null && !skipReplay)
                     {
                         vfx.ImpactBurst(pos + Vector3.up * 0.4f, new Color(1f, 0.55f, 0.2f, 1f), false);
-                        vfx.FloatingText("+8", pos + Vector3.up * 1.2f, VfxPools.Gold, 0.85f);
+                        vfx.FloatingText("+8", pos + Vector3.up * 1.2f, VfxPools.Gold, 0.5f);
                     }
                 }
                 else if (effect == "fire-burst")
@@ -971,7 +941,7 @@ namespace DominoRush.Core.Boot
                     if (vfx != null && !skipReplay)
                     {
                         vfx.ChargeSparkles(pos + Vector3.up * 0.7f);
-                        vfx.FloatingText("+6", pos + Vector3.up * 1.3f, VfxPools.Cyan, 0.85f);
+                        vfx.FloatingText("+6", pos + Vector3.up * 1.3f, VfxPools.Cyan, 0.5f);
                     }
                 }
                 else if (effect == BuildSolver.BridgeEffect)
@@ -980,7 +950,7 @@ namespace DominoRush.Core.Boot
                     if (vfx != null && !skipReplay)
                     {
                         vfx.ImpactBurst(pos + Vector3.up * 0.3f, VfxPools.Cyan, true);
-                        vfx.FloatingText("BRIDGE +5", pos + Vector3.up * 1.3f, VfxPools.Cyan, 0.95f);
+                        vfx.FloatingText("BRIDGE +5", pos + Vector3.up * 1.3f, VfxPools.Cyan, 0.5f);
                     }
                 }
                 else if (effect == BuildSolver.KeyEffect)
@@ -989,7 +959,7 @@ namespace DominoRush.Core.Boot
                     if (vfx != null && !skipReplay)
                     {
                         vfx.ImpactBurst(pos + Vector3.up * 0.4f, VfxPools.Gold, false);
-                        vfx.FloatingText("UNLOCK +2", pos + Vector3.up * 1.3f, VfxPools.Gold, 0.85f);
+                        vfx.FloatingText("UNLOCK +2", pos + Vector3.up * 1.3f, VfxPools.Gold, 0.5f);
                     }
                 }
                 else if (effect == BuildSolver.ShieldEffect)
@@ -1003,7 +973,7 @@ namespace DominoRush.Core.Boot
                     if (vfx != null && !skipReplay)
                     {
                         vfx.SparkleBurst(pos + Vector3.up * 0.7f, VfxPools.Pink, 12, 2.0f);
-                        vfx.FloatingText("MYSTERY +" + ev.ScoreDelta, pos + Vector3.up * 1.5f, VfxPools.Pink, 1f);
+                        vfx.FloatingText("MYSTERY +" + ev.ScoreDelta, pos + Vector3.up * 1.5f, VfxPools.Pink, 0.5f);
                     }
 
                     if (effect == BuildSolver.MysteryGemEffect) runningGems++;
@@ -1013,7 +983,7 @@ namespace DominoRush.Core.Boot
                 {
                     runningScore += ev.ScoreDelta;
                     scoreEvents++;
-                    if (statusText != null) UiFactory.SetText(statusText, "Score " + runningScore + "  -  Gems " + runningGems + " (toppling...)");
+                    if (statusText != null) UiFactory.SetText(statusText, "Score " + runningScore + ", gems " + runningGems);
                 }
             }
 
@@ -1046,7 +1016,7 @@ namespace DominoRush.Core.Boot
 
         private string SpeedLabel()
         {
-            return buildSpeed == 0 ? "SPEED x1" : (buildSpeed == 1 ? "SPEED x2" : "INSTANT");
+            return buildSpeed == 0 ? "Speed x1" : (buildSpeed == 1 ? "Speed x2" : "Instant");
         }
 
         private void OnCycleSpeed()
@@ -1074,72 +1044,48 @@ namespace DominoRush.Core.Boot
             }
         }
 
-        private static string SlotTagLong(BuildLevel level, BuildEdge edge)
-        {
-            if (edge == null) return "slot";
-            if (edge.Gate) return "gate (needs a stored Key)";
-            if (edge.Hazard) return "hazard (needs a stored Shield)";
-            if (edge.Branch) return "branch (taken after a Bouncer)";
-            if (level != null && level.IsGemSlot(edge.Slot)) return "gem slot (+1 gem when toppled)";
-            return "path slot";
-        }
-
         private void ShowCodex()
         {
             if (ui == null) return;
             if (codexRoot != null) Destroy(codexRoot.gameObject);
-            codexRoot = UiFactory.CreateRect("StoneCodex", ui.SafeRoot);
-            UiFactory.Stretch(codexRoot);
-            var dim = UiFactory.Solid(codexRoot, "Dim", UiTheme.Backdrop);
-            UiFactory.Stretch(dim.rectTransform);
-            dim.raycastTarget = true;
-            var panel = UiFactory.FramedPanel(codexRoot, "Panel", UiTheme.Panel, UiTheme.PanelFrame, 34, 8);
-            var panelRect = (RectTransform)panel.transform.parent;
-            panelRect.anchorMin = new Vector2(0.05f, 0.07f);
-            panelRect.anchorMax = new Vector2(0.95f, 0.93f);
-            panelRect.offsetMin = Vector2.zero;
-            panelRect.offsetMax = Vector2.zero;
-            var title = UiFactory.TitleLabel(panel.transform, "Title", "STONE CODEX", 36, UiTheme.Text, TextAnchor.MiddleLeft);
-            UiFactory.Anchor(title.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f));
-            title.rectTransform.offsetMin = new Vector2(32f, -92f);
-            title.rectTransform.offsetMax = new Vector2(-140f, -18f);
-            var close = UiFactory.CircleButton(panel.transform, "Close", UiTheme.Rose, UiTheme.Gold, CloseCodex);
-            UiFactory.Anchor(close.GetComponent<RectTransform>(), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f));
-            close.GetComponent<RectTransform>().sizeDelta = new Vector2(96f, 96f);
-            close.GetComponent<RectTransform>().anchoredPosition = new Vector2(-16f, -12f);
-            var closeIcon = UiFactory.Icon(close.transform, "Icon", "close", Color.white, 40f);
-            UiFactory.Stretch(closeIcon.rectTransform);
-            closeIcon.rectTransform.offsetMin = new Vector2(28f, 28f);
-            closeIcon.rectTransform.offsetMax = new Vector2(-28f, -28f);
-            closeIcon.raycastTarget = false;
-
-            var contentArea = UiFactory.CreateRect("ContentArea", panel.transform);
-            UiFactory.Anchor(contentArea, new Vector2(0f, 0f), new Vector2(1f, 1f), new Vector2(0.5f, 0.5f));
-            contentArea.offsetMin = new Vector2(20f, 20f);
-            contentArea.offsetMax = new Vector2(-20f, -112f);
+            RectTransform panel;
             RectTransform content;
-            UiFactory.Scroll(contentArea, "Scroll", out content);
+            UiFactory.Sheet(ui.ModalLayer, "StoneCodex", "how", "The stones", "What each one does when it falls", CloseCodex, out codexRoot, out panel, out content);
             foreach (var stone in BuildStones.All)
             {
-                var rowFill = UiFactory.Card(content, "Stone_" + stone.Id, 22);
-                var row = (RectTransform)rowFill.transform.parent;
-                UiFactory.PreferredHeight(row.gameObject, 112f);
-                var badge = UiFactory.Panel(row.transform, "Badge", BuildStage.StoneColor(stone.Id), 18);
-                UiFactory.Anchor(badge.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f));
-                badge.rectTransform.sizeDelta = new Vector2(100f, 82f);
-                badge.rectTransform.anchoredPosition = new Vector2(14f, 0f);
-                var badgeLabel = UiFactory.Label(badge.transform, "Label", BuildStage.ShortName(stone.Id), 19, BuildStage.StoneTextColor(stone.Id), TextAnchor.MiddleCenter, true, true);
-                UiFactory.Stretch(badgeLabel.rectTransform);
-                var text = UiFactory.Label(row.transform, "Text", StoneDisplayName(stone.Id) + "  -  " + stone.BuildRole + "  -  " + stone.ToppleEffect, 23, UiTheme.Text, TextAnchor.MiddleLeft, true);
-                UiFactory.Anchor(text.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 1f), new Vector2(0f, 0.5f));
-                text.rectTransform.offsetMin = new Vector2(130f, 4f);
-                text.rectTransform.offsetMax = new Vector2(-16f, -4f);
+                var row = (RectTransform)UiFactory.Card(content, "Stone_" + stone.Id).transform.parent;
+                var layout = UiFactory.MakeColumn(row, 28, 24, 4f).GetComponent<VerticalLayoutGroup>();
+                layout.padding.left = 176;
+                var tile = UiFactory.Surface(row, "Tile", 24, BuildStage.StoneColor(stone.Id), 0.14f, 8f);
+                var tileRoot = (RectTransform)tile.transform.parent;
+                tileRoot.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
+                UiFactory.Pin(tileRoot, 0f, 0.5f, 24f, 0f, 128f, 84f);
+                var badge = UiFactory.Label(tile.transform, "Label", BuildStage.ShortName(stone.Id), 28, BuildStage.StoneTextColor(stone.Id), TextAnchor.MiddleCenter, true);
+                UiFactory.Stretch(badge.rectTransform);
+                UiFactory.Fit(badge);
+                UiFactory.Label(row, "Name", StoneDisplayName(stone.Id), 32, UiTheme.Text, TextAnchor.UpperLeft, true);
+                UiFactory.Label(row, "Text", StoneInfo(stone.Id), UiTheme.Caption, UiTheme.Muted, TextAnchor.UpperLeft);
             }
 
-            var foot = UiFactory.Label(panel.transform, "Foot", "Every stone has its own 3D shape, colour and emblem - readable in greyscale. Slot pads show gates, hazards, branches and gem slots.", 21, UiTheme.Muted, TextAnchor.MiddleCenter, true);
-            UiFactory.Anchor(foot.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0f));
-            foot.rectTransform.offsetMin = new Vector2(24f, 14f);
-            foot.rectTransform.offsetMax = new Vector2(-24f, 52f);
+            panel.gameObject.AddComponent<UiSheetAnimator>().Begin(AccessibilitySettings.ReducedMotion ? 0f : 90f);
+        }
+
+        private static string StoneInfo(string stoneId)
+        {
+            switch (stoneId)
+            {
+                case BuildStones.Gold: return "The basic stone. Adds score with every link.";
+                case BuildStones.Gem: return "Drops a gem when it falls.";
+                case BuildStones.Wild: return "Carries the chain over one gap.";
+                case BuildStones.Fire: return "Sets the next two stones on fire for extra score.";
+                case BuildStones.Chain: return "Sets off the last three stones once more.";
+                case BuildStones.Key: return "Opens one locked gate. Place it before the gate.";
+                case BuildStones.Shield: return "Gets the chain past one hazard. Place it before the hazard.";
+                case BuildStones.Heavy: return "Short and strong. Hits harder and reaches farther.";
+                case BuildStones.Bouncer: return "Sends the chain down a side branch.";
+                case BuildStones.Mystery: return "A surprise: bonus score or a gem.";
+                default: return string.Empty;
+            }
         }
 
         public void OpenCodex()
@@ -1160,84 +1106,58 @@ namespace DominoRush.Core.Boot
         {
             ScreenState = "result";
             if (overlayRoot != null) Destroy(overlayRoot.gameObject);
-            overlayRoot = UiFactory.CreateRect("BuildResult", ui.ModalLayer);
-            UiFactory.Stretch(overlayRoot);
-            var dim = UiFactory.Solid(overlayRoot, "Dim", UiTheme.Backdrop);
-            UiFactory.Stretch(dim.rectTransform);
-            dim.raycastTarget = true;
-            var panel = UiFactory.FramedPanel(overlayRoot, "ResultPanel", UiTheme.Panel, UiTheme.PanelFrame, 34, 8);
-            var panelRect = (RectTransform)panel.transform.parent;
-            UiFactory.Anchor(panelRect, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f));
-            panelRect.sizeDelta = new Vector2(880f, 820f);
-            UiMotion.Pop(panelRect, 0.84f, 0.3f);
-            var celebrate = UiFactory.Icon(panelRect, "Celebrate", result.IsSuccess ? "trophy" : "flame", result.IsSuccess ? UiTheme.GoldHiV3 : UiTheme.CoralHi, 96f);
-            UiFactory.Anchor(celebrate.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 0.5f));
-            celebrate.rectTransform.anchoredPosition = new Vector2(0f, 6f);
+            string note;
+            if (result.IsSuccess) note = result.Stars >= 3 ? "A perfect run!" : "The chain reached the finish. Try again for more stars.";
+            else if (result.Stalls.Count > 0)
+            {
+                var reason = result.Stalls[0].Reason;
+                note = reason == BuildSolver.GapReason ? "The chain met a gap. Put a stone there, or bridge it with a Wild." :
+                    reason == BuildSolver.GateReason ? "The chain met a locked gate. Put a Key before it." :
+                    reason == BuildSolver.HazardReason ? "The chain met a hazard. Put a Shield before it." :
+                    "The chain ran out of road before the finish.";
+            }
+            else note = "The chain stopped before the finish.";
 
-            var heading = result.IsSuccess ? "TOPPLE COMPLETE!" : "CHAIN STALLED";
-            var title = UiFactory.TitleLabel(panel.transform, "Title", heading, 42, result.IsSuccess ? UiTheme.GreenDark : UiTheme.Orange, TextAnchor.MiddleCenter);
-            UiFactory.Anchor(title.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f));
-            title.rectTransform.offsetMin = new Vector2(24f, -98f);
-            title.rectTransform.offsetMax = new Vector2(-24f, -16f);
-
+            var column = UiFactory.Dialog(ui.ModalLayer, "BuildResult", null, result.IsSuccess ? "Level complete!" : "So close!", null, out overlayRoot);
+            var starRow = UiFactory.CreateRect("Stars", column);
+            starRow.SetSiblingIndex(column.Find("Title").GetSiblingIndex());
+            UiFactory.PreferredHeight(starRow.gameObject, 190f);
             for (var i = 0; i < 3; i++)
             {
                 var earned = i < result.Stars;
-                var star = UiFactory.Icon(panel.transform, "Star" + i, "star", earned ? UiTheme.Gold : new Color(0.78f, 0.74f, 0.68f, 1f), 92f);
-                UiFactory.Anchor(star.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 0.5f));
-                star.rectTransform.anchoredPosition = new Vector2((i - 1) * 130f, -184f);
-                if (earned) UiMotion.Pop(star.rectTransform, 0.2f, 0.34f, 2.2f, 0.14f + i * 0.12f);
+                var star = UiFactory.RichIcon(starRow, "Star" + i, earned ? "star" : "glyph_star", i == 1 ? 190f : 150f);
+                star.rectTransform.anchoredPosition = new Vector2((i - 1) * 190f, i == 1 ? 14f : -10f);
+                if (!earned) star.color = UiTheme.Track;
+                if (earned) UiMotion.Pop(star.rectTransform, 0.2f, 0.34f, 2.2f, 0.14f + i * 0.14f);
             }
 
-            var score = UiFactory.TitleLabel(panel.transform, "Score", "Score " + result.Score + "   -   Gems " + result.Gems, 34, UiTheme.Text, TextAnchor.MiddleCenter);
-            UiFactory.Anchor(score.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f));
-            score.rectTransform.offsetMin = new Vector2(24f, -318f);
-            score.rectTransform.offsetMax = new Vector2(-24f, -238f);
+            UiFactory.Label(column, "Note", note, UiTheme.Body, UiTheme.Muted, TextAnchor.MiddleCenter);
+            var stats = UiFactory.MakeRow(column, "Stats", UiFactory.Tall(136f), 16f);
+            Stat(stats, "Score", result.Score.ToString(CultureInfo.InvariantCulture));
+            Stat(stats, "Gems", result.Gems.ToString(CultureInfo.InvariantCulture));
+            Stat(stats, "Stones", result.Placements.Count.ToString(CultureInfo.InvariantCulture));
+            if (result.BridgesUsed > 0) Stat(stats, "Bridges", result.BridgesUsed.ToString(CultureInfo.InvariantCulture));
+            if (result.Replays > 0) Stat(stats, "Replays", result.Replays.ToString(CultureInfo.InvariantCulture));
 
-            var detail = "Stones " + result.Placements.Count + "   -   Events " + result.Events.Count +
-                         (result.BridgesUsed > 0 ? "   -   Bridges " + result.BridgesUsed : string.Empty) +
-                         (result.Replays > 0 ? "   -   Replays " + result.Replays : string.Empty);
-            var detailLabel = UiFactory.Label(panel.transform, "Detail", detail, 24, UiTheme.Muted, TextAnchor.MiddleCenter, true);
-            UiFactory.Anchor(detailLabel.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f));
-            detailLabel.rectTransform.offsetMin = new Vector2(24f, -362f);
-            detailLabel.rectTransform.offsetMax = new Vector2(-24f, -318f);
-
-            string note;
-            if (result.IsSuccess) note = "All stones toppled and the finish was reached. Retries are free.";
-            else if (result.Stalls.Count > 0)
-            {
-                var stall = result.Stalls[0];
-                var reason = stall.Reason == BuildSolver.GapReason ? "a gap (place a stone or bridge it with Wild)" :
-                    stall.Reason == BuildSolver.GateReason ? "a locked gate (place Key before it)" :
-                    stall.Reason == BuildSolver.HazardReason ? "a hazard (place Shield before it)" :
-                    stall.Reason == BuildSolver.CapReason ? "the solver event cap" : "a dead end";
-                note = "Stopped at " + stall.NodeId + " by " + reason + ".";
-            }
-            else note = "The chain stopped before the finish.";
-            var noteLabel = UiFactory.Label(panel.transform, "Note", note, 24, UiTheme.Text, TextAnchor.MiddleCenter, true);
-            UiFactory.Anchor(noteLabel.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f));
-            noteLabel.rectTransform.offsetMin = new Vector2(36f, -440f);
-            noteLabel.rectTransform.offsetMax = new Vector2(-36f, -370f);
-
+            // The strongest button is always the most useful next step.
             var next = campaign.NextLevel(currentLevel);
             var nextUnlocked = next != null && result.Stars >= 1 && campaign.IsLevelUnlocked(next.WorldId, next.LevelId, StarsMap());
-            var retry = UiFactory.Button(panel.transform, "Retry", "RETRY", UiTheme.Button, UiTheme.ButtonText, () => StartLevel(currentLevel), 28);
-            UiFactory.Anchor(retry.GetComponent<RectTransform>(), new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f));
-            retry.GetComponent<RectTransform>().sizeDelta = new Vector2(236f, 120f);
-            retry.GetComponent<RectTransform>().anchoredPosition = new Vector2(34f, 36f);
-            var levels = UiFactory.Button(panel.transform, "Levels", "LEVELS", UiTheme.Teal, Color.white, ShowLevelSelect, 28);
-            UiFactory.Anchor(levels.GetComponent<RectTransform>(), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f));
-            levels.GetComponent<RectTransform>().sizeDelta = new Vector2(236f, 120f);
-            levels.GetComponent<RectTransform>().anchoredPosition = new Vector2(0f, 36f);
-            var nextButton = UiFactory.Button(panel.transform, "Next", nextUnlocked ? "NEXT LEVEL" : (result.Stars >= 1 ? "NEXT LOCKED" : "NEED 1 STAR"), UiTheme.ButtonPrimary, UiTheme.PrimaryText, () =>
-            {
-                if (!nextUnlocked || next == null) return;
-                StartLevel(next);
-            }, 28, true);
-            UiFactory.Anchor(nextButton.GetComponent<RectTransform>(), new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(1f, 0f));
-            nextButton.GetComponent<RectTransform>().sizeDelta = new Vector2(292f, 120f);
-            nextButton.GetComponent<RectTransform>().anchoredPosition = new Vector2(-34f, 36f);
-            if (!nextUnlocked) UiFactory.SetButtonInteractable(nextButton, false);
+            if (nextUnlocked) UiFactory.PreferredHeight(UiFactory.ButtonPrimary(column, "Next", "Next level", () => StartLevel(next)).gameObject, UiFactory.Tall(124f));
+            else UiFactory.PreferredHeight(UiFactory.ButtonPrimary(column, "Retry", "Try again", () => StartLevel(currentLevel)).gameObject, UiFactory.Tall(124f));
+            var row = UiFactory.MakeRow(column, "Buttons", UiFactory.Tall(104f), 20f);
+            UiFactory.ButtonQuiet(row, "Levels", "All levels", ShowLevelSelect);
+            if (nextUnlocked) UiFactory.ButtonQuiet(row, "Retry", "Try again", () => StartLevel(currentLevel));
+        }
+
+        private static void Stat(Transform row, string name, string value)
+        {
+            var tile = UiFactory.Surface(row, name, 28, UiTheme.InfoFill, 0f);
+            var amount = UiFactory.Label(tile.transform, "Value", value, 44, UiTheme.Text, TextAnchor.LowerCenter, true);
+            Region(amount.rectTransform, 0.42f, 0.96f, 6f, -6f);
+            UiFactory.Fit(amount);
+            var label = UiFactory.Label(tile.transform, "Name", name, UiTheme.Tiny, UiTheme.Muted, TextAnchor.UpperCenter);
+            Region(label.rectTransform, 0.06f, 0.42f, 6f, -6f);
+            UiFactory.Fit(label);
         }
 
         private void BackToLevels()
@@ -1252,7 +1172,7 @@ namespace DominoRush.Core.Boot
         {
             if (!Active) return;
             if (stage != null) stage.UpdateIdle(Time.time);
-            if (toastText != null && toastText.gameObject.activeSelf && Time.unscaledTime >= toastUntil) toastText.gameObject.SetActive(false);
+            if (toastRoot != null && toastRoot.gameObject.activeSelf && Time.unscaledTime >= toastUntil) toastRoot.gameObject.SetActive(false);
 
             if (Input.GetKeyDown(KeyCode.Escape))
             {
@@ -1287,7 +1207,7 @@ namespace DominoRush.Core.Boot
                         // A placed stone must stay visible: its chip shrinks to a name tag beside the stone.
                         var placed = placements.ContainsKey(pair.Key);
                         var chip = button.GetComponent<RectTransform>();
-                        chip.sizeDelta = placed ? new Vector2(120f, 52f) : new Vector2(128f, 80f);
+                        chip.sizeDelta = placed ? new Vector2(132f, 60f) : new Vector2(150f, 84f);
                         chip.anchoredPosition = local + (placed ? new Vector2(-116f, 36f) : new Vector2(0f, 86f));
                     }
                 }

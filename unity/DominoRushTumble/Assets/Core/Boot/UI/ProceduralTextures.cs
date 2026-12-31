@@ -81,6 +81,34 @@ namespace DominoRush.Core.UI
             return sprite;
         }
 
+        // A blurred rounded rectangle: the soft drop shadow under every tile. The blur lives in the outer `blur` px.
+        public static Sprite SoftShadow(int radius, int blur)
+        {
+            var key = "ss:" + radius + ":" + blur;
+            Sprite cached;
+            if (Cache.TryGetValue(key, out cached) && cached != null) return cached;
+            var edge = radius + blur * 2;
+            var size = edge * 2 + 4;
+            var texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            var pixels = new Color[size * size];
+            for (var y = 0; y < size; y++)
+            {
+                for (var x = 0; x < size; x++)
+                {
+                    var d = RoundedSdf(x + 0.5f - blur, y + 0.5f - blur, size - blur * 2, size - blur * 2, radius);
+                    var a = Mathf.Clamp01(0.5f - d / (2f * blur));
+                    pixels[y * size + x] = new Color(1f, 1f, 1f, a * a * (3f - 2f * a));
+                }
+            }
+
+            texture.SetPixels(pixels);
+            texture.Apply();
+            texture.wrapMode = TextureWrapMode.Clamp;
+            var sprite = Sprite.Create(texture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, new Vector4(edge, edge, edge, edge));
+            Cache[key] = sprite;
+            return sprite;
+        }
+
         public static Sprite RoundedRectStroked(int radius, int border = 4, int width = 96, int height = 96)
         {
             var b = Mathf.Clamp(border, 1, Mathf.Min(width, height) / 3);
@@ -193,59 +221,6 @@ namespace DominoRush.Core.UI
             return sprite;
         }
 
-        public static Sprite FadeUp()
-        {
-            Sprite cached;
-            if (Cache.TryGetValue("fade-up", out cached) && cached != null) return cached;
-            const int width = 4;
-            const int height = 96;
-            var texture = new Texture2D(width, height, TextureFormat.RGBA32, false);
-            var pixels = new Color[width * height];
-            for (var y = 0; y < height; y++)
-            {
-                var t = y / (float)(height - 1);
-                var a = Mathf.SmoothStep(1f, 0f, t);
-                for (var x = 0; x < width; x++) pixels[y * width + x] = new Color(1f, 1f, 1f, a);
-            }
-
-            texture.SetPixels(pixels);
-            texture.Apply();
-            texture.wrapMode = TextureWrapMode.Clamp;
-            var sprite = Sprite.Create(texture, new Rect(0, 0, width, height), new Vector2(0.5f, 0.5f), 100f);
-            Cache["fade-up"] = sprite;
-            return sprite;
-        }
-
-        // Soft light rays for the burst behind a reward icon.
-        public static Sprite Sunburst()
-        {
-            Sprite cached;
-            if (Cache.TryGetValue("sunburst", out cached) && cached != null) return cached;
-            const int size = 160;
-            var texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
-            var pixels = new Color[size * size];
-            var center = (size - 1) * 0.5f;
-            for (var y = 0; y < size; y++)
-            {
-                for (var x = 0; x < size; x++)
-                {
-                    var dx = (x - center) / center;
-                    var dy = (y - center) / center;
-                    var d = Mathf.Sqrt(dx * dx + dy * dy);
-                    var ray = Mathf.SmoothStep(0.25f, 0.75f, Mathf.Abs(Mathf.Sin(Mathf.Atan2(dy, dx) * 6f)));
-                    var a = Mathf.Clamp01(1f - d) * Mathf.SmoothStep(0f, 0.25f, d) * ray;
-                    pixels[y * size + x] = new Color(1f, 1f, 1f, a);
-                }
-            }
-
-            texture.SetPixels(pixels);
-            texture.Apply();
-            texture.wrapMode = TextureWrapMode.Clamp;
-            var sprite = Sprite.Create(texture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f);
-            Cache["sunburst"] = sprite;
-            return sprite;
-        }
-
         public static Sprite RadialGlow()
         {
             Sprite cached;
@@ -275,86 +250,6 @@ namespace DominoRush.Core.UI
             return sprite;
         }
 
-        public static Sprite CircleGloss()
-        {
-            Sprite cached;
-            if (Cache.TryGetValue("circle-gloss", out cached) && cached != null) return cached;
-            const int size = 64;
-            var texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
-            var pixels = new Color[size * size];
-            var center = (size - 1) * 0.5f;
-            for (var y = 0; y < size; y++)
-            {
-                for (var x = 0; x < size; x++)
-                {
-                    var nx = (x - center) / center;
-                    var ny = (y - center) / center;
-                    var inside = nx * nx + ny * ny <= 0.94f;
-                    var gloss = Mathf.Clamp01((ny - 0.12f) * 1.9f) * Mathf.Clamp01(1f - Mathf.Abs(nx) * 1.05f);
-                    pixels[y * size + x] = new Color(1f, 1f, 1f, inside ? gloss * 0.55f : 0f);
-                }
-            }
-
-            texture.SetPixels(pixels);
-            texture.Apply();
-            texture.wrapMode = TextureWrapMode.Clamp;
-            var sprite = Sprite.Create(texture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f);
-            Cache["circle-gloss"] = sprite;
-            return sprite;
-        }
-
-        public static Sprite GradientGoldOrange()
-        {
-            Sprite cached;
-            if (Cache.TryGetValue("grad-gold-orange", out cached) && cached != null) return cached;
-            const int width = 64;
-            const int height = 4;
-            var texture = new Texture2D(width, height, TextureFormat.RGBA32, false);
-            var pixels = new Color[width * height];
-            var gold = new Color32(0xFF, 0xC9, 0x3C, 0xFF);
-            var orange = new Color32(0xFF, 0x7A, 0x1A, 0xFF);
-            for (var y = 0; y < height; y++)
-            {
-                for (var x = 0; x < width; x++)
-                {
-                    pixels[y * width + x] = Color.Lerp(gold, orange, x / (float)(width - 1));
-                }
-            }
-
-            texture.SetPixels(pixels);
-            texture.Apply();
-            texture.wrapMode = TextureWrapMode.Clamp;
-            var sprite = Sprite.Create(texture, new Rect(0, 0, width, height), new Vector2(0.5f, 0.5f), 100f);
-            Cache["grad-gold-orange"] = sprite;
-            return sprite;
-        }
-
-        public static Sprite GradientGreen()
-        {
-            Sprite cached;
-            if (Cache.TryGetValue("grad-green", out cached) && cached != null) return cached;
-            const int width = 64;
-            const int height = 4;
-            var texture = new Texture2D(width, height, TextureFormat.RGBA32, false);
-            var pixels = new Color[width * height];
-            var top = new Color32(0x4B, 0xD2, 0x7E, 0xFF);
-            var bottom = new Color32(0x22, 0x98, 0x4F, 0xFF);
-            for (var y = 0; y < height; y++)
-            {
-                for (var x = 0; x < width; x++)
-                {
-                    pixels[y * width + x] = Color.Lerp(bottom, top, x / (float)(width - 1));
-                }
-            }
-
-            texture.SetPixels(pixels);
-            texture.Apply();
-            texture.wrapMode = TextureWrapMode.Clamp;
-            var sprite = Sprite.Create(texture, new Rect(0, 0, width, height), new Vector2(0.5f, 0.5f), 100f);
-            Cache["grad-green"] = sprite;
-            return sprite;
-        }
-
         public static Sprite Circle()
         {
             Sprite cached;
@@ -379,50 +274,6 @@ namespace DominoRush.Core.UI
             texture.Apply();
             var sprite = Sprite.Create(texture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f);
             Cache["circle"] = sprite;
-            return sprite;
-        }
-
-        public static Sprite GradientTop()
-        {
-            Sprite cached;
-            if (Cache.TryGetValue("grad-top", out cached) && cached != null) return cached;
-            const int width = 4;
-            const int height = 64;
-            var texture = new Texture2D(width, height, TextureFormat.RGBA32, false);
-            var pixels = new Color[width * height];
-            for (var y = 0; y < height; y++)
-            {
-                var a = Mathf.SmoothStep(1f, 0f, y / (float)(height - 1));
-                for (var x = 0; x < width; x++) pixels[y * width + x] = new Color(1f, 1f, 1f, a);
-            }
-
-            texture.SetPixels(pixels);
-            texture.Apply();
-            texture.wrapMode = TextureWrapMode.Clamp;
-            var sprite = Sprite.Create(texture, new Rect(0, 0, width, height), new Vector2(0.5f, 0.5f), 100f);
-            Cache["grad-top"] = sprite;
-            return sprite;
-        }
-
-        public static Sprite Gloss()
-        {
-            Sprite cached;
-            if (Cache.TryGetValue("gloss", out cached) && cached != null) return cached;
-            const int width = 4;
-            const int height = 64;
-            var texture = new Texture2D(width, height, TextureFormat.RGBA32, false);
-            var pixels = new Color[width * height];
-            for (var y = 0; y < height; y++)
-            {
-                var a = Mathf.SmoothStep(0f, 1f, y / (float)(height - 1));
-                for (var x = 0; x < width; x++) pixels[y * width + x] = new Color(1f, 1f, 1f, a);
-            }
-
-            texture.SetPixels(pixels);
-            texture.Apply();
-            texture.wrapMode = TextureWrapMode.Clamp;
-            var sprite = Sprite.Create(texture, new Rect(0, 0, width, height), new Vector2(0.5f, 0.5f), 100f);
-            Cache["gloss"] = sprite;
             return sprite;
         }
 
@@ -485,66 +336,6 @@ namespace DominoRush.Core.UI
             texture.wrapMode = TextureWrapMode.Clamp;
             texture.filterMode = FilterMode.Bilinear;
             var sprite = Sprite.Create(texture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f);
-            Cache[key] = sprite;
-            return sprite;
-        }
-
-        public static Sprite GlossArc(int radius, int width = 96, int height = 96)
-        {
-            var key = "rra:" + radius + ":" + width + ":" + height;
-            Sprite cached;
-            if (Cache.TryGetValue(key, out cached) && cached != null) return cached;
-            var texture = new Texture2D(width, height, TextureFormat.RGBA32, false);
-            var pixels = new Color[width * height];
-            var r = Mathf.Min(radius, Mathf.Min(width, height) / 2);
-            for (var y = 0; y < height; y++)
-            {
-                for (var x = 0; x < width; x++)
-                {
-                    var coverage = RoundedCoverage(x + 0.5f, y + 0.5f, width, height, r);
-                    var nx = ((x + 0.5f) / width) * 2f - 1f;
-                    var ny = (y + 0.5f) / height;
-                    var ex = nx / 0.98f;
-                    var ey = (ny - 0.88f) / 0.5f;
-                    var oval = Mathf.Clamp01((1f - Mathf.Sqrt(ex * ex + ey * ey)) * 5f);
-                    pixels[y * width + x] = new Color(1f, 1f, 1f, coverage * oval);
-                }
-            }
-
-            texture.SetPixels(pixels);
-            texture.Apply();
-            texture.wrapMode = TextureWrapMode.Clamp;
-            var slice = Mathf.Min(r, Mathf.Min(width, height) / 2);
-            var sprite = Sprite.Create(texture, new Rect(0, 0, width, height), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, new Vector4(slice, slice, slice, slice));
-            Cache[key] = sprite;
-            return sprite;
-        }
-
-        public static Sprite InnerShadow(int radius, int width = 96, int height = 96)
-        {
-            var key = "rri:" + radius + ":" + width + ":" + height;
-            Sprite cached;
-            if (Cache.TryGetValue(key, out cached) && cached != null) return cached;
-            var texture = new Texture2D(width, height, TextureFormat.RGBA32, false);
-            var pixels = new Color[width * height];
-            var r = Mathf.Min(radius, Mathf.Min(width, height) / 2);
-            var band = Mathf.Min(width, height) * 0.16f;
-            for (var y = 0; y < height; y++)
-            {
-                for (var x = 0; x < width; x++)
-                {
-                    var d = RoundedSdf(x + 0.5f, y + 0.5f, width, height, r);
-                    var edge = Mathf.Clamp01(1f + d / band);
-                    var a = edge * edge * edge;
-                    pixels[y * width + x] = new Color(1f, 1f, 1f, a);
-                }
-            }
-
-            texture.SetPixels(pixels);
-            texture.Apply();
-            texture.wrapMode = TextureWrapMode.Clamp;
-            var slice = Mathf.Min(r, Mathf.Min(width, height) / 2);
-            var sprite = Sprite.Create(texture, new Rect(0, 0, width, height), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, new Vector4(slice, slice, slice, slice));
             Cache[key] = sprite;
             return sprite;
         }

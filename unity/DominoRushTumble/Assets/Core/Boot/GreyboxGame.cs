@@ -18,7 +18,7 @@ using UnityEngine.Rendering.Universal;
 namespace DominoRush.Core.Boot
 {
     [DefaultExecutionOrder(-100)]
-    public sealed class GreyboxGame : MonoBehaviour
+    public sealed partial class GreyboxGame : MonoBehaviour
     {
         public const uint DefaultSeed = 20261224u;
 
@@ -88,6 +88,7 @@ namespace DominoRush.Core.Boot
                 return;
             }
 
+            if (Application.isBatchMode) { AudioDirector.Silent = true; AudioListener.volume = 0f; }
             SetupScene();
             CreateSession(Seed);
             Hud = gameObject.AddComponent<GreyboxHud>();
@@ -101,6 +102,7 @@ namespace DominoRush.Core.Boot
         {
             string shotPath = null;
             string shotSheet = null;
+            string shotTour = null;
             var shotPush = false;
             var delay = 3f;
             var shotBuildLevel = null as string;
@@ -115,6 +117,10 @@ namespace DominoRush.Core.Boot
             {
                 if (args[i] == "-shotPath" && i + 1 < args.Length) shotPath = args[i + 1];
                 else if (args[i] == "-shotSheet" && i + 1 < args.Length) shotSheet = args[i + 1];
+                else if (args[i] == "-shotTour" && i + 1 < args.Length) shotTour = args[i + 1];
+                else if (args[i] == "-shotScale" && i + 1 < args.Length) int.TryParse(args[i + 1], out shotScale);
+                else if (args[i] == "-shotPart" && i + 1 < args.Length) int.TryParse(args[i + 1], out shotPart);
+                else if (args[i] == "-shotReducedMotion") AccessibilitySettings.ReducedMotion = true;
                 else if (args[i] == "-shotPush") shotPush = true;
                 else if (args[i] == "-shotHighContrast") AccessibilitySettings.HighContrast = true;
                 else if (args[i] == "-shotTextSize" && i + 1 < args.Length) { int step; if (int.TryParse(args[i + 1], out step)) AccessibilitySettings.TextSizeStep = step; }
@@ -130,12 +136,25 @@ namespace DominoRush.Core.Boot
                 else if (args[i] == "-shotHeight" && i + 1 < args.Length) int.TryParse(args[i + 1], out shotHeight);
             }
 
+            if (!string.IsNullOrEmpty(shotTour))
+            {
+                AudioDirector.Silent = true;
+                AudioListener.volume = 0f;
+                Application.runInBackground = true; // several shapes are photographed side by side
+                StartCoroutine(ShotTourRoutine(shotTour));
+                return;
+            }
+
             if (string.IsNullOrEmpty(shotPath)) return;
-            AudioListener.volume = 0f; // screenshot runs are automated: keep them silent
+            AudioDirector.Silent = true; // screenshot runs are automated: keep them silent
+            AudioListener.volume = 0f;
+            SetPersistenceEnabled(false); // and never write the player's save
             StartCoroutine(ScreenshotRoutine(shotPath, shotSheet, shotPush, delay, shotBuildSelect, shotBuildLevel, shotBuildAuto, shotBuildTopple, shotBuildCodex, shotWorld));
         }
 
         private float shotPushWait = 2.8f;
+        private int shotScale = 1;
+        private int shotPart;
         private int shotWidth;
         private int shotHeight;
 
@@ -250,7 +269,7 @@ namespace DominoRush.Core.Boot
             }
         }
 
-        private static void CaptureScreenshotViaReflection(string shotPath)
+        private static void CaptureScreenshotViaReflection(string shotPath, int scale = 1)
         {
             try
             {
@@ -265,8 +284,8 @@ namespace DominoRush.Core.Boot
                 }
 
                 if (captureType == null) return;
-                var method = captureType.GetMethod("CaptureScreenshot", new[] { typeof(string) });
-                if (method != null) method.Invoke(null, new object[] { shotPath });
+                var method = captureType.GetMethod("CaptureScreenshot", new[] { typeof(string), typeof(int) });
+                if (method != null) method.Invoke(null, new object[] { shotPath, scale });
             }
             catch (Exception error)
             {
@@ -401,7 +420,7 @@ namespace DominoRush.Core.Boot
             Session.ApplyRegen();
             if (Session.TryDailyGift())
             {
-                SetBanner("Daily gift: +" + Config.dailies.giftPushes + " Push");
+                SetBanner("Daily gift: +" + Config.dailies.giftPushes + (Config.dailies.giftPushes == 1 ? " push" : " pushes"));
             }
 
             FtueStageKey = null;
@@ -599,7 +618,7 @@ namespace DominoRush.Core.Boot
             var result = Session.Push(SelectedLane);
             if (!result.ok)
             {
-                SetBanner(result.error ?? "Push refused");
+                SetBanner("That push did not go through. Try again.");
                 AudioDirector.PlayError();
                 return;
             }
@@ -652,7 +671,7 @@ namespace DominoRush.Core.Boot
             var result = Session.TryUpgradeLandmark(index);
             if (!result.ok)
             {
-                SetBanner(result.error == "NotEnoughCurrency" ? "Not enough coins for " + landmarkName : "Cannot build " + landmarkName);
+                SetBanner(result.error == "NotEnoughCurrency" ? "You need more coins for " + landmarkName + "." : landmarkName + " cannot be built right now.");
                 AudioDirector.PlayError();
                 return;
             }
@@ -675,7 +694,7 @@ namespace DominoRush.Core.Boot
                 AudioDirector.PlayBuildTap();
                 AudioDirector.PlayUpgrade();
                 AudioDirector.Haptic(HapticStrength.Light);
-                SetBanner("Repaired " + landmarkName + "! Rebuild reward +" + Config.incoming.rebuildRewardCoins);
+                SetBanner("Repaired " + landmarkName + "! +" + Config.incoming.rebuildRewardCoins + " coins");
             }
             else if (result.worldCompleted)
             {
@@ -698,14 +717,14 @@ namespace DominoRush.Core.Boot
             {
                 AudioDirector.PlayJackpot();
                 AudioDirector.Haptic(HapticStrength.Medium);
-                SetBanner(landmarkName + " is now GRAND!");
+                SetBanner(landmarkName + " is finished!");
             }
             else
             {
                 AudioDirector.PlayBuildTap();
                 AudioDirector.PlayUpgrade();
                 AudioDirector.Haptic(HapticStrength.Light);
-                SetBanner(landmarkName + " upgraded: step " + result.newStep + "/" + Config.design.upgradeStepsPerLandmark);
+                SetBanner(landmarkName + " upgraded: " + result.newStep + " of " + Config.design.upgradeStepsPerLandmark);
             }
 
             RefreshWorld();
@@ -723,14 +742,14 @@ namespace DominoRush.Core.Boot
             {
                 AudioDirector.PlayShield();
                 AudioDirector.Haptic(HapticStrength.Light);
-                SetBanner("Shield blocked a Sparring wreck! Revenge bonus ready for 12h.");
+                SetBanner("Your shield blocked a wreck! Raid them back for a bonus.");
             }
             else if (result.ok && result.landmarkIndex >= 0)
             {
                 AudioDirector.PlayWreck();
                 AudioDirector.PlayShieldBreak();
                 AudioDirector.Haptic(HapticStrength.Medium);
-                SetBanner("A Sparring wreck damaged " + Session.Kingdom.Landmarks[result.landmarkIndex].name + ". Tap it to repair. Revenge is ready!");
+                SetBanner("A rival damaged " + Session.Kingdom.Landmarks[result.landmarkIndex].name + ". Tap it to repair.");
             }
 
             SaveNow();
@@ -744,7 +763,7 @@ namespace DominoRush.Core.Boot
                 var launch = Session.ResolveRaid(targetId, Math.Max(0, stokeBonusBp));
                 if (!launch.ok)
                 {
-                    SetBanner(launch.error ?? "Raid refused");
+                    SetBanner("The raid did not go through. Try again.");
                     AudioDirector.PlayError();
                     return;
                 }
@@ -752,22 +771,22 @@ namespace DominoRush.Core.Boot
                 AudioDirector.PlayRaid();
                 AudioDirector.PlayCoin();
                 AudioDirector.Haptic(HapticStrength.Medium);
-                SetBanner("Raid committed against " + launch.targetId + " (Sparring): +" + launch.stolen + " coins" + (launch.revenge ? " (revenge bonus +" + launch.bonusCoins + ")" : string.Empty)
-                    + (stokeBonusBp >= 0 ? "  \u2022  Timing: " + DominoRush.Features.Raid.StokeMath.Grade(stokeBonusBp) : string.Empty));
+                SetBanner((stokeBonusBp >= 0 ? DominoRush.Features.Raid.StokeMath.Grade(stokeBonusBp) + " timing! " : "Raid won! ") + "+" + launch.stolen + " coins"
+                    + (launch.revenge ? ", with " + launch.bonusCoins + " for revenge" : string.Empty));
             }
             else if (Session.PendingTokenKind == "wreck")
             {
                 var wreck = Session.ResolveWreck(targetId);
                 if (!wreck.ok)
                 {
-                    SetBanner(wreck.error ?? "Wreck refused");
+                    SetBanner("The wreck did not go through. Try again.");
                     AudioDirector.PlayError();
                     return;
                 }
 
                 AudioDirector.PlayWreck();
                 AudioDirector.Haptic(HapticStrength.Medium);
-                SetBanner(wreck.shieldBroken ? "Wreck committed: Sparring shield broken" : "Wreck committed: Sparring landmark damaged");
+                SetBanner(wreck.shieldBroken ? "Wreck won! Their shield is broken." : "Wreck won! Their landmark is damaged.");
             }
 
             PromptKind = null;
@@ -831,7 +850,7 @@ namespace DominoRush.Core.Boot
             Banner = string.Empty;
             RefreshWorld();
             if (Hud != null) Hud.NotifyReset();
-            SetBanner("Fresh session ready: Rocco is waiting for the first Push.");
+            SetBanner("Fresh start! Rocco is waiting for your first push.");
             SaveNow();
         }
 

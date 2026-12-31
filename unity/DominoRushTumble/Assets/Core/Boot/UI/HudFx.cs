@@ -52,12 +52,7 @@ namespace DominoRush.Core.UI
 
         private static readonly Color[] ConfettiColors =
         {
-            new Color32(0xFF, 0xD1, 0x4A, 0xFF),
-            new Color32(0xFF, 0x6F, 0xA8, 0xFF),
-            new Color32(0x4F, 0xE3, 0xC3, 0xFF),
-            new Color32(0x6B, 0xC7, 0xFF, 0xFF),
-            new Color32(0xFF, 0xF1, 0xD6, 0xFF),
-            new Color32(0xFF, 0xA4, 0x3D, 0xFF),
+            UiTheme.Coral, UiTheme.Gold, UiTheme.Violet, UiTheme.White, UiTheme.Pink, UiTheme.Blue,
         };
 
         private RectTransform canvasRect;
@@ -95,7 +90,7 @@ namespace DominoRush.Core.UI
             if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(canvasRect, new Vector2(screenPoint.x, screenPoint.y), null, out var start)) return;
             var targetScreen = RectTransformUtility.WorldToScreenPoint(null, coinTarget.position);
             if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(canvasRect, targetScreen, null, out var end)) return;
-            if (coinSprite == null) coinSprite = ProceduralTextures.RichIcon("coin");
+            if (coinSprite == null) coinSprite = UiFactory.IconSprite("coin");
 
             var count = Mathf.Clamp(3 + (amount / 3), 4, 9);
             for (var i = 0; i < count; i++)

@@ -1,0 +1,205 @@
+using System;
+using System.Collections;
+using System.IO;
+using DominoRush.Core.State;
+using DominoRush.Core.UI;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace DominoRush.Core.Boot
+{
+    // -shotTour <folder>: photographs every screen and state in one silent run, on a throwaway session,
+    // and logs any text that does not fit ("LAYOUT" lines). The player's save is never read or written.
+    public sealed partial class GreyboxGame
+    {
+        private string tourFolder;
+        private int tourIndex;
+
+        private IEnumerator ShotTourRoutine(string folder)
+        {
+            tourFolder = folder;
+            Directory.CreateDirectory(folder);
+            SetPersistenceEnabled(false);
+            Session = new PrototypeSession(Config, 7u);
+            FtueStageKey = null;
+            UpdateFtueStage();
+            RefreshWorld();
+            yield return new WaitForSecondsRealtime(2.5f);
+            yield return Shot("home-first");
+            RequestPush();
+            yield return new WaitForSecondsRealtime(1.2f);
+            yield return Shot("home-pushing");
+            var wait = 15f;
+            while (Busy && wait > 0f) { wait -= Time.unscaledDeltaTime; yield return null; }
+            yield return new WaitForSecondsRealtime(0.8f);
+            yield return Shot("ftue-tip");
+
+            // A player some days in: every sheet has something ready, something done and something locked.
+            Session.AddCoinsForTesting(4000, 0);
+            Session.AddGems(140);
+            for (var i = 0; i < 60; i++) { Session.TopUpPushes(5); Session.Push(null); }
+            for (var i = 0; i < 6; i++) Session.TryUpgradeLandmark(i % 4);
+            Session.MarkFtueFinished();
+            Session.ClaimDailyQuest(0);
+            Session.ClaimPassTier(1, false);
+            while (!Session.HasPendingToken || Session.PendingTokenKind != "raid") { Session.TopUpPushes(5); Session.Push(null); }
+            Session.TopUpPushes(23);
+            Busy = false;
+            ShowFtueOverlay = false;
+            RefreshWorld();
+            Hud.Controller.ClearOverlays();
+            yield return new WaitForSecondsRealtime(4f);
+            Hud.Controller.OpenSheetByName("raid-prompt");
+            yield return new WaitForSecondsRealtime(0.6f);
+            yield return Shot("raid-prompt");
+            ResolvePendingTarget(null);
+            yield return new WaitForSecondsRealtime(0.5f);
+            yield return Shot("toast");
+            Hud.Controller.ClearOverlays();
+            yield return new WaitForSecondsRealtime(4f);
+            Hud.Controller.ClearOverlays();
+            yield return null;
+            yield return Shot("home");
+
+            // Two halves can run side by side: -shotPart 1 (home and sheets), -shotPart 2 (dialogs and Build & Topple).
+            if (shotPart != 2) foreach (var name in new[] { "hub", "world", "raid", "album", "quests", "events", "pass", "shop", "guild", "league", "awards", "how", "settings" })
+            {
+                Hud.Controller.OpenSheetByName(name);
+                yield return Pages("sheet-" + name);
+                if (name == "shop")
+                {
+                    Press("Sku:coins-600");
+                    yield return new WaitForSecondsRealtime(0.5f);
+                    yield return Shot("confirm-buy");
+                    Press("Yes");
+                    yield return new WaitForSecondsRealtime(0.5f);
+                    yield return Shot("reward");
+                }
+
+                Hud.Controller.ClearOverlays();
+                yield return null;
+            }
+
+            if (shotPart == 1) { Application.Quit(0); yield break; }
+            tourIndex = 40;
+            foreach (var name in new[] { "offer", "invite", "stoke", "confirm-reset", "error" })
+            {
+                Hud.Controller.OpenSheetByName(name);
+                yield return new WaitForSecondsRealtime(0.6f);
+                yield return Shot("dialog-" + name);
+                Hud.Controller.ClearOverlays();
+                yield return null;
+            }
+
+            while (Session.Pushes > 0) Session.Push("left");
+            while (Session.HasPendingToken) ResolvePendingTarget(null);
+            Session.Kingdom.Landmarks[0].damaged = true;
+            RefreshWorld();
+            Hud.Controller.ClearOverlays();
+            yield return new WaitForSecondsRealtime(4.2f);
+            Hud.Controller.ClearOverlays();
+            yield return Shot("home-no-pushes");
+
+            BuildMode.Open();
+            yield return Pages("build-levels");
+            BuildMode.OpenCodex();
+            yield return Pages("build-stones");
+            BuildMode.OpenLevel("sv-01");
+            yield return new WaitForSecondsRealtime(0.8f);
+            yield return Shot("build-empty");
+            BuildMode.AutoPlace();
+            yield return new WaitForSecondsRealtime(0.5f);
+            yield return Shot("build-placed");
+            BuildMode.Topple();
+            yield return new WaitForSecondsRealtime(0.7f);
+            yield return Shot("build-toppling");
+            wait = 20f;
+            while (BuildMode.Busy && wait > 0f) { wait -= Time.unscaledDeltaTime; yield return null; }
+            yield return new WaitForSecondsRealtime(1.2f);
+            yield return Shot("build-won");
+            BuildMode.OpenLevel("sv-08");
+            BuildMode.TryPlace(1, "Gold");
+            yield return new WaitForSecondsRealtime(0.6f);
+            yield return Shot("build-big");
+            BuildMode.Topple();
+            wait = 20f;
+            while (BuildMode.Busy && wait > 0f) { wait -= Time.unscaledDeltaTime; yield return null; }
+            yield return new WaitForSecondsRealtime(1.2f);
+            yield return Shot("build-lost");
+            Debug.Log("GameLauncher: tour done, " + tourIndex + " shots");
+            Application.Quit(0);
+        }
+
+        private static ScrollRect TopScroll()
+        {
+            var all = FindObjectsByType<ScrollRect>(FindObjectsSortMode.InstanceID);
+            ScrollRect best = null;
+            foreach (var scroll in all) if (best == null || scroll.GetInstanceID() < best.GetInstanceID()) best = scroll; // runtime ids count down: the smallest is the newest
+            return best;
+        }
+
+        private static void Press(string name)
+        {
+            foreach (var button in FindObjectsByType<Button>(FindObjectsSortMode.InstanceID))
+            {
+                if (!button.interactable || button.name != name && (button.transform.parent.parent == null || button.transform.parent.parent.name != name)) continue;
+                button.onClick.Invoke();
+                return;
+            }
+
+            Debug.Log("LAYOUT no button " + name);
+        }
+
+        private IEnumerator Pages(string name)
+        {
+            yield return new WaitForSecondsRealtime(0.7f);
+            var scroll = TopScroll();
+            if (scroll == null) { yield return Shot(name); yield break; }
+            var page = scroll.viewport.rect.height * 0.86f;
+            var max = Mathf.Max(0f, scroll.content.rect.height - scroll.viewport.rect.height);
+            var y = scroll.content.anchoredPosition.y;
+            for (var i = 1; i <= 4; i++)
+            {
+                scroll.content.anchoredPosition = new Vector2(0f, y);
+                yield return null;
+                yield return Shot(name + (i == 1 ? string.Empty : "-" + i));
+                if (y >= max - 2f) yield break;
+                y = i == 3 ? max : Mathf.Min(max, y + page);
+            }
+        }
+
+        private IEnumerator Shot(string name)
+        {
+            tourIndex++;
+            var corners = new Vector3[4];
+            var labels = 0;
+            foreach (var label in FindObjectsByType<UiLabel>(FindObjectsSortMode.None))
+            {
+                if (!label.isActiveAndEnabled || string.IsNullOrEmpty(label.text)) continue;
+                labels++;
+                label.ForceMeshUpdate();
+                var bounds = label.textBounds.size;
+                var rect = label.rectTransform.rect;
+                if (label.isTextTruncated || bounds.x > rect.width + 4f || bounds.y > rect.height + 10f)
+                {
+                    Debug.Log("LAYOUT " + name + ": \"" + label.text + "\" needs " + bounds.x.ToString("0") + "x" + bounds.y.ToString("0") + " has " + rect.width.ToString("0") + "x" + rect.height.ToString("0"));
+                }
+
+                label.rectTransform.GetWorldCorners(corners);
+                if (corners[0].x < -2f || corners[2].x > Screen.width + 2f) Debug.Log("LAYOUT " + name + ": \"" + label.text + "\" off the side");
+            }
+
+            foreach (var button in FindObjectsByType<Button>(FindObjectsSortMode.None))
+            {
+                var rect = ((RectTransform)button.transform).rect;
+                if (button.isActiveAndEnabled && button.name != "Dim" && (rect.width < 84f || rect.height < 60f)) Debug.Log("LAYOUT " + name + ": small button " + button.name + " " + rect.size);
+            }
+
+            Debug.Log("GameLauncher: " + name + " checked " + labels + " labels");
+            var path = Path.Combine(tourFolder, tourIndex.ToString("00") + "-" + name + ".png");
+            CaptureScreenshotViaReflection(path, shotScale);
+            yield return null;
+            yield return null;
+        }
+    }
+}

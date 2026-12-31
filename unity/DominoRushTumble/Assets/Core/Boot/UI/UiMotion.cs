@@ -40,18 +40,6 @@ namespace DominoRush.Core.UI
             Runner.Add(new UiTween { kind = TweenKind.Scale, transform = target, from = fromScale, to = 1f, duration = duration, delay = delay, overshoot = overshoot });
         }
 
-        public static void ScaleTo(Transform target, float to, float duration = UiStyle.DurationSnap, float delay = 0f)
-        {
-            if (target == null) return;
-            if (Reduced || duration <= 0f)
-            {
-                target.localScale = Vector3.one * to;
-                return;
-            }
-
-            Runner.Add(new UiTween { kind = TweenKind.Scale, transform = target, from = target.localScale.x, to = to, duration = duration, delay = delay });
-        }
-
         public static void Pulse(Transform target, float scale = 1.06f, float duration = UiStyle.DurationBounce)
         {
             if (target == null || Reduced) return;
