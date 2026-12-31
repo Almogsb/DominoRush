@@ -6,9 +6,17 @@ namespace DominoRush.Features.Tumble
     {
         private uint state;
 
+        // Position in the stream; saved so a relaunch does not replay the same draws.
+        public uint State { get { return state; } set { state = value; } }
+
         public SeededRng(uint seed)
         {
             state = seed;
+        }
+
+        public static uint NewSeed()
+        {
+            return unchecked((uint)Guid.NewGuid().GetHashCode());
         }
 
         public uint NextUInt()

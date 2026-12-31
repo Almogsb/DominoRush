@@ -80,11 +80,6 @@ namespace DominoRush.Features.Tumble
             return PickWeighted(AllWeights(weights), rng);
         }
 
-        public static string PickFromWeights(LaneWeights weights, SeededRng rng)
-        {
-            return PickWeighted(AllWeights(weights), rng);
-        }
-
         private static System.Collections.Generic.Dictionary<string, int> Restrict(LaneWeights weights, string[] allowed)
         {
             var table = new System.Collections.Generic.Dictionary<string, int>();

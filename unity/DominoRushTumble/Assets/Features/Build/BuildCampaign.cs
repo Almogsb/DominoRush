@@ -334,11 +334,5 @@ namespace DominoRush.Features.Build
             placements.Sort((a, b) => a.Slot.CompareTo(b.Slot));
             return placements;
         }
-
-        public static BuildToppleResult PlanAndResolve(BuildLevel level, string seed = "seed-build-prototype")
-        {
-            var placements = Plan(level);
-            return BuildSolver.Resolve(level, placements, seed ?? "seed-build-prototype", "auto-plan");
-        }
     }
 }

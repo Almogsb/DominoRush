@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Text;
+using System.Threading;
 
 namespace DominoRush.Core.Save
 {
@@ -17,7 +18,7 @@ namespace DominoRush.Core.Save
     {
         public readonly string DirectoryPath;
         public readonly string FilePath;
-        private bool futureVersionSeen;
+        private string saveBlock; // why the file on disk must not be overwritten
 
         public LocalSaveStore(string directoryPath, string fileName = "profile.json")
         {
@@ -29,6 +30,7 @@ namespace DominoRush.Core.Save
         public SaveLoadResult Load()
         {
             var result = new SaveLoadResult { path = FilePath };
+            saveBlock = null;
             if (!File.Exists(FilePath))
             {
                 result.data = new SaveData();
@@ -37,24 +39,32 @@ namespace DominoRush.Core.Save
             }
 
             string text;
-            try
+            for (var attempt = 1; ; attempt++)
             {
-                text = File.ReadAllText(FilePath, Encoding.UTF8);
-            }
-            catch (Exception error)
-            {
-                result.data = new SaveData();
-                result.fresh = true;
-                result.corrupt = true;
-                result.warning = "Could not read save: " + error.Message + ". Starting a fresh profile.";
-                return result;
+                try
+                {
+                    text = File.ReadAllText(FilePath, Encoding.UTF8);
+                    break;
+                }
+                catch (Exception) when (attempt < 3)
+                {
+                    Thread.Sleep(100); // antivirus and backup tools hold the file only briefly
+                }
+                catch (Exception error)
+                {
+                    saveBlock = "The saved game could not be read, so it will not be overwritten. Restart the game to try again.";
+                    result.data = new SaveData();
+                    result.fresh = true;
+                    result.corrupt = true;
+                    result.warning = "Could not read save: " + error.Message + ". " + saveBlock;
+                    return result;
+                }
             }
 
             SaveData decoded;
             string error2;
             if (SaveCodec.TryDecode(text, out decoded, out error2))
             {
-                futureVersionSeen = false;
                 result.data = decoded;
                 result.fresh = false;
                 return result;
@@ -62,29 +72,25 @@ namespace DominoRush.Core.Save
 
             if (error2.StartsWith("save version ", StringComparison.Ordinal) && error2.Contains("newer"))
             {
-                futureVersionSeen = true;
-                Quarantine(".future");
+                // Left in place, so it loads again once the game is updated.
+                saveBlock = "This saved game is from a newer version, so it will not be overwritten. Update the game to continue it.";
             }
             else
             {
-                futureVersionSeen = false;
                 Quarantine(".corrupt");
             }
 
             result.data = new SaveData();
             result.fresh = true;
             result.corrupt = true;
-            result.warning = "Save file was rejected (" + error2 + "); a fresh profile was started.";
+            result.warning = "Save file was rejected (" + error2 + "); a fresh profile was started." + (saveBlock == null ? string.Empty : " " + saveBlock);
             return result;
         }
 
         public void Save(SaveData data)
         {
             if (data == null) throw new ArgumentNullException("data");
-            if (futureVersionSeen)
-            {
-                throw new InvalidOperationException("A newer-version save was found; refusing to overwrite it.");
-            }
+            if (saveBlock != null && File.Exists(FilePath)) throw new InvalidOperationException(saveBlock);
 
             if (!Directory.Exists(DirectoryPath)) Directory.CreateDirectory(DirectoryPath);
             var text = SaveCodec.Encode(data);
@@ -93,7 +99,6 @@ namespace DominoRush.Core.Save
             // Replace swaps the files in one step, so a kill mid-save never leaves the player without a profile.
             if (File.Exists(FilePath)) File.Replace(tempPath, FilePath, null);
             else File.Move(tempPath, FilePath);
-            futureVersionSeen = false;
         }
 
         private void Quarantine(string suffix)

@@ -47,7 +47,7 @@ namespace DominoRush.Core.State
 
         public static bool TryDailyGift(int giftPushes, int minHours, ref int pushes, int capacity, ref DateTime lastGiftUtc, DateTime nowUtc)
         {
-            if (giftPushes <= 0 || minHours <= 0) return false;
+            if (giftPushes <= 0 || minHours <= 0 || pushes >= capacity) return false;
             if (lastGiftUtc != default(DateTime) && nowUtc - lastGiftUtc < TimeSpan.FromHours(minHours)) return false;
             pushes = Math.Min(capacity, pushes + giftPushes);
             lastGiftUtc = nowUtc;
