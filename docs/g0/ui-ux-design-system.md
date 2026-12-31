@@ -1,11 +1,11 @@
-# Domino Rush: Tumble Kingdoms — UI/UX design system (v4 "Porcelain & Ink")
+# Domino Rush: Tumble Kingdoms — UI/UX design system (v4.1 "Black Domino")
 
 Date: 2026-12-31
 Supersedes: v3 "Royal Storybook" (2026-12-28). Source of truth: `unity/DominoRushTumble/Assets/Core/Boot/UI/` (`UiTheme.cs` tokens, `UiFactory.cs` components, `UiMotion.cs` motion, `GameUiController.cs` HUD and dialogs, `GameUiController.Sheets.cs` sheets, `HudFx.cs` reward effects) and `Assets/Core/Boot/BuildModeController.cs`.
 
 ## 1. Direction
-- **A domino is the interface.** Porcelain surfaces, deep ink text, round pips for progress, and buttons that are thick tiles with a darker lip which compress when pressed.
-- **One loud colour per screen.** Coral means "do this now" (PUSH, TOPPLE, Claim). Everything else is ink, white or quiet.
+- **A domino is the interface.** Near-black tiles with a fine lit rim, white text, round pips for progress, and buttons that are thick tiles which compress when pressed.
+- **One loud colour per screen.** Coral means "do this now" (PUSH, TOPPLE, Claim). White means "selected". Everything else is graphite or quiet.
 - **The world supplies the colour.** Chrome stays calm so the 3D board is the brightest thing on screen; each sheet has one vivid hero tile in its own accent.
 - **Gold means coins or stars.** It is not used as decoration.
 - **Plain words.** No "300c", "Sparring segment" or "committed" in player text. Simulated systems still say so (Shop: "nothing here costs real money"; Rivals: "not real players").
@@ -20,14 +20,16 @@ Supersedes: v3 "Royal Storybook" (2026-12-28). Source of truth: `unity/DominoRus
 ## 3. Tokens (`UiTheme`)
 | Role | Normal | High contrast |
 |---|---|---|
-| Sheet (`Panel`) | Porcelain `#F1F1F9` | black |
-| Card | `#FFFFFF`, soft shadow | dark grey, grey outline |
-| Text / Muted | Ink `#17143A` / `#5C5980` | white / light grey |
+| Sheet (`Panel`) | Ebony `#0A0A0F` | black |
+| Card | Tile `#17171F`, hairline Rim `#2D2D3A` | dark grey, grey outline |
+| Small tile on a card | Inset `#22222D` | dark grey |
+| Text / Muted | White / Fog `#A9A8BD` | white / light grey |
 | Primary action | Coral `#F5421F`, white text | yellow, black text |
-| Dark action, `Selected` | Ink | dark grey with yellow outline / solid yellow |
-| Quiet action, tracks | Well `#E4E3F0`, lip `#CBC9DE` | dark grey |
-| Accents | Gold `#FFB81F`, Violet `#6A3DF0`, Mint `#0A8F66`, Blue `#2468F2`, Pink `#DB2A7A` | icons only |
-| Backdrop | `#0D0B26` at 66% | at 92% |
+| Secondary action | Graphite `#343444` | dark grey with yellow outline |
+| `Selected` | White, Ink `#12121A` text | solid yellow |
+| Quiet action, tracks | Well `#2B2B38`, lip `#3D3D4E` | dark grey |
+| Accents | Gold `#FFB81F`, Violet `#6A3DF0`, Mint `#0A8F66`, Blue `#2468F2`, Pink `#DB2A7A`; `Tint` for plates, `OnTint` for text on them | icons only |
+| Backdrop | black at 66% | at 92% |
 
 Type is Poppins SemiBold and Medium on TextMeshPro, with Lilita One and Sniglet as fallbacks. Sizes: Display 56, Title 42, Heading 34, Body 30, Caption 27, Tiny 25, multiplied by the text-size setting (`UiTheme.Font`).
 
@@ -36,7 +38,7 @@ Type is Poppins SemiBold and Medium on TextMeshPro, with Lilita One and Sniglet 
 |---|---|
 | `Sheet` | The only full-height frame: icon, title, subtitle, close, scrolling content. Used by every game sheet, Build level select and the stone guide |
 | `Dialog` | The only centred or docked dialog frame |
-| `HeroSurface` / `Card` / `Panel` | One hero tile per sheet, white cards, porcelain base |
+| `HeroSurface` / `Card` / `Panel` | One hero tile per sheet, near-black cards, black base |
 | `ButtonPrimary` / `ButtonDark` / `ButtonQuiet` / `IconButton` | Tile buttons; `SetButtonInteractable` gives the one disabled look |
 | `IconPlate`, `Pill`, `CountBadge`, `ProgressBar`, `Switch` | Shared small parts |
 | `IconSprite` | 74 icons in `Resources/UiIcons`, drawn by `Tools~/make_ui_icons.py`; no third-party art |
