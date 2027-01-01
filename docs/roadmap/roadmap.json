@@ -1,6 +1,6 @@
 ﻿{
     "schemaVersion":  1,
-    "updatedAt":  "2027-01-01T19:30:00+09:00",
+    "updatedAt":  "2027-01-01T21:30:00+09:00",
     "product":  "Domino Rush 2.0 - Tumble Kingdoms (Unity 6 client + .NET server)",
     "currentPhase":  "phase-0",
     "phaseWeights":  {
@@ -1404,6 +1404,11 @@
                      }
                  ],
     "log":  [
+                {
+                    "at":  "2027-01-01T21:30:00+09:00",
+                    "title":  "Unity release 1: element stones",
+                    "detail":  "The course dominoes are now carved stone slabs of earth, air, fire and water, after a picture from the owner. Drawn in the shader, so they stay sharp in 4K and need no texture. With phone settings a world draws 692 to 813 calls and at most 354k triangles, down from 859 to 981 and 467k. Rules and puzzle stones are unchanged. Not run on a phone."
+                },
                 {
                     "at":  "2027-01-01T19:30:00+09:00",
                     "title":  "Unity release 1: royal blue menus and golden PUSH",

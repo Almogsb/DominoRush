@@ -1,5 +1,7 @@
 ﻿# Status
 
+**2027-01-01** - Unity release 1, element stones. The course dominoes are now carved stone slabs of earth, air, fire and water, after a picture from the owner. Drawn in the shader, so they stay sharp in 4K and need no texture. With phone settings a world draws 692 to 813 calls and at most 354k triangles, down from 859 to 981 and 467k. Rules and puzzle stones are unchanged. Not run on a phone.
+
 **2027-01-01** - Unity release 1, royal blue menus and golden PUSH. Menus and buttons move from black and grey to royal blue, after a comparison with plum and teal. PUSH and TOPPLE are now golden dominoes and the other action buttons are green instead of red. Progress tracks, the strike bar and disabled buttons have more contrast. Layout and rules are unchanged.
 
 **2027-01-01** - Unity release 1, 4K world art and UI. World art and UI sharpened for 4K. Rounded edges on every box and cylinder, clean ivory and ebony dominoes, a drawn floor pattern per world, faceted crystals, smooth rainbow, matte buildings; landmarks of worlds 2 to 6 now face the player. Neutral tonemapping and a brighter exposure. UI corners at twice the density, icons at 256 px. The 4K capture (2160x3840) now matches the window. With phone settings a world draws 859 to 981 calls and at most 467k triangles, more than before (818 to 913 and 361k). Not run on a phone.

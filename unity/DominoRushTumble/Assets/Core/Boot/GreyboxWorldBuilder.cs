@@ -12,6 +12,7 @@ namespace DominoRush.Core.Boot
         public Quaternion toppleRotation;
         public int index;
         public Material material; // its own look, restored when the golden set is not owned
+        public Material goldenMaterial;
     }
 
     public sealed class LandmarkView
@@ -164,9 +165,17 @@ namespace DominoRush.Core.Boot
                 Part(root, PrimitiveType.Cylinder, "StepTile_" + i, new Vector3(x, 0.035f, z), new Vector3(0.92f, 0.02f, 0.72f), tileColors[i % tileColors.Length], new Vector3(0f, (i * 37f) % 60f - 30f, 0f)).GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             }
 
-            var ivory = MakeMaterial(new Color(1f, 0.96f, 0.88f), 0f, 0.9f);
-            var ebony = MakeMaterial(new Color(0.11f, 0.1f, 0.15f), 0f, 0.9f);
-            var bands = new[] { palette.orange, palette.sky, palette.pink, palette.mint };
+            // The course is a row of carved slabs: earth, air, fire, water, over and over. Three crack patterns each.
+            var stones = new Material[12];
+            var goldenStones = new Material[12];
+            for (var i = 0; i < stones.Length; i++)
+            {
+                var light = ElementLight[i % 4];
+                light.a = (i / 4 + 1) * 0.3f;
+                stones[i] = Patterned(MakeMaterial(ElementStone[i % 4], 0f, 0.05f), 11 + i % 4, light);
+                goldenStones[i] = Patterned(MakeMaterial(new Color(1f, 0.69f, 0.1f), 0.5f, 0.6f), 11 + i % 4, light);
+            }
+
             var count = 48;
             for (var i = 0; i < count; i++)
             {
@@ -186,24 +195,11 @@ namespace DominoRush.Core.Boot
 
                 pivot.rotation = Quaternion.LookRotation(dir);
                 pivot.localScale = Vector3.one * 1.3f;
-                // Glossy ivory tiles with a coloured centre band and pips on both faces, so the row reads as
-                // dominoes from the camera side too. Every fourth stone stays gold.
-                // Each stone is a real domino tile: two halves split by a band, with its own pip count (0-6) on each half.
-                // Every fourth stone is gold and every fifth is ebony with ivory pips, so the row never repeats visibly.
-                var gold = i % 4 == 0;
-                var ebonyStone = !gold && i % 5 == 0;
-                var body = AddPrimitive(pivot, PrimitiveType.Cube, "Body", new Vector3(0f, 0.42f, 0f), new Vector3(0.38f, 0.84f, 0.14f), gold ? palette.gold : (ebonyStone ? ebony : ivory));
-                AddPrimitive(body.transform, PrimitiveType.Cube, "Band", new Vector3(0f, 0f, 0f), new Vector3(0.84f, 0.05f, 1.08f), gold ? palette.dark : bands[i % bands.Length]).GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                var pipMaterial = ebonyStone ? ivory : palette.dark;
-                for (var face = -1; face <= 1; face += 2)
-                {
-                    AddPips(body.transform, (i * 5 + 3) % 7, 0.25f, face * 0.52f, pipMaterial);
-                    AddPips(body.transform, (i * 3 + 1) % 7, -0.25f, face * 0.52f, pipMaterial);
-                }
-                MergeParts(body.transform, null);
+                var body = AddPrimitive(pivot, PrimitiveType.Cube, "Body", new Vector3(0f, 0.42f, 0f), new Vector3(0.38f, 0.84f, 0.14f), stones[i % 12]);
                 domino.pivot = pivot;
                 domino.body = body.transform;
-                domino.material = body.GetComponent<Renderer>().sharedMaterial;
+                domino.material = stones[i % 12];
+                domino.goldenMaterial = goldenStones[i % 12];
                 domino.restRotation = pivot.rotation;
                 domino.toppleRotation = pivot.rotation * Quaternion.Euler(82f, 0f, 0f);
                 world.dominoes.Add(domino);
@@ -970,6 +966,10 @@ namespace DominoRush.Core.Boot
             material.SetColor("_PatternColor", accent);
             return material;
         }
+
+        // Earth, air, fire, water.
+        private static readonly Color[] ElementStone = { new Color(0.78f, 0.57f, 0.33f), new Color(0.86f, 0.89f, 0.9f), new Color(0.84f, 0.34f, 0.2f), new Color(0.3f, 0.55f, 0.76f) };
+        private static readonly Color[] ElementLight = { new Color(0.5f, 0.85f, 0.2f), new Color(0.55f, 0.85f, 1f), new Color(1f, 0.6f, 0.1f), new Color(0.25f, 0.9f, 1f) };
 
         private static Material CrystalMaterial(Color color)
         {
@@ -1874,7 +1874,7 @@ namespace DominoRush.Core.Boot
         public static void SetGoldenDominoes(GreyboxWorld world, bool golden)
         {
             if (world == null) return;
-            foreach (var domino in world.dominoes) domino.body.GetComponent<Renderer>().sharedMaterial = golden ? world.coinMaterial : domino.material;
+            foreach (var domino in world.dominoes) domino.body.GetComponent<Renderer>().sharedMaterial = golden ? domino.goldenMaterial : domino.material;
         }
 
         public static void ApplyLandmarkState(LandmarkView view, int step, bool damaged)
@@ -2125,24 +2125,6 @@ namespace DominoRush.Core.Boot
             if (material.HasProperty("_FoamColor")) material.SetColor("_FoamColor", foam);
             if (material.HasProperty("_ShallowColor")) material.SetColor("_ShallowColor", Color.Lerp(deep, foam, 0.3f));
             if (material.HasProperty("_SkyColor")) material.SetColor("_SkyColor", Color.Lerp(deep, foam, 0.55f));
-        }
-
-        // Standard domino pip layouts on one half of a face (local body space, half centred at centreY).
-        private static void AddPips(Transform body, int value, float centreY, float z, Material material)
-        {
-            const float dx = 0.25f;
-            const float dy = 0.13f;
-            for (var slot = 0; slot < 7; slot++)
-            {
-                // Slots: 0 centre, 1-2 one diagonal, 3-4 the other diagonal, 5-6 the middle sides.
-                var on = slot == 0 ? value % 2 == 1 : slot <= 2 ? value >= 2 : slot <= 4 ? value >= 4 : value == 6;
-                if (!on) continue;
-                var x = slot == 0 ? 0f : (slot == 1 || slot == 3 || slot == 5 ? -dx : dx);
-                var y = slot == 0 || slot >= 5 ? 0f : (slot == 1 || slot == 4 ? dy : -dy);
-                var pip = Part(body, PrimitiveType.Cylinder, "Pip", new Vector3(x, centreY + y, z), new Vector3(0.17f, 0.03f, 0.077f), material, new Vector3(90f, 0f, 0f));
-                // Hundreds of tiny pips in the shadow pass cost a lot on phones and add nothing visible.
-                pip.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            }
         }
 
         // Photo-scanned PBR material (Resources/RealMaterials, CC0 Poly Haven), tiled and tinted per use.
