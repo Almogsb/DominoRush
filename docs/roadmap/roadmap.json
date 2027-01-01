@@ -1,6 +1,6 @@
 ﻿{
     "schemaVersion":  1,
-    "updatedAt":  "2027-01-02T02:15:01+09:00",
+    "updatedAt":  "2027-01-02T03:10:00+09:00",
     "product":  "Domino Rush 2.0 - Tumble Kingdoms (Unity 6 client + .NET server)",
     "currentPhase":  "phase-0",
     "phaseWeights":  {
@@ -1404,6 +1404,11 @@
                      }
                  ],
     "log":  [
+                {
+                    "at":  "2027-01-02T03:10:00+09:00",
+                    "title":  "Unity release 1: puzzles, robot players and critics",
+                    "detail":  "Puzzles have their own tile on the home screen, the same ivory stones with one sign each, a board above the scenery, and the big button offers one when pushes run out. The shop says that there are no ads and no real money. Two robot players test the game: one presses the real buttons, one plays 90 days on the rules and tries every board of every puzzle. Four software critics scored design 4, art 4.5, first ten minutes 5 and rules 6 out of 10; docs/g0/critics-2027-01-01.md lists what was fixed and the game changes that wait for the owner. Fixed: shields sold without room, a clock set ahead and back locking the chest and the gift, a save missing after an interrupted swap, AUTO boards changed by the player, Rocco's feet, first hints. Core tests 39 of 39, EditMode and PlayMode pass. Not run on a phone, no outside players."
+                },
                 {
                     "at":  "2027-01-02T02:15:01+09:00",
                     "title":  "Unity release 1: new worlds and element storms",
