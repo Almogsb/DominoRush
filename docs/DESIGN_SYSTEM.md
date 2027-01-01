@@ -68,6 +68,8 @@ A postponed rival choice can be reopened from Rocco's hint or the Rivals sheet.
 ## 7. 3D world (`GreyboxWorldBuilder`, `GreyboxGame`)
 - **Toon shader v3:** `DominoRush/ToonDiorama` adds `_SpecColor`, `_SpecPower`, `_SpecStrength` gloss (mapped from material metallic/smoothness: metals up to 1.4, smooth non-metals up to ~0.55) plus the existing 3-band ramp, warm shadow tint, rim light and emission. Gold, candy, water and shield discs now pick up specular highlights.
 - **Sky v3:** `DominoRush/SkyGradient` adds a drifting 4-octave fbm cloud layer (`_CloudColor`, `_CloudCoverage`, `_CloudSoftness`, `_CloudScale`, `_CloudSpeed`) that fades at the horizon and picks up sun glow.
+- **Rocco:** hat, eyes, ears, arms and tail move on their own. He follows the falling stones with his head, blinks, waves now and then, and throws both arms up for a win or a building. All of it stops with reduced motion.
+- **Building sites:** from the first step a building shows its colours. In Sunny Valley it starts low behind scaffolding; in the other worlds unfinished parts wear a pale undercoat.
 - **Blob contact shadows:** `DominoRush/BlobShadow` transparent radial-falloff quads under Rocco, all six landmarks, and every Sparring rival give soft contact shadows on top of the directional shadow pass.
 - **Post-processing:** the values live in `GreyboxGame.SetupPostProcessing`. Neutral tonemapping, because ACES turned white to grey and the candy colours to mud.
 - **Shapes (`ShapeMeshes`):** every box and cylinder has cut, smoothly lit edges; crystals are faceted. Each world floor has its own drawn pattern (`_Pattern` in the toon shader), so it stays sharp at any size.

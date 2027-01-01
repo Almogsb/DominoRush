@@ -56,6 +56,10 @@ namespace DominoRush.Tests.PlayMode
                 Assert.IsNotNull(game.MainCamera, "camera missing");
                 Assert.AreEqual("g0-tumble-v5", game.Config.configVersion);
                 Assert.AreEqual(6, game.World.landmarks.Count);
+                Assert.AreEqual(game.World.roccoOutfits.Count, game.World.roccoHats.Count, "every outfit has its hat");
+                foreach (var hat in game.World.roccoHats.Values) Assert.AreEqual(game.World.roccoHead, hat.transform.parent, "a hat turns with the head");
+                var tailTip = game.World.roccoHead.parent.InverseTransformPoint(game.World.roccoTail.TransformPoint(Vector3.forward * 1.5f));
+                Assert.Less(tailTip.z, 0f, "the tail stays behind the body");
                 Assert.GreaterOrEqual(game.World.dominoes.Count, 40);
                 Assert.AreEqual(3, game.World.rivals.Count);
                 Assert.AreEqual(game.Config.pushes.start, game.Session.Pushes);
