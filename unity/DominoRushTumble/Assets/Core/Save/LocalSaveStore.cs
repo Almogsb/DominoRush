@@ -34,6 +34,15 @@ namespace DominoRush.Core.Save
             saveBlock = null;
             if (!File.Exists(FilePath))
             {
+                // Some phones swap the files in two steps; a kill between them leaves only the previous save.
+                SaveData previous;
+                if (TryLoadBackup(out previous))
+                {
+                    result.data = previous;
+                    result.warning = "The save file was missing; the previous save was restored.";
+                    return result;
+                }
+
                 result.data = new SaveData();
                 result.fresh = true;
                 return result;
@@ -104,7 +113,7 @@ namespace DominoRush.Core.Save
             var text = SaveCodec.Encode(data);
             var tempPath = FilePath + ".tmp";
             File.WriteAllText(tempPath, text, new UTF8Encoding(false));
-            // Replace swaps the files in one step, so a kill mid-save never leaves the player without a profile.
+            // Replace keeps the previous save beside the new one; Load falls back to it if a kill interrupts the swap.
             if (File.Exists(FilePath)) File.Replace(tempPath, FilePath, BackupPath);
             else File.Move(tempPath, FilePath);
         }

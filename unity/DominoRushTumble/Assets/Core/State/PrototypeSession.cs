@@ -623,6 +623,8 @@ namespace DominoRush.Core.State
             ApplyRegen();
             ResolveAbsence(now);
             EnsureSeason(now);
+            if (LastGiftUtc > now) LastGiftUtc = now; // the device clock was set back
+            Streak.ClockSetBack(now);
             Quests.ImpossibleMetric = Kingdom.CompletedWorlds >= Kingdom.Worlds.Count ? "upgrades" : null;
             Quests.EnsurePeriod(now);
             Events.Refresh(now);
@@ -780,7 +782,7 @@ namespace DominoRush.Core.State
             var now = Clock();
             EnsureDay(now);
             Shop.EnsureDay(now);
-            var purchase = Shop.Purchase(id, FirstSocialWin, Gems, now, Pushes >= Config.pushes.capacity);
+            var purchase = Shop.Purchase(id, FirstSocialWin, Gems, now, Pushes >= Config.pushes.capacity, Config.shields.cap - Shields);
             if (!purchase.ok) return purchase;
             if (purchase.gemsCost > 0) Gems -= purchase.gemsCost;
             ApplyRewards(purchase.coins, purchase.cards, purchase.shields, purchase.pushes, Faucet.GiftsAds);

@@ -27,6 +27,12 @@ internal static class Program
     private static int Main(string[] args)
     {
         var repo = FindRepoRoot(args);
+        if (Array.IndexOf(args, "--robot") >= 0)
+        {
+            Robot.Run(LoadConfig(Path.Combine(repo, "config", "g0", "tumble-config.v3.json")), repo);
+            return 0;
+        }
+
         Console.WriteLine("Domino Rush Tumble Unity core tests, repo " + repo);
         try
         {
@@ -984,6 +990,20 @@ internal static class Program
             var saved = session.CaptureState();
             var restored = PrototypeSession.FromSave(config, saved);
             Check(restored.Streak.NextDay == session.Streak.NextDay, "streak restored");
+
+            session.Push(LaneIds.Fortune);
+            now = now.AddDays(30); // the device clock is set ahead, then corrected
+            session.ClaimStreak();
+            while (session.Pushes >= config.pushes.capacity) session.Push(LaneIds.Fortune);
+            Check(session.TryDailyGift(), "gift taken on the wrong date");
+            now = now.AddDays(-30);
+            session.Tick();
+            session.Push(LaneIds.Fortune);
+            now = now.AddDays(1).AddHours(1);
+            session.Tick();
+            Check(session.Streak.CanClaim(now), "a corrected clock does not lock the streak");
+            while (session.Pushes >= config.pushes.capacity) session.Push(LaneIds.Fortune);
+            Check(session.TryDailyGift(), "a corrected clock does not lock the daily gift");
         });
 
         Test("META-EVENTS-01 Tumble Rush points, milestones, kill switch and Vault Raid double", () =>
@@ -1106,6 +1126,13 @@ internal static class Program
             foreach (var sku in config.shop.skus) Check(sku.gems > 0 && sku.priceCents == 0 && session.PurchaseSku(sku.id).error == "NotEnoughGems", sku.id + " needs gems");
             Check(session.PurchaseSku("starter-pack").error == "UnknownSku", "no money pack is offered");
             Check(config.ads.placements.Length == 0 && !config.ads.interstitials && session.WatchAd("ad-push").error == "UnknownPlacement", "no ads");
+
+            var guarded = new PrototypeSession(config, 28u, () => now);
+            guarded.AddGems(1000);
+            var shieldSku = config.shop.skus.First(s => s.shields > 0);
+            Check(guarded.PurchaseSku(shieldSku.id).ok && guarded.Shields == shieldSku.shields, "shields arrive");
+            var gemsBefore = guarded.Gems;
+            Check(guarded.PurchaseSku(shieldSku.id).error == "ShieldsFull" && guarded.Gems == gemsBefore, "shields that cannot be held are not sold");
 
             session.AddGems(1000);
             Check(session.PurchaseSku("push-refill").error == "PushesFull", "a refill for a full wallet is refused");
@@ -1258,6 +1285,9 @@ internal static class Program
                 Check(File.ReadAllText(store.FilePath + ".corrupt") == "damaged", "the damaged file is kept for inspection");
                 store.Save(loaded.data);
                 Check(!store.Load().corrupt, "saving works again");
+                store.Save(loaded.data);
+                File.Delete(store.FilePath); // killed between the two renames that Android makes of one swap
+                Check(!store.Load().fresh, "a save that went missing comes back from the previous one");
             }
             finally
             {

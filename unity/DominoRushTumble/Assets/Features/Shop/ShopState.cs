@@ -66,7 +66,7 @@ namespace DominoRush.Features.Shop
             return true;
         }
 
-        public ShopPurchase Purchase(string id, bool firstSocialWin, int currentGems, DateTime nowUtc, bool pushesFull)
+        public ShopPurchase Purchase(string id, bool firstSocialWin, int currentGems, DateTime nowUtc, bool pushesFull, int shieldRoom)
         {
             EnsureDay(nowUtc);
             var sku = Find(id);
@@ -81,6 +81,7 @@ namespace DominoRush.Features.Shop
 
             var onlyPushes = sku.pushes > 0 && sku.coins <= 0 && sku.cards <= 0 && sku.shields <= 0 && !sku.unlocksPass && string.IsNullOrEmpty(sku.cosmetic);
             if (pushesFull && onlyPushes) return new ShopPurchase { ok = false, error = "PushesFull" };
+            if (sku.shields > shieldRoom) return new ShopPurchase { ok = false, error = "ShieldsFull" };
             if (sku.gems > 0) spendTodayGems += sku.gems;
             if (sku.oneTime) owned.Add(sku.id);
             return new ShopPurchase
