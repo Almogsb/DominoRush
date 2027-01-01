@@ -1,5 +1,10 @@
 ﻿# Domino Rush Tumble — Unity 6 LTS (Tumble Kingdoms)
 
+## Robot players
+
+- **On the real screen:** `DominoRushTumble.exe -force-device-index 1 -robot <new folder> [-robotSeed 1] [-robotSkill 0..1] [-robotSeconds 120]` presses only buttons a finger could reach, catches the beats as well as its skill allows, and writes `robot.txt` and pictures. Exit code 1 means it found a problem. It is silent and keeps its own save in that folder.
+- **On the rules:** `dotnet run -c Release -- --robot` in `unity/tests/DominoRushTumble.CoreTests` plays six kinds of players for 90 days and tries every full board of every puzzle. It prints facts for balancing and takes about 30 seconds.
+
 ## Open the game
 
 Four ways to play, fastest first:

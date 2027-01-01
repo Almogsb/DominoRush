@@ -73,6 +73,8 @@ A postponed rival choice can be reopened from Rocco's hint or the Rivals sheet.
 - **Post-processing:** the values live in `GreyboxGame.SetupPostProcessing`. Neutral tonemapping, because ACES turned white to grey and the candy colours to mud.
 - **Shapes (`ShapeMeshes`):** every box and cylinder has cut, smoothly lit edges; crystals are faceted. Each world floor has its own drawn pattern (`_Pattern` in the toon shader), so it stays sharp at any size.
 - **Course stones:** smooth, minimal slabs. They stand blank; each turns up its sign as it falls (`SignedStone` in the toon shader, one distance field texture, sharp at 4K). Small stones are ivory with the sign in the element colour; the big stone that ends each run is gold while hidden, then takes the colour itself. The signs are original art, drawn by `Tools~/make_element_signs.py`. Golden Dominoes turns the ivory to gold.
+- **Puzzle stones:** the same ivory slab with one sign each in its own colour (`StoneSigns0..2`, drawn by `Tools~/make_stone_signs.py`). No words on a stone and no coloured stones. The board is royal blue with a gold edge and floats above the scenery.
+- **Puzzles** have their own tile on the home screen. With no pushes left, the big button offers the next puzzle instead of going grey.
 - **Between pushes:** the fallen line stands up again after 1.5 s, blank side out, from the far end to the player.
 - **Words over the world:** texts and element signs keep their place on the screen while the camera moves. One verdict (PERFECT!, GOOD) shows at a time, with the sign under it.
 - **Deleting:** the bright button keeps the progress; the deleting one is quiet.

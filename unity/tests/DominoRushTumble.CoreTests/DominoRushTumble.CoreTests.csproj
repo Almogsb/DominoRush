@@ -12,6 +12,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="Program.cs" />
+    <Compile Include="Robot.cs" />
     <Compile Include="..\..\DominoRushTumble\Assets\Core\Config\*.cs" Link="Core\Config\%(Filename)%(Extension)" />
     <Compile Include="..\..\DominoRushTumble\Assets\Core\Accessibility\*.cs" Link="Core\Accessibility\%(Filename)%(Extension)" />
     <Compile Include="..\..\DominoRushTumble\Assets\Core\Analytics\*.cs" Link="Core\Analytics\%(Filename)%(Extension)" />

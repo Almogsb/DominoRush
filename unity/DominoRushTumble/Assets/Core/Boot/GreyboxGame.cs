@@ -116,6 +116,10 @@ namespace DominoRush.Core.Boot
             string shotPath = null;
             string shotSheet = null;
             string shotTour = null;
+            string robot = null;
+            var robotSeed = 1;
+            var robotSeconds = 60f;
+            var robotSkill = 0.6f;
             var shotPush = false;
             var delay = 3f;
             var shotBuildLevel = null as string;
@@ -131,6 +135,10 @@ namespace DominoRush.Core.Boot
                 if (args[i] == "-shotPath" && i + 1 < args.Length) shotPath = args[i + 1];
                 else if (args[i] == "-shotSheet" && i + 1 < args.Length) shotSheet = args[i + 1];
                 else if (args[i] == "-shotTour" && i + 1 < args.Length) shotTour = args[i + 1];
+                else if (args[i] == "-robot" && i + 1 < args.Length) robot = args[i + 1];
+                else if (args[i] == "-robotSeed" && i + 1 < args.Length) int.TryParse(args[i + 1], out robotSeed);
+                else if (args[i] == "-robotSeconds" && i + 1 < args.Length) float.TryParse(args[i + 1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out robotSeconds);
+                else if (args[i] == "-robotSkill" && i + 1 < args.Length) float.TryParse(args[i + 1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out robotSkill);
                 else if (args[i] == "-shotScale" && i + 1 < args.Length) int.TryParse(args[i + 1], out shotScale);
                 else if (args[i] == "-shotPart" && i + 1 < args.Length) int.TryParse(args[i + 1], out shotPart);
                 else if (args[i] == "-shotReducedMotion") AccessibilitySettings.ReducedMotion = true;
@@ -155,6 +163,15 @@ namespace DominoRush.Core.Boot
                 else if (args[i] == "-shotPushWait" && i + 1 < args.Length) float.TryParse(args[i + 1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out shotPushWait);
                 else if (args[i] == "-shotWidth" && i + 1 < args.Length) int.TryParse(args[i + 1], out shotWidth);
                 else if (args[i] == "-shotHeight" && i + 1 < args.Length) int.TryParse(args[i + 1], out shotHeight);
+            }
+
+            if (!string.IsNullOrEmpty(robot))
+            {
+                AudioDirector.Silent = true;
+                AudioListener.volume = 0f;
+                Application.runInBackground = true;
+                StartCoroutine(RobotRoutine(robot, robotSeed, robotSeconds, robotSkill));
+                return;
             }
 
             if (!string.IsNullOrEmpty(shotTour))

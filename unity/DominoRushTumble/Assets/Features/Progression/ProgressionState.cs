@@ -283,6 +283,13 @@ namespace DominoRush.Features.Progression
             return utc - lastClaimUtc >= TimeSpan.FromHours(config.streaks.minHoursBetween);
         }
 
+        // A claim dated in the future would lock the chest until that day comes.
+        public void ClockSetBack(DateTime nowUtc)
+        {
+            var utc = nowUtc.ToUniversalTime();
+            if (lastClaimUtc > utc) lastClaimUtc = utc;
+        }
+
         public StreakClaim TryClaim(DateTime nowUtc)
         {
             if (!CanClaim(nowUtc)) return new StreakClaim { ok = false, error = "NotReady" };

@@ -65,7 +65,14 @@ namespace DominoRush.Core.Boot
             var beat = running != null ? running.Tap(ChainTime) : -1;
             if (beat < 0) return;
             var perfect = running.Grade(beat) == ComboGrade.Perfect;
-            if (running.Grade(beat) == ComboGrade.Miss) return;
+            if (running.Grade(beat) == ComboGrade.Miss)
+            {
+                if (vfx == null) return;
+                if (gradeText != null) gradeText.Hide();
+                gradeText = vfx.FloatingText(ChainTime < ElementCombo.BeatAt(beat) ? "TOO EARLY" : "TOO LATE", AheadOfCamera(2.2f), VfxPools.White, 0.7f);
+                return;
+            }
+
             if (audioDirector != null)
             {
                 audioDirector.PlayComboNote(beat, perfect);
