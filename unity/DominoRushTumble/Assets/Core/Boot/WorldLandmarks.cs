@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace DominoRush.Core.Boot
 {
-    // The landmarks of worlds three to six. Each has its own silhouette, and each of its four steps adds to it.
+    // The landmarks of worlds three to six. Each has its own silhouette, and it grows with each of its four steps.
     // Fronts look to +z, like every landmark here; BuildLandmark turns them to the player.
     public static partial class GreyboxWorldBuilder
     {
@@ -79,6 +79,106 @@ namespace DominoRush.Core.Boot
 
             Tube(t, at, radius * 0.9f, 0.32f, hub, V(90f, 0f, 0f));
             Tube(t, at, radius * 0.4f, 0.4f, m, V(90f, 0f, 0f));
+        }
+
+        // ---------- Ruins ----------
+
+        // What lies on a plot before its first step: the remains of something that belonged to this world.
+        private static void BuildRuin(Transform r, int world, Palette p)
+        {
+            switch (world)
+            {
+                case 1: // a gingerbread house the tide took apart
+                {
+                    var biscuit = MakeMaterial(new Color(0.78f, 0.47f, 0.24f), 0f, 0.3f);
+                    Box(r, V(-0.5f, 0.68f, -0.35f), V(1.5f, 1f, 0.22f), biscuit, V(0f, 8f, -7f));
+                    Box(r, V(-0.54f, 1.2f, -0.35f), V(1.56f, 0.14f, 0.3f), p.white, V(0f, 8f, -7f));
+                    Box(r, V(0.75f, 0.3f, 0.35f), V(1.3f, 0.2f, 0.95f), biscuit, V(6f, 28f, 10f));
+                    Box(r, V(0.74f, 0.42f, 0.35f), V(1.1f, 0.06f, 0.75f), p.white, V(6f, 28f, 10f));
+                    for (var i = 0; i < 5; i++) Tube(r, V(0.72f + (i * 0.05f), 0.35f + (i * 0.26f), -0.55f), 0.2f, 0.27f, i % 2 == 0 ? p.white : p.red, V(0f, 0f, -11f)); // a broken cane
+                    Tube(r, V(-0.35f, 0.34f, 0.75f), 0.75f, 0.16f, p.pink, V(70f, 25f, 0f)); // a lost lollipop
+                    Tube(r, V(-0.95f, 0.24f, 0.95f), 0.08f, 0.9f, p.white, V(0f, 25f, 88f));
+                    for (var i = 0; i < 3; i++) Ball(r, V(-1.25f + (i * 0.36f), 0.28f, 0.25f - (i % 2 * 0.3f)), V(0.34f, 0.32f, 0.34f), i == 0 ? p.mint : i == 1 ? p.yellow : p.pink);
+                    break;
+                }
+
+                case 2: // a mine cart under a fall of dull crystals
+                {
+                    var rock = MakeMaterial(new Color(0.44f, 0.4f, 0.68f), 0f, 0.3f);
+                    var dull = MakeMaterial(new Color(0.45f, 0.62f, 0.78f), 0f, 0.55f);
+                    Ball(r, V(-0.75f, 0.35f, -0.4f), V(1.4f, 0.95f, 1.1f), rock);
+                    Ball(r, V(0.15f, 0.25f, -0.65f), V(1f, 0.6f, 0.8f), rock);
+                    Gem(r, "Shard", V(-0.85f, 0.95f, -0.4f), V(0.42f, 1.15f, 0.42f), dull, V(0f, 20f, 16f));
+                    Gem(r, "Shard", V(-0.35f, 0.75f, -0.3f), V(0.3f, 0.8f, 0.3f), dull, V(0f, 50f, -18f));
+                    Gem(r, "Shard", V(-0.55f, 0.3f, 0.75f), V(0.28f, 0.95f, 0.28f), dull, V(0f, 35f, 84f));
+                    Box(r, V(0.7f, 0.62f, 0.3f), V(1f, 0.6f, 0.75f), p.wood, V(0f, -24f, 16f));
+                    Box(r, V(0.62f, 0.9f, 0.3f), V(1.1f, 0.1f, 0.85f), p.dark, V(0f, -24f, 16f));
+                    for (var i = 0; i < 2; i++) Tube(r, V(0.45f + (i * 0.6f), 0.32f, 0.72f + (i * 0.26f)), 0.36f, 0.1f, p.dark, V(90f, -24f, 0f));
+                    for (var i = 0; i < 3; i++) Box(r, V(-0.2f + (i * 0.5f), 0.19f, 1.1f), V(0.14f, 0.06f, 0.55f), p.wood, V(0f, 8f * i, 0f));
+                    break;
+                }
+
+                case 3: // broken columns with a cloud caught between them
+                {
+                    var marble = MakeMaterial(new Color(1f, 0.96f, 0.88f), 0f, 0.35f);
+                    var tall = new[] { 1.35f, 0.7f, 1.05f };
+                    for (var i = 0; i < 3; i++)
+                    {
+                        Tube(r, V(-0.95f + (i * 0.75f), 0.18f + (tall[i] * 0.5f), -0.45f), 0.36f, tall[i], marble);
+                        Box(r, V(-0.95f + (i * 0.75f), 0.24f, -0.45f), V(0.52f, 0.14f, 0.52f), marble);
+                    }
+
+                    Box(r, V(-0.95f, 1.6f, -0.45f), V(0.55f, 0.14f, 0.55f), marble, V(0f, 10f, -9f));
+                    Tube(r, V(0.35f, 0.36f, 0.5f), 0.36f, 1.5f, marble, V(0f, 24f, 88f));
+                    Cloud(r, V(0.95f, 0.75f, -0.3f), 0.9f, CloudMaterial());
+                    Ball(r, V(-0.2f, 0.95f, -0.42f), V(0.5f, 0.3f, 0.48f), p.leaf);
+                    Ball(r, V(-0.95f, 1.1f, -0.25f), V(0.3f, 0.75f, 0.2f), p.leafLight);
+                    Taper(r, 12, 1.5f, V(-0.75f, 0.38f, 0.75f), V(0.5f, 0.5f, 0.5f), p.orange, V(0f, 0f, 74f)); // a tipped flower pot
+                    for (var i = 0; i < 3; i++) Ball(r, V(-1.15f - (i % 2 * 0.15f), 0.28f, 0.55f + (i * 0.2f)), V(0.2f, 0.18f, 0.2f), i == 1 ? p.yellow : p.pink);
+                    break;
+                }
+
+                case 4: // a tumbled pile of toy blocks and a stopped gear
+                {
+                    var steel = MakeMaterial(new Color(0.66f, 0.72f, 0.82f), 0.2f, 0.5f);
+                    Box(r, V(-0.8f, 0.5f, -0.35f), V(0.7f, 0.65f, 0.7f), p.red, V(0f, 14f, 0f));
+                    Box(r, V(-0.72f, 1.1f, -0.38f), V(0.58f, 0.55f, 0.58f), p.yellow, V(0f, 40f, 9f));
+                    Box(r, V(0.05f, 0.47f, -0.6f), V(0.6f, 0.58f, 0.6f), p.sky, V(0f, -20f, 0f));
+                    Box(r, V(-0.35f, 0.44f, 0.75f), V(0.52f, 0.5f, 0.52f), p.mint, V(0f, 30f, 45f));
+                    Gear(r, V(0.85f, 0.55f, 0.15f), 0.72f, 9, steel, p.dark);
+                    for (var i = 0; i < 5; i++) Tube(r, V(0.15f + (i * 0.1f), 0.28f + (i * 0.11f), 0.95f), 0.34f, 0.06f, steel, V(0f, 0f, -40f)); // a sprung spring
+                    Box(r, V(-1.2f, 0.26f, 0.35f), V(0.5f, 0.14f, 0.25f), p.orange, V(0f, 50f, 0f));
+                    break;
+                }
+
+                case 5: // a fallen gate and lanterns that went out
+                {
+                    var night = MakeMaterial(new Color(0.2f, 0.2f, 0.46f), 0f, 0.3f);
+                    var red = MakeMaterial(new Color(0.72f, 0.2f, 0.26f), 0f, 0.3f);
+                    var paper = MakeMaterial(new Color(0.86f, 0.6f, 0.42f), 0f, 0.25f);
+                    Box(r, V(-1f, 0.95f, -0.35f), V(0.22f, 1.6f, 0.24f), red, V(0f, 0f, 5f));
+                    Box(r, V(0.75f, 0.55f, -0.35f), V(0.22f, 0.8f, 0.24f), red, V(0f, 0f, -6f));
+                    Box(r, V(-0.1f, 1.12f, -0.33f), V(2.5f, 0.2f, 0.34f), red, V(0f, 0f, -27f));
+                    Box(r, V(-0.06f, 1.3f, -0.33f), V(2.7f, 0.14f, 0.46f), night, V(0f, 0f, -27f));
+                    Ball(r, V(-0.4f, 0.42f, 0.6f), V(0.62f, 0.52f, 0.62f), paper, V(0f, 0f, 30f));
+                    Tube(r, V(-0.27f, 0.63f, 0.6f), 0.34f, 0.08f, night, V(0f, 0f, -30f));
+                    Ball(r, V(0.85f, 0.34f, 0.65f), V(0.46f, 0.36f, 0.46f), paper);
+                    for (var i = 0; i < 4; i++) Box(r, V(-1.2f + (i * 0.38f), 0.22f, 1.05f - (i % 2 * 0.2f)), V(0.34f, 0.09f, 0.24f), night, V(0f, 35f * i, 6f)); // roof tiles
+                    break;
+                }
+
+                default: // the valley, when its models are switched off
+                    Tube(r, V(-0.35f, 0.62f, -0.2f), 1.05f, 1.24f, p.stone);
+                    Tube(r, V(-0.35f, 1.3f, -0.2f), 1.25f, 0.24f, p.orange);
+                    Box(r, V(0.55f, 0.55f, 0.15f), V(1.55f, 0.85f, 0.5f), p.stone, V(0f, 14f, 16f));
+                    Box(r, V(-0.15f, 0.34f, 0.75f), V(1.1f, 0.55f, 0.45f), p.stone, V(0f, -12f, -8f));
+                    break;
+            }
+
+            // Work is about to start: a plan on a post, in every world.
+            Box(r, V(1.3f, 0.75f, -0.75f), V(0.1f, 1.15f, 0.1f), p.wood);
+            Box(r, V(1.3f, 1.3f, -0.8f), V(0.62f, 0.44f, 0.06f), p.cream, V(0f, 0f, 4f));
+            Box(r, V(1.3f, 1.3f, -0.84f), V(0.34f, 0.07f, 0.03f), p.sky, V(0f, 0f, 4f));
         }
 
         // ---------- Crystal Cavern ----------
