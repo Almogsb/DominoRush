@@ -62,8 +62,6 @@ namespace DominoRush.Core.Boot
         public Transform roccoTail;
         public Transform roccoArmLeft;
         public Transform roccoArmRight;
-        public Transform roccoPawLeft;
-        public Transform roccoPawRight;
         public GameObject cardVisual;
         public GameObject beacon;
         public GameObject playerShieldRing;
@@ -163,7 +161,7 @@ namespace DominoRush.Core.Boot
             {
                 var z = -4.6f + i * 1.48f;
                 var x = Mathf.Sin(z * 0.5f) * 0.35f;
-                Part(root, PrimitiveType.Cylinder, "StepTile_" + i, new Vector3(x, 0.035f, z), new Vector3(0.92f, 0.02f, 0.72f), tileColors[i % tileColors.Length], new Vector3(0f, (i * 37f) % 60f - 30f, 0f));
+                Part(root, PrimitiveType.Cylinder, "StepTile_" + i, new Vector3(x, 0.035f, z), new Vector3(0.92f, 0.02f, 0.72f), tileColors[i % tileColors.Length], new Vector3(0f, (i * 37f) % 60f - 30f, 0f)).GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             }
 
             var ivory = RealMaterial("Marble", 0.6f, 1f, new Color(1f, 0.98f, 0.94f)) ?? MakeMaterial(new Color(1f, 0.97f, 0.9f), 0.12f, 0.85f);
@@ -195,7 +193,7 @@ namespace DominoRush.Core.Boot
                 var gold = i % 4 == 0;
                 var ebonyStone = !gold && i % 5 == 0;
                 var body = AddPrimitive(pivot, PrimitiveType.Cube, "Body", new Vector3(0f, 0.42f, 0f), new Vector3(0.38f, 0.84f, 0.14f), gold ? palette.gold : (ebonyStone ? ebony : ivory));
-                AddPrimitive(body.transform, PrimitiveType.Cube, "Band", new Vector3(0f, 0f, 0f), new Vector3(0.84f, 0.05f, 1.08f), gold ? palette.dark : bands[i % bands.Length]);
+                AddPrimitive(body.transform, PrimitiveType.Cube, "Band", new Vector3(0f, 0f, 0f), new Vector3(0.84f, 0.05f, 1.08f), gold ? palette.dark : bands[i % bands.Length]).GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 var pipMaterial = ebonyStone ? ivory : palette.dark;
                 for (var face = -1; face <= 1; face += 2)
                 {
@@ -215,7 +213,11 @@ namespace DominoRush.Core.Boot
             world.nature.SetParent(root, false);
             BuildEnvironment(world.nature, palette, world);
             BuildAmbientLife(world.nature, palette, world);
-            MergeParts(world.nature, world);
+            var moving = new List<Transform>(world.clouds);
+            moving.AddRange(world.butterflies);
+            moving.AddRange(world.floaters);
+            moving.AddRange(world.smokePuffs);
+            MergeParts(world.nature, moving);
             BuildRocco(world, root, palette);
             var worldCfg = config.worlds[0];
             for (var i = 0; i < worldCfg.landmarks.Length; i++)
@@ -854,10 +856,8 @@ namespace DominoRush.Core.Boot
 
         // One renderer per material instead of one per part: the scenery is hundreds of small shapes that never move.
         // Parts that move (clouds, butterflies, balloons, smoke) and models without readable meshes are left alone.
-        private static void MergeParts(Transform root, GreyboxWorld world)
+        private static void MergeParts(Transform root, ICollection<Transform> moving)
         {
-            var moving = new HashSet<Transform>();
-            if (world != null) foreach (var list in new[] { world.clouds, world.butterflies, world.floaters, world.smokePuffs }) moving.UnionWith(list);
             var groups = new Dictionary<Material, List<CombineInstance>>();
             var merged = new List<GameObject>();
             var shadows = new Dictionary<Material, UnityEngine.Rendering.ShadowCastingMode>();
@@ -867,11 +867,13 @@ namespace DominoRush.Core.Boot
                 var renderer = filter.GetComponent<MeshRenderer>();
                 if (renderer == null || renderer.sharedMaterials.Length != 1 || renderer.sharedMaterial == null) continue;
                 var skip = false;
-                for (var t = filter.transform; t != null && t != root; t = t.parent) skip |= moving.Contains(t);
+                for (var t = filter.transform; t != null && t != root; t = t.parent) skip |= moving != null && moving.Contains(t);
                 if (skip) continue;
                 List<CombineInstance> group;
                 if (!groups.TryGetValue(renderer.sharedMaterial, out group)) groups[renderer.sharedMaterial] = group = new List<CombineInstance>();
-                group.Add(new CombineInstance { mesh = filter.sharedMesh, transform = root.worldToLocalMatrix * filter.transform.localToWorldMatrix });
+                var size = filter.transform.lossyScale;
+                var small = filter.sharedMesh == GetPrimitiveMesh(PrimitiveType.Sphere) && Mathf.Max(Mathf.Abs(size.x), Mathf.Abs(size.y), Mathf.Abs(size.z)) < 0.7f;
+                group.Add(new CombineInstance { mesh = small ? SmallSphere() : filter.sharedMesh, transform = root.worldToLocalMatrix * filter.transform.localToWorldMatrix });
                 shadows[renderer.sharedMaterial] = renderer.shadowCastingMode;
                 merged.Add(filter.gameObject);
             }
@@ -891,8 +893,44 @@ namespace DominoRush.Core.Boot
                 go.GetComponent<MeshFilter>().sharedMesh = mesh;
                 var renderer = go.GetComponent<MeshRenderer>();
                 renderer.sharedMaterial = pair.Key;
-                renderer.shadowCastingMode = shadows[pair.Key];
+                // A shadow smaller than a hand is invisible, but costs a phone as much as a big one.
+                renderer.shadowCastingMode = renderer.bounds.size.magnitude < 0.6f ? UnityEngine.Rendering.ShadowCastingMode.Off : shadows[pair.Key];
             }
+        }
+
+        private static Mesh smallSphere;
+
+        // Flowers, eyes, lanterns: a quarter of the triangles of the built-in sphere, same size, smooth shading.
+        private static Mesh SmallSphere()
+        {
+            if (smallSphere != null) return smallSphere;
+            const int around = 14;
+            const int down = 8;
+            var vertices = new List<Vector3>();
+            var uv = new List<Vector2>();
+            var triangles = new List<int>();
+            for (var y = 0; y <= down; y++)
+            {
+                for (var x = 0; x <= around; x++)
+                {
+                    var a = Mathf.PI * 2f * x / around;
+                    var b = Mathf.PI * y / down;
+                    vertices.Add(new Vector3(Mathf.Sin(b) * Mathf.Cos(a), Mathf.Cos(b), Mathf.Sin(b) * Mathf.Sin(a)) * 0.5f);
+                    uv.Add(new Vector2(x / (float)around, 1f - (y / (float)down)));
+                    if (x == around || y == down) continue;
+                    var i = (y * (around + 1)) + x;
+                    if (y > 0) triangles.AddRange(new[] { i, i + 1, i + around + 1 });
+                    if (y < down - 1) triangles.AddRange(new[] { i + 1, i + around + 2, i + around + 1 });
+                }
+            }
+
+            smallSphere = new Mesh { name = "SmallSphere" };
+            smallSphere.SetVertices(vertices);
+            smallSphere.SetNormals(vertices.ConvertAll(v => v * 2f));
+            smallSphere.SetUVs(0, uv);
+            smallSphere.SetTriangles(triangles, 0);
+            smallSphere.RecalculateTangents();
+            return smallSphere;
         }
 
         private static Material PlotMaterial(int worldIndex)
@@ -1010,7 +1048,6 @@ namespace DominoRush.Core.Boot
             Part(astroOutfit, PrimitiveType.Sphere, "AntennaTip", new Vector3(0.32f, 2.58f, 0.02f), new Vector3(0.14f, 0.14f, 0.14f), p.red);
             Part(astroOutfit, PrimitiveType.Cube, "ChestPanel", new Vector3(0f, 1.0f, 0.42f), new Vector3(0.42f, 0.3f, 0.06f), collarOrange);
             Part(astroOutfit, PrimitiveType.Sphere, "ChestLight", new Vector3(0f, 1.0f, 0.47f), new Vector3(0.12f, 0.12f, 0.08f), p.yellow);
-            SetRoccoOutfit(world, "explorer");
 
             // Tail: ringed segments, curved behind.
             var tail = new GameObject("Tail").transform;
@@ -1031,20 +1068,30 @@ namespace DominoRush.Core.Boot
                 arm.localPosition = new Vector3(side * 0.48f, 1.06f, 0.08f);
                 arm.localRotation = Quaternion.Euler(0f, 0f, side * -28f);
                 Part(arm, PrimitiveType.Capsule, "Arm", new Vector3(0f, -0.2f, 0f), new Vector3(0.24f, 0.28f, 0.24f), fur);
-                var paw = Part(arm, PrimitiveType.Sphere, "Paw", new Vector3(0f, -0.44f, 0.04f), new Vector3(0.24f, 0.2f, 0.26f), cream);
+                Part(arm, PrimitiveType.Sphere, "Paw", new Vector3(0f, -0.44f, 0.04f), new Vector3(0.24f, 0.2f, 0.26f), cream);
                 if (side < 0)
                 {
                     world.roccoArmLeft = arm;
-                    world.roccoPawLeft = paw.transform;
                 }
                 else
                 {
                     world.roccoArmRight = arm;
-                    world.roccoPawRight = paw.transform;
                 }
 
                 Part(model, PrimitiveType.Sphere, side < 0 ? "FootLeft" : "FootRight", new Vector3(side * 0.26f, 0.11f, 0.22f), new Vector3(0.3f, 0.16f, 0.42f), furDark);
             }
+
+            // One mesh per colour and moving limb instead of forty small parts.
+            var limbs = new List<Transform> { world.roccoBody, head, earLeft, earRight, tail, world.roccoArmLeft, world.roccoArmRight };
+            foreach (var outfit in world.roccoOutfits.Values)
+            {
+                outfit.SetActive(true); // only active parts are merged
+                limbs.Add(outfit.transform);
+            }
+
+            foreach (var limb in limbs) MergeParts(limb, limbs);
+            MergeParts(model, limbs);
+            SetRoccoOutfit(world, "explorer");
         }
 
         private static Transform NewOutfit(GreyboxWorld world, Transform model, string name)
@@ -1131,6 +1178,9 @@ namespace DominoRush.Core.Boot
             Part(view.damageGroup.transform, PrimitiveType.Sphere, "Warning", new Vector3(0f, height + 0.85f, 0f), new Vector3(0.5f, 0.5f, 0.5f), p.orange);
             view.damageGroup.SetActive(false);
 
+            MergeParts(ruin, null);
+            foreach (var block in view.blocks) if (block != null) MergeParts(block.transform, new[] { view.spinner });
+            if (view.spinner != null) MergeParts(view.spinner, null);
             ApplyLandmarkState(view, -1, false);
             return view;
         }
@@ -1795,6 +1845,7 @@ namespace DominoRush.Core.Boot
             disc.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
             view.shieldDisc = disc;
             view.shieldDisc.SetActive(false);
+            MergeParts(root, new[] { platform.transform, stack });
             return view;
         }
 

@@ -135,6 +135,14 @@ namespace DominoRush.Core.Boot
                 else if (args[i] == "-shotPart" && i + 1 < args.Length) int.TryParse(args[i + 1], out shotPart);
                 else if (args[i] == "-shotReducedMotion") AccessibilitySettings.ReducedMotion = true;
                 else if (args[i] == "-shotPush") shotPush = true;
+                else if (args[i] == "-shotPhone")
+                {
+                    // Draw with the phone settings (Mobile_RPAsset), so LogRenderCost counts what a phone would draw.
+                    var pipeline = (UniversalRenderPipelineAsset)UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline;
+                    pipeline.shadowCascadeCount = 1;
+                    pipeline.supportsCameraDepthTexture = false;
+                    pipeline.supportsCameraOpaqueTexture = false;
+                }
                 else if (args[i] == "-shotHighContrast") AccessibilitySettings.HighContrast = true;
                 else if (args[i] == "-shotTextSize" && i + 1 < args.Length) { int step; if (int.TryParse(args[i + 1], out step)) AccessibilitySettings.TextSizeStep = step; }
                 else if (args[i] == "-shotBuildSelect") shotBuildSelect = true;

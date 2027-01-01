@@ -832,13 +832,13 @@ namespace DominoRush.Core.Boot
             return "wood";
         }
 
-        private int scoreTextSide = 1;
+        private int scoreTextSlot;
 
         // Left of the stone, then right of it, so two scores in a row never cover each other.
         private void ScoreText(VfxDirector vfx, string text, Vector3 stone, Color color)
         {
-            scoreTextSide = -scoreTextSide;
-            vfx.FloatingText(text, stone + new Vector3(1.25f * scoreTextSide, 1f, 0f), color, 0.5f);
+            scoreTextSlot = (scoreTextSlot + 1) % 6;
+            vfx.FloatingText(text, stone + new Vector3(scoreTextSlot % 2 == 0 ? 1.05f : -1.05f, 0.7f + (scoreTextSlot / 2 * 0.45f), 0f), color, 0.5f);
         }
 
         private IEnumerator ToppleRoutine(BuildToppleResult result)

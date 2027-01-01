@@ -147,6 +147,24 @@ namespace DominoRush.Core.Boot
             }
 
             Debug.Log(line);
+
+            // Who draws it: active renderers and triangles per branch of the scene.
+            var parts = new System.Collections.Generic.SortedDictionary<string, Vector3Int>();
+            foreach (var renderer in FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None))
+            {
+                var filter = renderer.GetComponent<MeshFilter>();
+                if (!renderer.enabled || filter == null || filter.sharedMesh == null) continue;
+                var node = renderer.transform;
+                while (node.parent != null && node.parent.parent != null) node = node.parent;
+                var key = (node.parent != null ? node.parent.name + "/" : string.Empty) + node.name.TrimEnd('0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '_');
+                Vector3Int sum;
+                parts.TryGetValue(key, out sum);
+                var triangles = 0;
+                for (var s = 0; s < filter.sharedMesh.subMeshCount; s++) triangles += (int)filter.sharedMesh.GetIndexCount(s) / 3;
+                parts[key] = sum + new Vector3Int(renderer.sharedMaterials.Length, triangles, renderer.shadowCastingMode == UnityEngine.Rendering.ShadowCastingMode.Off ? 0 : 1);
+            }
+
+            foreach (var part in parts) Debug.Log("PERF   " + part.Key + ": draws " + part.Value.x + ", triangles " + part.Value.y + ", casters " + part.Value.z);
         }
 
         private static ScrollRect TopScroll()
