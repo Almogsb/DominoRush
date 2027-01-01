@@ -1,6 +1,6 @@
-# Domino Rush: Tumble Kingdoms — UI/UX design system (v4.1 "Black Domino")
+# Domino Rush: Tumble Kingdoms — UI/UX design system (v4.2 "Black Domino")
 
-Date: 2026-12-31
+Date: 2027-01-01
 Supersedes: v3 "Royal Storybook" (2026-12-28). Source of truth: `unity/DominoRushTumble/Assets/Core/Boot/UI/` (`UiTheme.cs` tokens, `UiFactory.cs` components, `UiMotion.cs` motion, `GameUiController.cs` HUD and dialogs, `GameUiController.Sheets.cs` sheets, `HudFx.cs` reward effects) and `Assets/Core/Boot/BuildModeController.cs`.
 
 ## 1. Direction
@@ -68,7 +68,9 @@ A postponed rival choice can be reopened from Rocco's hint or the Rivals sheet.
 - **Toon shader v3:** `DominoRush/ToonDiorama` adds `_SpecColor`, `_SpecPower`, `_SpecStrength` gloss (mapped from material metallic/smoothness: metals up to 1.4, smooth non-metals up to ~0.55) plus the existing 3-band ramp, warm shadow tint, rim light and emission. Gold, candy, water and shield discs now pick up specular highlights.
 - **Sky v3:** `DominoRush/SkyGradient` adds a drifting 4-octave fbm cloud layer (`_CloudColor`, `_CloudCoverage`, `_CloudSoftness`, `_CloudScale`, `_CloudSpeed`) that fades at the horizon and picks up sun glow.
 - **Blob contact shadows:** `DominoRush/BlobShadow` transparent radial-falloff quads under Rocco, all six landmarks, and every Sparring rival give soft contact shadows on top of the directional shadow pass.
-- **Post-processing (`GreyboxGame.SetupPostProcessing`, desktop only):** runtime global `Volume` with Neutral tonemapping, Bloom (threshold 1.18, intensity 0.22, scatter 0.60, warm tint), Color Adjustments (exposure -0.12, contrast +5, saturation -8), Vignette (0.24, plum). Enables HDR + SMAA (medium) on Windows/macOS/Linux players and editor; skipped on mobile targets (Mobile RP asset unchanged). Requires `Unity.RenderPipelines.Core.Runtime` / `Universal.Runtime` references in `DominoRush.Core.Boot.asmdef` and in the compile-check project.
+- **Post-processing:** the values live in `GreyboxGame.SetupPostProcessing`. Neutral tonemapping, because ACES turned white to grey and the candy colours to mud.
+- **Shapes (`ShapeMeshes`):** every box and cylinder has cut, smoothly lit edges; crystals are faceted. Each world floor has its own drawn pattern (`_Pattern` in the toon shader), so it stays sharp at any size.
+- **Sharpness:** UI corners are drawn at twice the layout size and icons at 256 px. On phones the 3D picture is at most 1080 wide, or 1440 with 7 GB of memory or more; menus are always full size.
 - **Six worlds:** Sunny Valley, Candy Harbor, Crystal Cavern, Sky Garden, Toy Factory, Moon Festival (palettes, themed landmarks, Rocco outfits, ambient clouds/butterflies/floaters/smoke, spinners).
 
 ## 8. VFX and audio (v3 additions)

@@ -1,6 +1,6 @@
 ﻿{
     "schemaVersion":  1,
-    "updatedAt":  "2027-01-01T15:00:00+09:00",
+    "updatedAt":  "2027-01-01T17:00:00+09:00",
     "product":  "Domino Rush 2.0 - Tumble Kingdoms (Unity 6 client + .NET server)",
     "currentPhase":  "phase-0",
     "phaseWeights":  {
@@ -1404,6 +1404,11 @@
                      }
                  ],
     "log":  [
+                {
+                    "at":  "2027-01-01T17:00:00+09:00",
+                    "title":  "Unity release 1: 4K world art and UI",
+                    "detail":  "World art and UI sharpened for 4K. Rounded edges on every box and cylinder, clean ivory and ebony dominoes, a drawn floor pattern per world, faceted crystals, smooth rainbow, matte buildings; landmarks of worlds 2 to 6 now face the player. Neutral tonemapping and a brighter exposure. UI corners at twice the density, icons at 256 px. The 4K capture (2160x3840) now matches the window. With phone settings a world draws 859 to 981 calls and at most 467k triangles, more than before (818 to 913 and 361k). Not run on a phone."
+                },
                 {
                     "at":  "2027-01-01T15:00:00+09:00",
                     "title":  "Unity release 1: first minutes, puzzle score and drawing cost",
