@@ -59,11 +59,11 @@ Expected from the full check: every stage passes, 352/352 specs, 0 URL violation
 
 - Keep the game silent in every automated launch. `-shotPath` runs mute themselves; mute any other launch first.
 - A build rewrites files in `Assets/Settings` and `ProjectSettings`. Revert them unless the change is intended.
-- Judge colours only from plain `-shotPath` captures at 540x960; `-shotWidth`/`-shotHeight` renders too dark.
+- Judge colours from `-shotPath` captures, plain or in 4K with `-shotWidth 2160 -shotHeight 3840`; both look the same.
 - Move and delete assets together with their `.meta` file.
 - Assets are also loaded by name at run time (`Resources.Load`, names built in code). A missing one fails only
   while playing, so a text search alone does not prove that an asset is unused.
-- `Assets/Resources/tumble-config.v2.json` is the copy the game loads. It must stay identical to `config/g0/`
+- `Assets/Resources/tumble-config.v3.json` is the copy the game loads. It must stay identical to `config/g0/`
   and to the `StreamingAssets` copy; tests compare them.
 
 ## Run it locally

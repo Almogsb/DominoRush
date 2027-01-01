@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using DominoRush.Core.Accessibility;
 using DominoRush.Core.UI;
+using DominoRush.Core.State;
 using DominoRush.Features.Build;
 using UnityEngine;
 using UnityEngine.UI;
@@ -86,7 +87,7 @@ namespace DominoRush.Core.Boot
 
         public void Open()
         {
-            if (Active || game == null || game.World == null) return;
+            if (Active || game == null || game.World == null || game.Busy) return;
             EnsureCampaign();
             if (campaign == null || campaign.Levels.Count == 0) return;
             Active = true;
@@ -118,7 +119,7 @@ namespace DominoRush.Core.Boot
             if (stage != null) stage.Clear();
             if (ui != null && ui.Canvas != null) Destroy(ui.Canvas.gameObject);
             ui = null;
-            if (game != null && game.World != null) GreyboxWorldBuilder.SetRoccoOutfit(game.World, GreyboxWorldBuilder.OutfitForWorld(game.World.themeWorldIndex));
+            if (game != null) game.ApplyCosmetics();
             RestoreCamera();
             SetTumbleWorldVisible(true);
             if (game.Hud != null)
@@ -235,7 +236,7 @@ namespace DominoRush.Core.Boot
             if (game.World.cardVisual != null) game.World.cardVisual.SetActive(false);
             if (game.World.beacon != null) game.World.beacon.SetActive(false);
             if (game.World.playerShieldRing != null) game.World.playerShieldRing.SetActive(visible && game.Session != null && game.Session.Shields > 0);
-            if (game.World.candyProps != null) game.World.candyProps.SetActive(visible && game.World.themeWorldIndex == 1);
+            if (game.World.scenery != null) game.World.scenery.SetActive(visible);
         }
 
         // ---------- level select ----------
@@ -403,6 +404,7 @@ namespace DominoRush.Core.Boot
             skipReplay = false;
             LastResult = null;
             currentLevel = level;
+            planned = false;
             placements.Clear();
             ClearScreen();
             ScreenState = "build";
@@ -524,7 +526,7 @@ namespace DominoRush.Core.Boot
             UiFactory.Pin((RectTransform)autoButton.transform, 0f, 0.5f, 140f, 0f, 124f, 144f);
             CaptionUnder(clearButton, "Clear");
             CaptionUnder(autoButton, "Auto");
-            toppleButton = UiFactory.ButtonPrimary(actions, "Topple", "TOPPLE", OnTopple, 58);
+            toppleButton = UiFactory.ButtonGo(actions, "Topple", "TOPPLE", OnTopple, 58, 126f);
             var topple = (RectTransform)toppleButton.transform;
             UiFactory.Stretch(topple);
             topple.offsetMin = new Vector2(280f, 0f);
@@ -692,6 +694,7 @@ namespace DominoRush.Core.Boot
             if (Busy || currentLevel == null) return;
             foreach (var pair in new List<KeyValuePair<int, string>>(placements)) stage.RemoveStone(pair.Key);
             placements.Clear();
+            planned = true;
             var plan = BuildAutoPlanner.Plan(currentLevel);
             foreach (var placement in plan)
             {
@@ -700,13 +703,14 @@ namespace DominoRush.Core.Boot
             }
 
             selectedStone = FirstAvailableStone();
-            ShowToast("A working plan is on the board. Tap TOPPLE!");
+            ShowToast("A plan for one star. Build your own for three!");
             UpdateUi();
         }
 
         private void OnClear()
         {
             if (Busy || currentLevel == null) return;
+            planned = false;
             foreach (var pair in new List<KeyValuePair<int, string>>(placements)) stage.RemoveStone(pair.Key);
             placements.Clear();
             UpdateUi();
@@ -828,6 +832,15 @@ namespace DominoRush.Core.Boot
             return "wood";
         }
 
+        private int scoreTextSlot;
+
+        // Left of the stone, then right of it, so two scores in a row never cover each other.
+        private void ScoreText(VfxDirector vfx, string text, Vector3 stone, Color color)
+        {
+            scoreTextSlot = (scoreTextSlot + 1) % 6;
+            vfx.FloatingText(text, stone + new Vector3(scoreTextSlot % 2 == 0 ? 1.05f : -1.05f, 0.7f + (scoreTextSlot / 2 * 0.45f), 0f), color, 0.5f);
+        }
+
         private IEnumerator ToppleRoutine(BuildToppleResult result)
         {
             var vfx = ActiveVfx();
@@ -863,6 +876,8 @@ namespace DominoRush.Core.Boot
                 var edge = currentLevel.FindEdge(ev.Slot);
                 var pos = edge != null ? BuildStage.SlotWorld(currentLevel, edge) : new Vector3(0f, 0.5f, 1f);
                 var effect = ev.Effect ?? string.Empty;
+                int gainScore, gainGems;
+                BuildSolver.LiveGain(currentLevel, ev, out gainScore, out gainGems);
                 if (effect.StartsWith("ability:", StringComparison.Ordinal))
                 {
                     var stoneId = effect.Substring("ability:".Length);
@@ -898,28 +913,15 @@ namespace DominoRush.Core.Boot
                     if (vfx != null && !skipReplay)
                     {
                         vfx.DominoDust(pos, ClackMaterial(stoneId));
-                        if (stoneId == BuildStones.Gold && ev.ScoreDelta > 0) vfx.FloatingText("+" + ev.ScoreDelta, pos + Vector3.up * 1.3f, VfxPools.Gold, 0.5f);
-                    }
-
-                    if (vfx != null && !skipReplay && stoneId != BuildStones.Gold)
-                    {
-                        vfx.SparkleBurst(pos + Vector3.up * 0.8f, VfxColor(stoneId), 8, 1.6f);
-                        if (stoneId == BuildStones.Gem || stoneId == BuildStones.Mystery || stoneId == BuildStones.Wild)
-                        {
-                            vfx.FloatingText(stoneId == BuildStones.Gem ? "GEM +15" : BuildStage.ShortName(stoneId) + "!", pos + new Vector3(0.9f, 1.2f, 0f), VfxColor(stoneId), 0.5f);
-                        }
+                        if (stoneId != BuildStones.Gold) vfx.SparkleBurst(pos + Vector3.up * 0.8f, VfxColor(stoneId), 8, 1.6f);
+                        ScoreText(vfx, (gainGems > 0 ? "GEM +" : "+") + gainScore, pos, gainGems > 0 ? VfxPools.Cyan : VfxPools.Gold);
                     }
 
                     if (slotEdge != null && currentLevel.IsGemSlot(ev.Slot) && stage.HasGem(ev.Slot))
                     {
                         stage.GemCollect(ev.Slot);
-                        runningGems++;
                         if (audio != null) audio.PlayCoin();
-                        if (vfx != null && !skipReplay) vfx.FloatingText("+20 GEM", pos + new Vector3(-0.9f, 1.8f, 0f), VfxPools.Cyan, 0.5f);
                     }
-
-                    if (stoneId == BuildStones.Gem) runningGems++;
-                    if (stoneId == BuildStones.Mystery) runningGems++;
                 }
                 else if (effect == BuildSolver.FireEffect)
                 {
@@ -927,7 +929,7 @@ namespace DominoRush.Core.Boot
                     if (vfx != null && !skipReplay)
                     {
                         vfx.ImpactBurst(pos + Vector3.up * 0.4f, new Color(1f, 0.55f, 0.2f, 1f), false);
-                        vfx.FloatingText("+8", pos + Vector3.up * 1.2f, VfxPools.Gold, 0.5f);
+                        ScoreText(vfx, "FIRE +" + gainScore, pos, VfxPools.Gold);
                     }
                 }
                 else if (effect == "fire-burst")
@@ -941,7 +943,7 @@ namespace DominoRush.Core.Boot
                     if (vfx != null && !skipReplay)
                     {
                         vfx.ChargeSparkles(pos + Vector3.up * 0.7f);
-                        vfx.FloatingText("+6", pos + Vector3.up * 1.3f, VfxPools.Cyan, 0.5f);
+                        ScoreText(vfx, "CHAIN +" + gainScore, pos, VfxPools.Cyan);
                     }
                 }
                 else if (effect == BuildSolver.BridgeEffect)
@@ -950,7 +952,7 @@ namespace DominoRush.Core.Boot
                     if (vfx != null && !skipReplay)
                     {
                         vfx.ImpactBurst(pos + Vector3.up * 0.3f, VfxPools.Cyan, true);
-                        vfx.FloatingText("BRIDGE +5", pos + Vector3.up * 1.3f, VfxPools.Cyan, 0.5f);
+                        ScoreText(vfx, "BRIDGE +" + gainScore, pos, VfxPools.Cyan);
                     }
                 }
                 else if (effect == BuildSolver.KeyEffect)
@@ -959,7 +961,7 @@ namespace DominoRush.Core.Boot
                     if (vfx != null && !skipReplay)
                     {
                         vfx.ImpactBurst(pos + Vector3.up * 0.4f, VfxPools.Gold, false);
-                        vfx.FloatingText("UNLOCK +2", pos + Vector3.up * 1.3f, VfxPools.Gold, 0.5f);
+                        ScoreText(vfx, "UNLOCK +" + gainScore, pos, VfxPools.Gold);
                     }
                 }
                 else if (effect == BuildSolver.ShieldEffect)
@@ -973,15 +975,14 @@ namespace DominoRush.Core.Boot
                     if (vfx != null && !skipReplay)
                     {
                         vfx.SparkleBurst(pos + Vector3.up * 0.7f, VfxPools.Pink, 12, 2.0f);
-                        vfx.FloatingText("MYSTERY +" + ev.ScoreDelta, pos + Vector3.up * 1.5f, VfxPools.Pink, 0.5f);
+                        ScoreText(vfx, "MYSTERY +" + gainScore, pos, VfxPools.Pink);
                     }
-
-                    if (effect == BuildSolver.MysteryGemEffect) runningGems++;
                 }
 
-                if (ev.ScoreDelta > 0)
+                runningGems += gainGems;
+                if (gainScore > 0)
                 {
-                    runningScore += ev.ScoreDelta;
+                    runningScore += gainScore;
                     scoreEvents++;
                     if (statusText != null) UiFactory.SetText(statusText, "Score " + runningScore + ", gems " + runningGems);
                 }
@@ -1002,16 +1003,10 @@ namespace DominoRush.Core.Boot
                 if (game != null) game.PlayHudCelebration(result.Stars >= 3);
             }
 
-            // Persist best stars.
-            if (game != null && game.Session != null)
-            {
-                var updated = BuildCampaign.MergeBest(StarsMap(), currentLevel.LevelId, result.Stars);
-                game.Session.SetBuildStars(BuildCampaign.EncodeStars(updated));
-                game.SaveNow();
-            }
-
+            var reward = game.Session.RecordBuildResult(currentLevel.LevelId, result.Stars, planned);
+            game.SaveNow();
             Busy = false;
-            ShowResult(result);
+            ShowResult(result, reward);
         }
 
         private string SpeedLabel()
@@ -1102,12 +1097,15 @@ namespace DominoRush.Core.Boot
             }
         }
 
-        private void ShowResult(BuildToppleResult result)
+        private bool planned; // the board came from AUTO, which counts for one star
+
+        private void ShowResult(BuildToppleResult result, BuildRewardResult reward)
         {
+            var stars = reward.countedStars;
             ScreenState = "result";
             if (overlayRoot != null) Destroy(overlayRoot.gameObject);
             string note;
-            if (result.IsSuccess) note = result.Stars >= 3 ? "A perfect run!" : "The chain reached the finish. Try again for more stars.";
+            if (result.IsSuccess) note = stars >= 3 ? "A perfect run!" : planned ? "AUTO earns one star. Build your own run for all three." : "The chain reached the finish. Try again for more stars.";
             else if (result.Stalls.Count > 0)
             {
                 var reason = result.Stalls[0].Reason;
@@ -1124,24 +1122,25 @@ namespace DominoRush.Core.Boot
             UiFactory.PreferredHeight(starRow.gameObject, 190f);
             for (var i = 0; i < 3; i++)
             {
-                var earned = i < result.Stars;
+                var earned = i < stars;
                 var star = UiFactory.RichIcon(starRow, "Star" + i, earned ? "star" : "glyph_star", i == 1 ? 190f : 150f);
                 star.rectTransform.anchoredPosition = new Vector2((i - 1) * 190f, i == 1 ? 14f : -10f);
-                if (!earned) star.color = UiTheme.WellLip;
+                if (!earned) star.color = UiTheme.Track;
                 if (earned) UiMotion.Pop(star.rectTransform, 0.2f, 0.34f, 2.2f, 0.14f + i * 0.14f);
             }
 
             UiFactory.Label(column, "Note", note, UiTheme.Body, UiTheme.Muted, TextAnchor.MiddleCenter);
+            if (reward.newStars > 0) GameUiController.AddRewardTiles(column, reward.coins, 0, 0, 0, reward.gems);
             var stats = UiFactory.MakeRow(column, "Stats", UiFactory.Tall(136f), 16f);
             Stat(stats, "Score", result.Score.ToString(CultureInfo.InvariantCulture));
-            Stat(stats, "Gems", result.Gems.ToString(CultureInfo.InvariantCulture));
+            Stat(stats, "Gem stones", result.Gems.ToString(CultureInfo.InvariantCulture));
             Stat(stats, "Stones", result.Placements.Count.ToString(CultureInfo.InvariantCulture));
             if (result.BridgesUsed > 0) Stat(stats, "Bridges", result.BridgesUsed.ToString(CultureInfo.InvariantCulture));
             if (result.Replays > 0) Stat(stats, "Replays", result.Replays.ToString(CultureInfo.InvariantCulture));
 
             // The strongest button is always the most useful next step.
             var next = campaign.NextLevel(currentLevel);
-            var nextUnlocked = next != null && result.Stars >= 1 && campaign.IsLevelUnlocked(next.WorldId, next.LevelId, StarsMap());
+            var nextUnlocked = next != null && stars >= 1 && campaign.IsLevelUnlocked(next.WorldId, next.LevelId, StarsMap());
             if (nextUnlocked) UiFactory.PreferredHeight(UiFactory.ButtonPrimary(column, "Next", "Next level", () => StartLevel(next)).gameObject, UiFactory.Tall(124f));
             else UiFactory.PreferredHeight(UiFactory.ButtonPrimary(column, "Retry", "Try again", () => StartLevel(currentLevel)).gameObject, UiFactory.Tall(124f));
             var row = UiFactory.MakeRow(column, "Buttons", UiFactory.Tall(104f), 20f);

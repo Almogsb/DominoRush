@@ -67,14 +67,14 @@ internal static class Program
 
     private static void RunTests(string repo)
     {
-        var configPath = Path.Combine(repo, "config", "g0", "tumble-config.v2.json");
-        var resourcesPath = Path.Combine(repo, "unity", "DominoRushTumble", "Assets", "Resources", "tumble-config.v2.json");
-        var streamingPath = Path.Combine(repo, "unity", "DominoRushTumble", "Assets", "StreamingAssets", "tumble-config.v2.json");
+        var configPath = Path.Combine(repo, "config", "g0", "tumble-config.v3.json");
+        var resourcesPath = Path.Combine(repo, "unity", "DominoRushTumble", "Assets", "Resources", "tumble-config.v3.json");
+        var streamingPath = Path.Combine(repo, "unity", "DominoRushTumble", "Assets", "StreamingAssets", "tumble-config.v3.json");
 
         Test("CFG-UNITY-01 config loads, validates and the Unity Resources copy is identical", () =>
         {
             var config = LoadConfig(configPath);
-            Check(config.configVersion == "g0-tumble-v2", "config version");
+            Check(config.configVersion == "g0-tumble-v3", "config version");
             Check(TumbleConfigValidator.Validate(config).Count == 0, "validator returns no errors");
             Check(File.ReadAllText(resourcesPath) == File.ReadAllText(configPath), "Resources copy matches config/g0");
             Check(File.ReadAllText(streamingPath) == File.ReadAllText(configPath), "StreamingAssets copy matches config/g0");
@@ -90,14 +90,17 @@ internal static class Program
             Check(TumbleConfigValidator.Validate(policy).Exists(e => e.Contains("lanePolicyBp")), "policy sum rejected");
             var noRaid = LoadConfig(configPath);
             noRaid.lanes[1].weights.raid = 0;
-            noRaid.lanes[1].weights.coinsSmall += 6;
+            noRaid.lanes[1].weights.coinsSmall += 11;
             Check(TumbleConfigValidator.Validate(noRaid).Exists(e => e.Contains("raid outcomes possible")), "missing raid weight rejected");
             var steps = LoadConfig(configPath);
             steps.worlds[0].landmarks[0].steps[1] = 1;
             Check(TumbleConfigValidator.Validate(steps).Exists(e => e.Contains("steps must rise")), "non-rising steps rejected");
+            var paid = LoadConfig(configPath);
+            paid.shop.skus[0].priceCents = 199;
+            Check(TumbleConfigValidator.Validate(paid).Exists(e => e.Contains("must cost gems")), "a money price is rejected while no billing exists");
         });
 
-        Test("FTUE-UNITY-01 scripted first session matches the G0 script and upgrades within two pushes", () =>
+        Test("FTUE-UNITY-01 scripted first session matches the G0 script and the first push pays for a landmark", () =>
         {
             var config = LoadConfig(configPath);
             var session = new PrototypeSession(config, 20261224u);
@@ -118,12 +121,12 @@ internal static class Program
                 }
             }
 
-            Check(outcomes[0] == TumbleOutcomes.CoinsMedium, "push 1 coinsMedium");
+            Check(outcomes[0] == TumbleOutcomes.CoinsLarge, "push 1 coinsLarge");
             Check(outcomes[1] == TumbleOutcomes.CoinsMedium, "push 2 coinsMedium");
             Check(outcomes[2] == TumbleOutcomes.Raid, "push 3 raid");
             Check(outcomes[3] == TumbleOutcomes.Relic, "push 4 relic");
             Check(outcomes[4] == TumbleOutcomes.Shield, "push 5 shield");
-            Check(firstUpgradePush > 0 && firstUpgradePush <= 2, "first upgrade within 2 pushes (was " + firstUpgradePush + ")");
+            Check(firstUpgradePush == 1, "first upgrade right after the first push (was " + firstUpgradePush + ")");
             Check(session.FirstRaidPush == 3, "first raid push 3");
             Check(session.FirstRelicPush == 4, "first relic push 4");
             Check(session.FirstShieldPush == 5, "first shield push 5");
@@ -208,7 +211,7 @@ internal static class Program
                         wreckShieldBroken = outcome == TumbleOutcomes.Wreck,
                     },
                 };
-                var timeline = TumbleTimelineBuilder.Build(config, LaneIds.Fortune, result, new SeededRng(7u));
+                var timeline = TumbleTimelineBuilder.Build(config, LaneIds.Fortune, result);
                 Check(timeline.Length >= 3, outcome + " has events");
                 Check(timeline[0].kind == "lineup", outcome + " starts with lineup");
                 Check(timeline[timeline.Length - 1].kind == "settled", outcome + " ends with settled");
@@ -273,21 +276,33 @@ internal static class Program
             foreach (var rival in raids.Rivals)
             {
                 Check(rival.sparring, "rival labeled sparring");
-                Check(rival.name.Contains(config.rivals.label), "rival name carries the Sparring label");
             }
 
+            Check(raids.Rivals[0].name != raids.Rivals[1].name && raids.Rivals[1].name != raids.Rivals[2].name, "rivals have their own names");
+            Check(raids.Rivals[0].vault != raids.Rivals[1].vault && raids.Rivals[1].vault != raids.Rivals[2].vault, "rivals have their own vaults");
+            var previews = raids.Targets(config, "raid", 3, null);
+            Check(previews[0].previewSteal != previews[1].previewSteal && previews[1].previewSteal != previews[2].previewSteal, "three targets are three different offers");
+            Check(previews[0].strikeWindowBp < previews[2].strikeWindowBp, "the richest rival is the hardest to hit");
+
             var rng = new SeededRng(11u);
-            for (var d = 0; d < 10; d++) raids.AccrueDaily(config, rng);
-            var before = raids.Rivals[raids.RichestIndex()].vault;
-            var launch = raids.RaidRichest(config, rng);
+            for (var d = 0; d < 10; d++) raids.AccrueDaily(rng);
+            foreach (var rival in raids.Rivals) Check(rival.vault == Math.Min(rival.profile.vaultCapCoins, rival.profile.startingVaultCoins + 10 * rival.profile.vaultIncomePerDayCoins), "vaults grow by the daily income");
+            foreach (var rival in raids.Rivals) rival.shield = 0;
+            raids.Rivals[0].shield = 1;
+            var open = RaidState.PreviewSteal(config, new RivalState { vault = raids.Rivals[0].vault });
+            Check(Math.Abs(RaidState.PreviewSteal(config, raids.Rivals[0]) * 2 - open) <= 2, "a shield halves the haul");
+            var guarded = raids.ResolveRaid(config, raids.Rivals[0].id, 0, false);
+            Check(guarded.shieldBroken && raids.Rivals[0].shield == 0, "the raid breaks the shield");
+            var before = raids.Rivals[raids.BestRaidIndex(config)].vault;
+            var launch = raids.RaidRichest(config);
             Check(launch.ok && launch.sparring, "raid ok and sparring");
             Check(launch.stolen <= config.rivals.stealCapCoins, "steal capped");
             Check(launch.stolen <= (long)before * config.rivals.stealShareBp / 10000, "steal within share");
-            Check(launch.vaultAfter <= launch.vaultBefore, "vault never increases");
+            Check(launch.vaultAfter == launch.vaultBefore - launch.baseStolen, "the coins leave the vault");
 
             foreach (var rival in raids.Rivals) rival.shield = 0;
             var wreck = raids.WreckBest(config);
-            Check(wreck.ok && wreck.sparring, "wreck ok and sparring");
+            Check(wreck.ok && wreck.sparring && wreck.coins == config.rewards.wreckDamageCoins, "wreck ok, sparring and paid");
             raids.Rivals[0].shield = 1;
             var breakShield = raids.WreckBest(config);
             Check(breakShield.shieldBroken && !breakShield.landmarkDamaged, "wreck breaks an existing shield first");
@@ -308,15 +323,18 @@ internal static class Program
                 Check(grant.ok, "card grant ok");
             }
 
-            Check(album.UniqueCards <= album.TotalCards, "unique never exceeds album capacity");
+            Check(album.UniqueCards <= album.LiveCards, "unique never exceeds the live album");
+            for (var s = album.LiveSets; s < album.Sets; s++) for (var c = 0; c < album.CardsPerSet; c++) Check(!album.HasCard(s, c), "hidden sets stay hidden");
+            var extra = album.GrantCard(config, rng);
+            Check(extra.coins == config.album.completeCardCoins, "a card for a finished album pays coins");
             Check(album.UniqueCards > 0, "cards collected");
             Check(album.Duplicates > 0, "duplicates occur");
-            Check(album.UniqueCards == album.TotalCards || album.Dust < config.album.craftCostDust, "crafting spends dust below threshold while capacity remains");
+            Check(album.UniqueCards == album.LiveCards || album.Dust < config.album.craftCostDust, "crafting spends dust below threshold while capacity remains");
             Check(album.Crafted > 0, "crafting fills missing cards with enough duplicates");
-            Check(album.Duplicates * config.album.duplicateDust == album.Dust + (album.Crafted * config.album.craftCostDust), "dust ledger reconciles");
+            Check(album.Duplicates * config.album.duplicateDust >= album.Dust + (album.Crafted * config.album.craftCostDust), "dust is never made from nothing");
         });
 
-        Test("ECONOMY-UNITY-01 headless v2 14-day players satisfy pity, caps, reconciliation, meta and world completion", () =>
+        Test("ECONOMY-UNITY-01 headless v3 14-day players satisfy pity, caps, reconciliation, meta and world completion", () =>
         {
             var config = LoadConfig(configPath);
             var players = 300;
@@ -334,6 +352,9 @@ internal static class Program
             var maxSteal = 0;
             var minCoins = int.MaxValue;
             var reconcileBad = 0;
+            var faucets = new long[4];
+            var attacks = 0L;
+            var gems = 0L;
             var dayStart = new DateTime(2026, 12, 22, 12, 0, 0, DateTimeKind.Utc);
 
             for (var p = 0; p < players; p++)
@@ -355,9 +376,6 @@ internal static class Program
                     session.Tick();
                     session.TryDailyGift();
                     session.ClaimStreak();
-                    session.WatchAd("ad-coins");
-                    session.WatchAd("ad-push");
-                    session.WatchAd("ad-quest-double");
                     var pushesToday = 0;
                     var dayCap = config.sessions.perDay * config.sessions.pushesPerSession + config.pushes.ftuePushes + 8;
                     for (var s = 0; s < config.sessions.perDay; s++)
@@ -367,6 +385,13 @@ internal static class Program
                         {
                             var result = session.Push(null);
                             Check(result.ok, "push ok");
+                            if (p % 2 == 0) // half the players hit every beat: the bands must hold for them too
+                            {
+                                var combo = session.DealCombo();
+                                for (var b = 0; b < ElementCombo.Beats; b++) combo.Tap(ElementCombo.BeatAt(b));
+                                session.ClaimCombo(combo);
+                            }
+
                             Check(result.timeline != null && result.timeline.Length > 0, "timeline present");
                             for (var e = 1; e < result.timeline.Length; e++) Check(result.timeline[e].t >= result.timeline[e - 1].t, "timeline ordered");
                             Check(result.timeline[result.timeline.Length - 1].kind == "settled", "timeline settled");
@@ -379,7 +404,8 @@ internal static class Program
                             var upgradedThisPush = false;
                             while (true)
                             {
-                                var index = session.Kingdom.CheapestAffordableIndex(session.Coins);
+                                var broken = session.Kingdom.Landmarks.FindIndex(l => l.damaged);
+                                var index = broken >= 0 && session.Coins >= config.incoming.repairCoins ? broken : session.Kingdom.CheapestAffordableIndex(session.Coins);
                                 if (index < 0) break;
                                 var upgrade = session.TryUpgradeLandmark(index);
                                 if (!upgrade.ok) break;
@@ -422,11 +448,13 @@ internal static class Program
 
                     for (var tier = 1; tier <= session.Pass.Tier; tier++) session.ClaimPassTier(tier, false);
                     session.ClaimLeagueReward();
-                    session.RequestGuildCard();
-                    session.GiftGuildCoins();
-                    session.Raids.AccrueDaily(config, session.Rng);
+                    // Two new puzzle stars a day until the first world of puzzles is done.
+                    if (day < 10) session.RecordBuildResult("sv-" + (day + 1).ToString("00"), 2, false);
                 }
 
+                faucets[0] += session.FaucetTumble; faucets[1] += session.FaucetRaid; faucets[2] += session.FaucetQuestsEvents; faucets[3] += session.FaucetGiftsAds;
+                attacks += session.IncomingWrecks;
+                gems += session.GemsEarned;
                 if (completeDay >= 0) worldCompleteDays.Add(completeDay);
                 if (firstRaid > firstRaidMax) firstRaidMax = firstRaid;
                 if (firstShield > firstShieldMax) firstShieldMax = firstShield;
@@ -435,7 +463,7 @@ internal static class Program
                 if (session.MaxRaidSteal > maxSteal) maxSteal = session.MaxRaidSteal;
                 if (session.MinCoinsBalance < minCoins) minCoins = session.MinCoinsBalance;
                 if (session.Reconcile() != 0) reconcileBad++;
-                Check(firstUpgradePush > 0 && firstUpgradePush <= 2, "every player upgrades within 2 pushes");
+                Check(firstUpgradePush == 1, "every player can build right after the first push");
             }
 
             worldCompleteDays.Sort();
@@ -445,6 +473,14 @@ internal static class Program
                               medianComplete.ToString("0.0", CultureInfo.InvariantCulture) + "; max meaningful gap " + maxMeaningfulGap +
                               "; max big-moment gap " + maxBigGap + "; max visible gap " + maxVisibleGap + "; first raid/shield/relic max push " +
                               firstRaidMax + "/" + firstShieldMax + "/" + firstRelicMax);
+            var flow = faucets[0] + faucets[1] + faucets[2] + faucets[3];
+            Console.WriteLine("  coin sources bp: tumble " + faucets[0] * 10000 / flow + ", raids " + faucets[1] * 10000 / flow + ", quests/events " + faucets[2] * 10000 / flow + ", gifts " + faucets[3] * 10000 / flow +
+                              "; attacks per player " + (attacks / (double)players).ToString("0.0", CultureInfo.InvariantCulture) + "; gems per player " + gems / players);
+            var bands = config.acceptance.coinFlowBandsBp;
+            var bandList = new[] { bands.tumble, bands.raid, bands.questsEvents, bands.giftsAds };
+            for (var f = 0; f < 4; f++) Check(faucets[f] * 10000 / flow >= bandList[f][0] && faucets[f] * 10000 / flow <= bandList[f][1], "coin source " + f + " within its band");
+            Check(attacks >= players * 5, "rivals really attack");
+            Check(gems / players >= 150, "gems are earned by playing");
             Check(Array.IndexOf(config.pity.bigMoments, TumbleOutcomes.Jackpot) >= 0, "big moments list configured");
             Check(maxMeaningfulGap <= config.pity.meaningfulWithinPushes - 1, "max meaningful gap within pity");
             Check(maxBigGap <= config.acceptance.maxPushesBetweenBigMoments, "max big-moment gap within acceptance");
@@ -452,7 +488,7 @@ internal static class Program
             Check(firstRaidMax > 0 && firstRaidMax <= config.pity.firstRaidWithinPushes, "first raid within pity");
             Check(firstShieldMax > 0 && firstShieldMax <= config.pity.firstShieldWithinPushes, "first shield within pity");
             Check(firstRelicMax > 0 && firstRelicMax <= config.pushes.ftuePushes, "first relic in first session");
-            Check(firstUpgradeWithin2 == players, "all players upgrade within two pushes");
+            Check(firstUpgradeWithin2 == players, "all players upgrade within the configured pushes");
             Check(maxShields <= config.shields.cap, "shield cap holds");
             Check(maxSteal <= config.rivals.stealCapCoins, "raid cap holds");
             Check(minCoins >= 0, "no negative wallet");
@@ -557,7 +593,9 @@ internal static class Program
             Check(tokenKind == "raid" ? wreck.RaidsLaunched >= 1 : wreck.WreckShieldBreaks + wreck.WreckDamages >= 1, "auto-resolved target counted");
 
             var revenge = new PrototypeSession(config, 3u, () => now);
+            Check(!revenge.SimulateIncomingWreck().ok && !revenge.RevengeActive, "nothing built, nothing attacked");
             revenge.Push(LaneIds.Fortune);
+            Check(revenge.TryUpgradeLandmark(0).ok, "first landmark built");
             revenge.Push(LaneIds.Fortune);
             revenge.Push(LaneIds.Fortune);
             var incoming = revenge.SimulateIncomingWreck();
@@ -573,7 +611,9 @@ internal static class Program
             Check(!revenge.RevengeActive, "revenge expires after configured hours");
             revenge.RefillPushes();
             var expired = new PrototypeSession(config, 12u, () => now);
-            expired.SimulateIncomingWreck();
+            expired.Push(LaneIds.Fortune);
+            expired.TryUpgradeLandmark(0);
+            Check(expired.SimulateIncomingWreck().ok && expired.RevengeActive, "attack grants revenge");
             now = now.AddHours(config.raid.revengeHours + 1);
             Check(!expired.RevengeActive, "expired revenge target is not active");
         });
@@ -592,20 +632,73 @@ internal static class Program
                     charged = outcome == TumbleOutcomes.Raid,
                     rewards = new TumbleRewardSummary { coins = 100, raidToken = outcome == TumbleOutcomes.Raid, raidTargetId = "sparring-1" },
                 };
-                var timeline = TumbleTimelineBuilder.Build(config, LaneIds.Fortune, result, new SeededRng(7u));
+                var timeline = TumbleTimelineBuilder.Build(config, LaneIds.Fortune, result);
                 Check(timeline[0].kind == "lineup" && Math.Abs(timeline[0].t) < 0.0001f, outcome + " lineup at 0");
                 var chain = Array.Find(timeline, e => e.kind == "chain");
                 Check(chain != null && Math.Abs(chain.t - 0.12f) < 0.0001f, outcome + " chain at 0.12");
-                Check(chain.duration >= 0.9f && chain.duration <= 1.4f, outcome + " chain duration in 0.9..1.4");
+                Check(chain.stones == TumbleTimelineBuilder.CourseStones, outcome + " topples the whole line");
+                Check(Math.Abs(chain.duration - 2f) < 0.0001f, outcome + " same chain length for every outcome");
                 var banner = Array.Find(timeline, e => e.kind == "outcome_banner");
-                Check(banner != null && Math.Abs(banner.t - 1.55f) < 0.0001f, outcome + " banner at 1.55");
+                Check(banner != null && banner.t > chain.t + chain.duration, outcome + " banner after the last stone");
                 var settled = timeline[timeline.Length - 1];
-                Check(settled.kind == "settled" && Math.Abs(settled.t - 2.25f) < 0.0001f, outcome + " settled at 2.25");
+                Check(settled.kind == "settled" && Math.Abs(settled.t - 2.85f) < 0.0001f, outcome + " settled at 2.85");
                 for (var i = 1; i < timeline.Length; i++) Check(timeline[i].t >= timeline[i - 1].t, outcome + " ordered");
                 Check(Array.Exists(timeline, e => e.kind == "charge") == result.charged, outcome + " charge event matches charged flag");
                 var prompt = Array.Find(timeline, e => e.kind == "raid_prompt");
                 if (outcome == TumbleOutcomes.Raid) Check(prompt != null && prompt.sparring, "raid prompt labeled sparring");
             }
+        });
+
+        Test("COMBO-UNITY-01 hidden elements are dealt at random, a tap is judged once, and runs pay more", () =>
+        {
+            var config = LoadConfig(configPath);
+            var rules = config.combo;
+            Func<int[], float[], ElementCombo> play = (elements, offsets) =>
+            {
+                var c = new ElementCombo(rules, elements);
+                for (var b = 0; b < offsets.Length; b++) c.Tap(ElementCombo.BeatAt(b) + offsets[b]);
+                c.Expire(TumbleTimelineBuilder.ChainSeconds + 1f);
+                return c;
+            };
+            var onTime = new float[4];
+            var taps = 4 * rules.perfectCoins;
+            Check(ElementCombo.BeatAt(3) < TumbleTimelineBuilder.ChainSeconds && ElementCombo.BeatAt(0) > 0.3f, "all beats fall inside the chain");
+            Check(play(new[] { 2, 0, 3, 1 }, onTime).IsHarmony && play(new[] { 2, 0, 3, 1 }, onTime).Coins() == taps + rules.harmonyCoins, "four different make a harmony");
+            Check(play(new[] { 1, 0, 1, 0 }, onTime).Coins() == taps, "no run, no bonus");
+            Check(play(new[] { 1, 1, 0, 2 }, onTime).Coins() == taps + rules.pairCoins, "pair");
+            Check(play(new[] { 1, 1, 0, 0 }, onTime).Coins() == taps + 2 * rules.pairCoins, "two pairs");
+            Check(play(new[] { 2, 3, 3, 3 }, onTime).Coins() == taps + rules.tripleCoins, "three in a row");
+            var four = play(new[] { 3, 3, 3, 3 }, new[] { 0f, 0.07f, -0.07f, 0f });
+            int last;
+            Check(four.Coins() == taps + rules.fourCoins && four.LongestRun(out last) == 4 && last == 3, "four in a row");
+            var good = play(new[] { 1, 0, 1, 0 }, new[] { 0.16f, -0.16f, 0.1f, 0.1f });
+            Check(good.Grade(0) == ComboGrade.Good && good.Coins() == 4 * rules.goodCoins, "good taps");
+            var late = play(new[] { 3, 3, 3, 3 }, new[] { 0f, 0.2f, 0f, 0f });
+            Check(late.Grade(1) == ComboGrade.Miss && late.Coins() == 3 * rules.perfectCoins + rules.pairCoins, "a miss breaks the run");
+            Check(play(new[] { 3, 3, 3, 3 }, new float[0]).Coins() == 0, "no taps pay nothing");
+            var mash = new ElementCombo(rules, new[] { 3, 3, 3, 3 });
+            for (var t = 0f; t < TumbleTimelineBuilder.ChainSeconds; t += 0.05f) mash.Tap(t);
+            Check(mash.Coins() == 0, "hammering pays nothing");
+            Check(new ElementCombo(rules, new int[4]).Tap(0.05f) == -1, "a double tap on PUSH does not spend the first beat");
+
+            var counts = new int[5];
+            var harmonies = 0;
+            for (var push = 1; push <= 4000; push++)
+            {
+                var c = play(ElementCombo.Deal(77u, push), onTime);
+                counts[c.LongestRun(out last)]++;
+                if (c.IsHarmony) harmonies++;
+            }
+
+            Console.WriteLine("  combo of 4000 pushes: no run " + counts[1] + ", pair " + counts[2] + ", three " + counts[3] + ", four " + counts[4] + ", harmony " + harmonies);
+            Check(Math.Abs(counts[1] - 1687) < 200 && Math.Abs(counts[2] - 1875) < 200 && Math.Abs(counts[3] - 375) < 90 && Math.Abs(counts[4] - 63) < 40 && Math.Abs(harmonies - 375) < 90, "runs come as often as chance says");
+
+            var session = new PrototypeSession(config, 5u);
+            Check(session.ClaimCombo(four) == 0, "no push, no combo");
+            session.Push(LaneIds.Fortune);
+            var before = session.Coins;
+            Check(session.ClaimCombo(four) == four.Coins() && session.Coins == before + four.Coins(), "combo pays");
+            Check(session.ClaimCombo(four) == 0 && session.Reconcile() == 0, "combo pays once and coins reconcile");
         });
 
         Test("REGEN-UNITY-01 push regeneration and daily gift use the injected clock", () =>
@@ -788,10 +881,15 @@ internal static class Program
             var ids = new HashSet<string>();
             foreach (var slot in slots) Check(ids.Add(slot.id), "daily quests are distinct");
             Check(session.ClaimDailyQuest(0).error == "NotReady", "unfinished quest is not claimable");
-            session.Quests.Record("pushes", 5);
+            session.Quests.Record("pushes", 8);
             session.Quests.Record("upgrades", 5);
             session.Quests.Record("raidsOrWrecks", 5);
             session.Quests.Record("chargedPushes", 5);
+            session.Quests.Record("bigMoments", 5);
+            session.Quests.Record("buildWins", 5);
+            var gemsBefore = session.Gems;
+            var questGems = 0;
+            foreach (var slot in slots) questGems += slot.gems;
             var coinsBefore = session.Coins;
             var cardsBefore = session.Album.UniqueCards + session.Album.Duplicates;
             var shieldsBefore = session.Shields;
@@ -806,11 +904,12 @@ internal static class Program
 
             Check(claimedCount == slots.Count, "all daily quests claimed");
             Check(session.Coins > coinsBefore, "quest coins paid");
+            Check(session.Gems == gemsBefore + questGems, "quest gems paid");
             Check(session.Album.UniqueCards + session.Album.Duplicates >= cardsBefore, "quest cards issued");
             Check(session.Reconcile() == 0, "quest rewards reconcile");
             var weekly = session.Quests.WeeklySlot();
-            Check(!session.ClaimWeeklyQuest().ok, "weekly quest needs 25 pushes");
-            session.Quests.Record("pushes", 25);
+            Check(!session.ClaimWeeklyQuest().ok, "weekly quest is not ready yet");
+            session.Quests.Record("pushes", config.quests.weekly[0].target);
             var weeklyClaim = session.ClaimWeeklyQuest();
             Check(weeklyClaim.ok && weeklyClaim.coins == config.quests.weekly[0].coins, "weekly claim pays");
             Check(!session.ClaimWeeklyQuest().ok, "weekly claim is idempotent");
@@ -898,7 +997,7 @@ internal static class Program
             Check(doubled.stolen <= config.rivals.stealCapCoins, "doubled steal stays capped");
         });
 
-        Test("META-PASS-01 thirty tiers, mock premium unlock, idempotent claims", () =>
+        Test("META-PASS-01 thirty tiers, gem milestones, idempotent claims", () =>
         {
             var config = LoadConfig(configPath);
             var session = new PrototypeSession(config, 25u);
@@ -911,12 +1010,9 @@ internal static class Program
             Check(free.ok && free.coins == config.pass.freeTierCoins, "free tier pays");
             Check(session.Coins == coinsBefore + config.pass.freeTierCoins, "coins paid once");
             Check(!session.ClaimPassTier(1, false).ok, "free claim is idempotent");
-            Check(session.ClaimPassTier(1, true).error == "PremiumLocked", "premium is locked before mock unlock");
-            var purchase = session.PurchaseSku("pass-premium");
-            Check(purchase.ok && session.Pass.PremiumUnlocked, "mock premium pass purchase unlocks it");
-            var premium = session.ClaimPassTier(5, true);
-            Check(premium.ok && premium.cards == config.pass.premiumMilestoneCards && premium.coins == session.Pass.PremiumCoins(5), "premium tier 5 pays coins and a card");
-            Check(!session.ClaimPassTier(5, true).ok, "premium claim is idempotent");
+            var gemsBefore = session.Gems;
+            Check(session.ClaimPassTier(5, false).gems == config.pass.freeMilestoneGems && session.Gems == gemsBefore + config.pass.freeMilestoneGems, "every fifth tier pays gems");
+            Check(session.ClaimPassTier(1, true).error == "PremiumLocked" && session.PurchaseSku("pass-premium").error == "UnknownSku", "the paid track does not exist without billing");
             Check(session.Pass.Tier <= config.pass.tiers, "tier capped at 30");
         });
 
@@ -924,6 +1020,8 @@ internal static class Program
         {
             var config = LoadConfig(configPath);
             var now = new DateTime(2026, 12, 22, 12, 0, 0, DateTimeKind.Utc);
+            Check(new PrototypeSession(config, 26u, () => now).RequestGuildCard().error == "GuildDisabled", "the released game pays nothing for the sample guild");
+            config.guild.enabled = true;
             var session = new PrototypeSession(config, 26u, () => now);
             Check(session.Guild.Label == "Guild Preview", "guild is labeled preview");
             Check(session.Guild.Roster().Count == config.guild.size, "guild roster size 20");
@@ -941,78 +1039,215 @@ internal static class Program
             session.League.AddCrowns(400, now);
             var rank = session.League.Rank;
             Check(rank >= 1 && rank <= config.league.size, "league rank within bracket");
-            var claim = session.ClaimLeagueReward();
-            Check(claim.ok && claim.coins == config.league.tierCoins[claim.tier], "league reward matches rank tier");
-            Check(!session.ClaimLeagueReward().ok, "league reward is once per week");
+            Check(!session.League.RewardReady && session.ClaimLeagueReward().error == "NotReady", "no reward before the week is over");
             now = now.AddDays(7);
             session.Tick();
             Check(session.League.Crowns == 0, "league crowns reset next week");
-            Check(session.ClaimLeagueReward().ok, "new week reward claimable");
+            Check(session.League.RewardReady, "the finished week has a reward");
+            var reloaded = PrototypeSession.FromSave(config, session.CaptureState(), () => now);
+            Check(reloaded.League.PendingRank == session.League.PendingRank, "the waiting reward survives a restart");
+            var claim = session.ClaimLeagueReward();
+            Check(claim.ok && claim.rank >= rank && claim.coins == config.league.tierCoins[claim.tier], "league reward matches the final rank");
+            Check(!session.ClaimLeagueReward().ok, "league reward is once per week");
+            now = now.AddDays(7);
+            session.Tick();
+            Check(!session.League.RewardReady, "a week without crowns pays nothing");
         });
 
-        Test("META-SHOP-01 deterministic shop gating, spend cap, gems and mock ads", () =>
+        Test("META-SHOP-01 the shop sells for earned gems only, with a spend cap and no ads", () =>
         {
             var config = LoadConfig(configPath);
             var now = new DateTime(2026, 12, 22, 12, 0, 0, DateTimeKind.Utc);
             var session = new PrototypeSession(config, 27u, () => now);
-            Check(config.shop.skus.Length == 8, "eight deterministic shop SKUs");
-            Check(session.PurchaseSku("starter-pack").error == "LockedUntilFirstSocialWin", "starter pack is locked before first social win");
-            session.Push(LaneIds.Fortune);
-            session.Push(LaneIds.Fortune);
-            session.Push(LaneIds.Fortune);
-            Check(!session.FirstSocialWin, "pushing alone is not a social win");
-            var raid = session.ResolveRaid(null);
-            Check(raid.ok && session.FirstSocialWin, "resolved raid marks the first social win");
-            var bought = session.PurchaseSku("starter-pack");
-            Check(bought.ok && bought.coins == 1500 && bought.cards == 3 && bought.shields == 1, "starter pack pays deterministic contents");
-            Check(session.PurchaseSku("starter-pack").error == "AlreadyOwned", "one-time pack cannot be bought twice");
-            Check(session.Reconcile() == 0, "shop rewards reconcile");
-            var bundle = session.PurchaseSku("coins-600");
-            Check(bundle.ok && bundle.coins == 600, "coin bundle repeatable");
-            Check(session.PurchaseSku("unknown-sku").error == "UnknownSku", "unknown sku refused");
+            foreach (var sku in config.shop.skus) Check(sku.gems > 0 && sku.priceCents == 0 && session.PurchaseSku(sku.id).error == "NotEnoughGems", sku.id + " needs gems");
+            Check(session.PurchaseSku("starter-pack").error == "UnknownSku", "no money pack is offered");
+            Check(config.ads.placements.Length == 0 && !config.ads.interstitials && session.WatchAd("ad-push").error == "UnknownPlacement", "no ads");
 
-            Check(session.PurchaseSku("push-refill").error == "NotEnoughGems", "gem SKU needs gems");
             session.AddGems(1000);
-            session.RefillPushes();
-            var gemsBefore = session.Gems;
-            Check(session.PurchaseSku("push-refill").error == "PushesFull", "a refill that would add nothing is refused");
-            Check(session.Gems == gemsBefore && session.Shop.SpendTodayGems == 0, "the refused refill costs no gems");
-            Check(session.WatchAd("ad-push").error == "PushesFull", "a push ad that would add nothing is refused");
-            Check(session.Ads.Count("ad-push") == 0, "the refused ad does not use the daily allowance");
+            Check(session.PurchaseSku("push-refill").error == "PushesFull", "a refill for a full wallet is refused");
+            Check(session.Gems == 1000 && session.Shop.SpendTodayGems == 0, "the refused refill costs no gems");
             session.Push(LaneIds.Fortune);
-            session.Push(LaneIds.Fortune);
-            var pushesBefore = session.Pushes;
-            var refill = session.PurchaseSku("push-refill");
-            Check(refill.ok && session.Gems == gemsBefore - 20, "push refill spends 20 gems");
-            Check(session.Pushes == Math.Min(config.pushes.capacity, pushesBefore + 5), "push refill adds pushes up to capacity");
-            var skin = session.PurchaseSku("rocco-skin");
-            Check(skin.ok && skin.cosmetic == "rocco-skin", "cosmetic SKU works");
-            Check(session.PurchaseSku("kingdom-frame").error == "SpendCapReached", "daily spend cap blocks further gem spend");
-            Check(session.PurchaseSku("pass-premium").ok, "pass premium mock is not blocked by gem cap");
+            Check(session.PurchaseSku("push-refill").ok && session.Gems == 980, "push refill spends 20 gems");
+            Check(session.Pushes == config.pushes.capacity - 1 + 10, "the whole refill arrives, also above the capacity");
+            session.ApplyRegen();
+            Check(session.Pushes == config.pushes.capacity + 9, "the timer never takes pushes away");
+            Check(PrototypeSession.FromSave(config, session.CaptureState(), () => now).Pushes == session.Pushes, "extra pushes survive a restart");
+            var coins = session.Coins;
+            Check(session.PurchaseSku("coins-600").ok && session.Coins == coins + 600, "coins for gems");
+            Check(session.PurchaseSku("rocco-skin").ok && session.Shop.IsOwned("rocco-skin"), "cosmetic is owned");
+            Check(session.PurchaseSku("rocco-skin").error == "AlreadyOwned", "one-time item cannot be bought twice");
+            Check(session.PurchaseSku("golden-dominoes").ok && session.PurchaseSku("push-refill").error == "SpendCapReached", "daily spend cap blocks further gem spend");
+            Check(session.Reconcile() == 0, "shop rewards reconcile");
+        });
 
-            Check(session.Ads.Label == "Simulated ad", "ads labeled simulated");
-            Check(!config.ads.interstitials, "no interstitials");
+        Test("REL-AWAY-01 rivals earn and attack while the player is away", () =>
+        {
+            var config = LoadConfig(configPath);
+            config.incoming.attackChanceBp = 10000;
+            var now = new DateTime(2026, 12, 22, 12, 0, 0, DateTimeKind.Utc);
+            var session = new PrototypeSession(config, 31u, () => now);
+            for (var i = 0; i < config.incoming.startAfterPushes - 1; i++) { session.RefillPushes(); session.Push(LaneIds.Fortune); }
+            Check(session.TryUpgradeLandmark(0).ok, "a landmark stands");
+            now = now.AddDays(1);
+            session.Tick();
+            Check(session.TakeIncomingReports().Count == 0, "beginners are left alone");
+            session.RefillPushes();
             session.Push(LaneIds.Fortune);
-            Check(session.WatchAd("ad-push").ok, "rewarded push ad works");
-            session.Push(LaneIds.Fortune);
-            Check(session.WatchAd("ad-push").ok, "second push ad works");
-            Check(session.WatchAd("ad-push").error == "DailyCapReached", "push ad daily cap 2");
-            Check(session.WatchAd("ad-quest-double").ok, "quest double ad works");
-            session.Quests.Record("pushes", 5);
-            session.Quests.Record("upgrades", 5);
-            session.Quests.Record("raidsOrWrecks", 5);
-            session.Quests.Record("chargedPushes", 5);
-            var questSlots = session.Quests.DailySlots();
-            QuestClaim doubledClaim = null;
-            for (var i = 0; i < questSlots.Count; i++)
+            while (session.HasPendingToken) session.ResolvePendingOnRecommended();
+            session.Tick();
+            var vaults = new List<int>();
+            foreach (var rival in session.Raids.Rivals) vaults.Add(rival.vault);
+
+            // The way the game really resumes: a save, a pause, a load.
+            var saved = session.CaptureState();
+            now = now.AddHours(config.incoming.windowHours - 1);
+            session = PrototypeSession.FromSave(config, saved, () => now);
+            session.Tick();
+            Check(session.TakeIncomingReports().Count == 0, "no attack inside the first window");
+            var shields = session.Shields;
+            now = now.AddDays(1);
+            session.Tick();
+            var reports = session.TakeIncomingReports();
+            Check(reports.Count == Math.Min(config.incoming.maxPerReturn, shields + 1), "attacks are limited per return (got " + reports.Count + ")");
+            Check(reports.FindAll(r => r.blocked).Count == Math.Min(shields, reports.Count) && session.Shields == shields - Math.Min(shields, reports.Count), "shields stop attacks first");
+            Check(session.TakeIncomingReports().Count == 0, "a report is shown once");
+            for (var i = 0; i < vaults.Count; i++) Check(session.Raids.Rivals[i].vault == Math.Min(config.rivals.profiles[i].vaultCapCoins, vaults[i] + config.rivals.profiles[i].vaultIncomePerDayCoins), "one day of income for " + config.rivals.profiles[i].name);
+            foreach (var landmark in session.Kingdom.Landmarks) Check(!landmark.damaged || landmark.step > 0, "empty ground is never damaged");
+            Check(session.Reconcile() == 0, "shield rewards reconcile");
+
+            now = now.AddYears(-1);
+            session.Tick();
+            Check(session.TakeIncomingReports().Count == 0, "setting the clock back causes no attack");
+        });
+
+        Test("REL-GEMS-01 puzzle stars, landmarks, levels and sets pay gems exactly once", () =>
+        {
+            var config = LoadConfig(configPath);
+            var session = new PrototypeSession(config, 32u);
+            var planned = session.RecordBuildResult("sv-01", 3, true);
+            Check(planned.countedStars == 1 && planned.newStars == 1 && planned.gems == config.build.gemsPerStar && planned.coins == config.build.coinsPerStar, "an automatic plan counts for one star");
+            var own = session.RecordBuildResult("sv-01", 3, false);
+            Check(own.newStars == 2 && session.Gems == 3 * config.build.gemsPerStar, "a better own result pays the difference");
+            Check(session.RecordBuildResult("sv-01", 3, false).newStars == 0 && session.Gems == 3 * config.build.gemsPerStar, "a replay pays nothing");
+            Check(session.RecordBuildResult("sv-02", 0, false).newStars == 0 && session.BuildStarsTotal == 3, "a lost level pays nothing");
+            Check(PrototypeSession.FromSave(config, session.CaptureState()).BuildStarsTotal == 3, "stars persist");
+
+            var gems = session.Gems;
+            session.AddCoinsForTesting(300000, 0);
+            var level = session.Level;
+            for (var i = 0; i < session.Kingdom.Landmarks.Count; i++) while (session.TryUpgradeLandmark(i).ok) { }
+            Check(session.Kingdom.IsComplete, "world complete");
+            Check(session.Gems == gems + (session.Level - level) * config.levels.levelUpGems + 6 * config.worldRewards.landmarkGems + config.worldRewards.worldGems, "levels, landmarks and the world pay gems");
+            Check(session.Pushes == config.pushes.start + (session.Level - level) * config.levels.levelUpPushes, "a full wallet does not swallow level-up pushes");
+            Check(session.Reconcile() == 0, "coins reconcile");
+        });
+
+        Test("REL-SEASON-01 the pass season restarts and pays what was earned; old saves keep their progress", () =>
+        {
+            var config = LoadConfig(configPath);
+            var now = new DateTime(2026, 12, 22, 12, 0, 0, DateTimeKind.Utc);
+            var session = new PrototypeSession(config, 33u, () => now);
+            session.Tick();
+            session.Pass.AddXp(config.pass.xpPerTier * 5);
+            session.ClaimPassTier(1, false);
+            var old = session.CaptureState();
+            old.SetString("metaPass", "500;1;0;1"); // the format before seasons existed
+            var joined = PrototypeSession.FromSave(config, old, () => now);
+            joined.Tick();
+            Check(joined.Pass.Tier == 5 && joined.Pass.IsFreeClaimed(1), "an old save joins the running season with its progress");
+            var coins = session.Coins;
+            now = session.Pass.SeasonEndsUtc(now).AddMinutes(1);
+            session.Tick();
+            var owed = 0;
+            for (var t = 2; t <= 5; t++) owed += session.Pass.FreeCoins(t);
+            Check(session.Pass.Tier == 0 && !session.Pass.IsFreeClaimed(1), "a new season starts empty");
+            Check(session.Coins == coins + owed && session.Gems == config.pass.freeMilestoneGems, "unclaimed tiers are paid at the end of the season");
+            Check(session.Reconcile() == 0, "season rewards reconcile");
+        });
+
+        Test("REL-FIX-01 finished worlds roll no upgrade quest and the weekend doubling survives an overlap", () =>
+        {
+            var config = LoadConfig(configPath);
+            var now = new DateTime(2026, 12, 22, 12, 0, 0, DateTimeKind.Utc);
+            var session = new PrototypeSession(config, 34u, () => now);
+            foreach (var world in session.Kingdom.Worlds) foreach (var landmark in world.Landmarks) landmark.step = landmark.steps.Length;
+            for (var d = 0; d < 7; d++)
             {
-                var c = session.ClaimDailyQuest(i);
-                if (c.doubled) doubledClaim = c;
+                now = now.AddDays(1);
+                session.Tick();
+                Check(session.Quests.DailySlots().Count == config.quests.dailySlots && !session.Quests.DailySlots().Exists(q => q.metric == "upgrades"), "only quests that can be finished");
             }
 
-            Check(doubledClaim != null, "quest double applies to the next daily quest claim");
-            Check(session.WatchAd("none").error == "UnknownPlacement", "unknown placement refused");
+            var overlap = now.Date;
+            while (!(session.Events.Slots(overlap)[0].active && session.Events.Slots(overlap)[1].active)) overlap = overlap.AddHours(6);
+            Check(session.Events.VaultRaidDoubles(overlap, 0), "Vault Raid doubles while Tumble Rush runs too");
         });
+
+        Test("REL-SAVE-01 a v2 save loads, and a damaged save falls back to the previous one", () =>
+        {
+            var config = LoadConfig(configPath);
+            var old = new SaveData();
+            old.SetInt("coins", 1234); old.SetInt("faucetTumble", 1234); old.SetInt("gems", 40); old.SetInt("pushes", 4); old.SetInt("totalPushes", 80); old.SetInt("level", 4); old.SetInt("xp", 2000);
+            old.SetString("kingdomWorlds", "0:2,1,0,0,0,0:0,1,0,0,0,0"); old.SetString("rivals", "1000,0,2|700,1,0|1000,0,0");
+            old.SetString("metaQuests", "20261222;2026-W52;push5,upgrade2,raid1;1;3,0,0,0,0;9;0;0"); old.SetString("metaShop", "starter-pack;0;20261222"); old.SetString("metaAds", "20261222;0;1;1;0");
+            old.SetString("metaLeague", "2026-W52;120;2026-W52"); old.SetString("albumMask", new string('1', 19) + new string('0', 44));
+            var now = new DateTime(2026, 12, 22, 12, 0, 0, DateTimeKind.Utc);
+            var session = PrototypeSession.FromSave(config, old, () => now);
+            session.Tick();
+            Check(session.Coins == 1234 && session.Gems == 40 && session.Pushes == 4 && session.Level == 4 && session.Reconcile() == 0, "wallet kept");
+            Check(session.Kingdom.Landmarks[0].step == 2 && session.Kingdom.Landmarks[1].damaged, "kingdom kept");
+            Check(session.Raids.Rivals[1].vault == 700 && session.Raids.Rivals[1].shield == 1, "rivals kept");
+            Check(session.Album.UniqueCards == 18 && session.Album.HasCard(2, 0), "a hidden card is kept but not counted");
+            Check(session.Quests.DailySlots().Count == config.quests.dailySlots, "quests of this version are rolled");
+            Check(session.Shop.IsOwned("starter-pack") && session.TakeIncomingReports().Count == 0, "purchases kept, no attack for the time before the update");
+
+            var dir = Path.Combine(Path.GetTempPath(), "domino-save-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                var store = new LocalSaveStore(dir);
+                store.Save(session.CaptureState());
+                session.AddGems(1);
+                store.Save(session.CaptureState());
+                File.WriteAllText(store.FilePath, "damaged");
+                var loaded = store.Load();
+                Check(!loaded.fresh && loaded.corrupt && loaded.data.GetInt("gems") == 40, "the previous save is restored");
+                Check(File.ReadAllText(store.FilePath + ".corrupt") == "damaged", "the damaged file is kept for inspection");
+                store.Save(loaded.data);
+                Check(!store.Load().corrupt, "saving works again");
+            }
+            finally
+            {
+                if (Directory.Exists(dir)) Directory.Delete(dir, true);
+            }
+        });
+
+        Test("REL-LANES-01 each lane is the best one for what it promises", () =>
+        {
+            var config = LoadConfig(configPath);
+            var coins = new Dictionary<string, long>();
+            foreach (var lane in LaneIds.All)
+            {
+                long total = 0;
+                for (var p = 0; p < 200; p++)
+                {
+                    var session = new PrototypeSession(config, SeededRng.MixSeed(99u, p));
+                    for (var i = 0; i < 60; i++)
+                    {
+                        session.RefillPushes();
+                        session.Push(lane);
+                        while (session.HasPendingToken) session.ResolvePendingOnRecommended();
+                    }
+
+                    total += session.FaucetTumble + session.FaucetRaid;
+                }
+
+                coins[lane] = total / (200 * 60);
+            }
+
+            Console.WriteLine("  coins per push: fortune " + coins[LaneIds.Fortune] + ", relics " + coins[LaneIds.Relics] + ", guard " + coins[LaneIds.Guard]);
+            Check(coins[LaneIds.Fortune] * 10000 >= Math.Max(coins[LaneIds.Relics], coins[LaneIds.Guard]) * config.acceptance.laneFocusLeadBp, "Fortune clearly pays the most coins");
+        });
+
         Test("AWARDS-UNITY-01 achievements derive progress, claim once, persist and reconcile", () =>
         {
             var config = LoadConfig(configPath);
@@ -1193,6 +1428,17 @@ internal static class Program
                 else notToppled.Add(level.LevelId + ":" + (result.Validation.IsValid ? (result.Stalls.Count > 0 ? result.Stalls[0].Reason : result.Status) : result.Validation.Errors[0].Code));
                 if (result.Stars >= 1) totalStars += result.Stars;
                 else noStar.Add(level.LevelId);
+
+                int liveScore = 0, liveGems = 0;
+                foreach (var ev in result.Events)
+                {
+                    int score, gems;
+                    BuildSolver.LiveGain(level, ev, out score, out gems);
+                    liveScore += score;
+                    liveGems += gems;
+                }
+
+                Check(liveScore == result.Score && liveGems == result.Gems, level.LevelId + ": the live counters end at the result, " + liveScore + "/" + result.Score + " and " + liveGems + "/" + result.Gems);
             }
 
             Console.WriteLine("  build planner: " + toppled + "/60 toppled, avg stars " + (totalStars / 60.0).ToString("0.00", CultureInfo.InvariantCulture) + (notToppled.Count > 0 ? ", failed: " + string.Join(",", notToppled.ToArray()) : string.Empty));

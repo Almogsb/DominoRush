@@ -21,7 +21,7 @@ namespace DominoRush.Core.UI
         private static readonly string[] WorldLoreLines =
         {
             "Sunny Valley - a sleepy farming valley where the dominoes still remember how to dance. Rebuild the farm, windmill and town gate to wake the valley, then follow the golden road to the harbor.",
-            "Candy Harbor - a pastel port town of candy shops, carousels and lighthouse bells. Salt air, sugar clouds and bigger landmarks (about 1.35x Sunny Valley costs) await once Sunny Valley is complete.",
+            "Candy Harbor - a pastel port town of candy shops, carousels and lighthouse bells. Salt air, sugar clouds and bigger landmarks await.",
             "Crystal Cavern - a deep violet grotto of glowing spires, prisms and reflective pools. Rocco swaps to his miner helmet and lamp.",
             "Sky Garden - floating planters, white marble columns, waterfalls and sunflower canopies above the clouds. Explorer outfit, flower kit included.",
             "Toy Factory - steel gears, conveyor belts, toy blocks and brass pipes. Rocco rolls up in his builder hard hat and orange vest.",
@@ -31,11 +31,14 @@ namespace DominoRush.Core.UI
         private static readonly string[] RoccoTips =
         {
             "Fortune is for coins, Relics for cards, Guard for shields.",
+            "Every push hides new elements. Catch the same one in a row for more coins!",
             "Fill all five pips and your next push is a charged one!",
             "A big win is never more than 8 pushes away.",
             "Build the cheapest landmark first. Every upgrade levels you up.",
             "Duplicate cards become dust, and dust makes missing cards.",
-            "A shield blocks one raid or wreck. You can hold two.",
+            "Rivals may attack while you are away. A shield stops one and pays you.",
+            "Every new puzzle star in Build & Topple pays coins and gems.",
+            "Rich rivals have bigger vaults, but they are harder to hit.",
             "When you find a raid, you choose which rival to visit.",
             "Got hit? Raid them back within 12 hours for 20% more.",
             "New quests arrive every day at midnight UTC.",
@@ -68,12 +71,25 @@ namespace DominoRush.Core.UI
 
         public static int TipCount => RoccoTips.Length;
 
-        public static string RoccoLineForState(bool charged, bool noPushes, bool landmarkAffordable, bool questReady, bool hasToken)
+        private static readonly string[] LeagueNames =
         {
+            "Maple", "Biscuit", "Juniper", "Pepper", "Waffles", "Clover", "Captain Pip", "Marzipan", "Otis", "Tilly",
+            "Baron Brick", "Noodle", "Hazel", "Figaro", "Poppy", "Bramble", "Granny Acorn", "Sprocket", "Willow", "Domino Dan",
+            "Pickle", "Olive", "Rusty", "Cinnamon", "Teddy", "Ginger", "Mochi", "Fern", "Ziggy", "Truffle",
+        };
+
+        public static string LeagueName(int index)
+        {
+            return LeagueNames[index % LeagueNames.Length];
+        }
+
+        public static string RoccoLineForState(bool firstPush, bool charged, bool noPushes, bool landmarkAffordable, bool questReady, bool hasToken)
+        {
+            if (firstPush) return "Tap PUSH and watch the dominoes fall!";
             if (hasToken) return "Raid ready! Pick a rival, or push and I'll choose.";
             if (charged) return "Fully charged! This push is a big one.";
             if (noPushes) return "Out of pushes. A new one arrives every 20 minutes.";
-            if (questReady) return "A quest is done! Tap Quests to collect.";
+            if (questReady) return "A reward is waiting! Tap Quests to collect.";
             if (landmarkAffordable) return "You can build! Tap a landmark with a coin price.";
             return string.Empty;
         }

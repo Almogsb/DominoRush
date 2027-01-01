@@ -15,6 +15,7 @@ namespace DominoRush.Features.Progression
         public int cards;
         public int shields;
         public int pushes;
+        public int gems;
         public bool doubled;
     }
 
@@ -29,6 +30,7 @@ namespace DominoRush.Features.Progression
         public int cards;
         public int shields;
         public int pushes;
+        public int gems;
         public bool claimed;
         public bool ready => progress >= target && !claimed;
     }
@@ -36,8 +38,8 @@ namespace DominoRush.Features.Progression
     public sealed class QuestBoard
     {
         private readonly TumbleConfig config;
-        private readonly string[] metricNames = { "pushes", "upgrades", "raidsOrWrecks", "chargedPushes", "bigMoments" };
-        private readonly int[] counters = new int[5];
+        private readonly string[] metricNames = { "pushes", "upgrades", "raidsOrWrecks", "chargedPushes", "bigMoments", "buildWins" };
+        private readonly int[] counters = new int[6];
         private readonly List<QuestDef> slots = new List<QuestDef>();
         private readonly bool[] claimed = new bool[8];
         private string dayKey = string.Empty;
@@ -45,6 +47,9 @@ namespace DominoRush.Features.Progression
         private int weeklyProgress;
         private bool weeklyClaimed;
         private bool doubleNextDailyQuest;
+
+        // A metric that can no longer move (every landmark is finished) is never rolled as a daily quest.
+        public string ImpossibleMetric;
 
         public string DayKey => dayKey;
         public string WeekKey => weekKey;
@@ -81,7 +86,7 @@ namespace DominoRush.Features.Progression
         private void RollDailySlots(DateTime utc)
         {
             slots.Clear();
-            var pool = config.quests.dailyPool ?? new QuestDef[0];
+            var pool = Array.FindAll(config.quests.dailyPool ?? new QuestDef[0], def => def.metric != ImpossibleMetric);
             if (pool.Length == 0) return;
             var offset = (int)((long)utc.Year * 372L + utc.DayOfYear) % pool.Length;
             for (var i = 0; i < config.quests.dailySlots && i < pool.Length; i++)
@@ -117,6 +122,7 @@ namespace DominoRush.Features.Progression
                     cards = def.card,
                     shields = def.shield,
                     pushes = def.push,
+                    gems = def.gem,
                     claimed = i < claimed.Length && claimed[i],
                 });
             }
@@ -138,6 +144,7 @@ namespace DominoRush.Features.Progression
                 cards = weekly.card,
                 shields = weekly.shield,
                 pushes = weekly.push,
+                gems = weekly.gem,
                 claimed = weeklyClaimed,
             };
         }
@@ -160,6 +167,7 @@ namespace DominoRush.Features.Progression
                 cards = def.card,
                 shields = def.shield,
                 pushes = def.push,
+                gems = def.gem,
                 doubled = doubled,
             };
         }
@@ -171,7 +179,7 @@ namespace DominoRush.Features.Progression
             if (weeklyClaimed) return new QuestClaim { ok = false, error = "AlreadyClaimed" };
             if (weeklyProgress < weekly.target) return new QuestClaim { ok = false, error = "NotReady" };
             weeklyClaimed = true;
-            return new QuestClaim { ok = true, coins = weekly.coins, cards = weekly.card, shields = weekly.shield, pushes = weekly.push };
+            return new QuestClaim { ok = true, coins = weekly.coins, cards = weekly.card, shields = weekly.shield, pushes = weekly.push, gems = weekly.gem };
         }
 
         public void EnableQuestDouble()
@@ -224,6 +232,7 @@ namespace DominoRush.Features.Progression
             int.TryParse(parts[5], NumberStyles.Integer, CultureInfo.InvariantCulture, out weeklyProgress);
             weeklyClaimed = parts[6] == "1";
             doubleNextDailyQuest = parts[7] == "1";
+            if (slots.Count < Math.Min(config.quests.dailySlots, pool.Length)) dayKey = string.Empty; // saved by a version with other quests: roll again
         }
 
         public static string IsoWeekKey(DateTime utc)
@@ -249,6 +258,7 @@ namespace DominoRush.Features.Progression
         public int push;
         public int card;
         public int shield;
+        public int gems;
     }
 
     public sealed class StreakBoard
@@ -290,7 +300,7 @@ namespace DominoRush.Features.Progression
             var def = config.streaks.days[dayIndex];
             lastClaimUtc = utc;
             nextDay = nextDay >= config.streaks.days.Length ? 1 : nextDay + 1;
-            return new StreakClaim { ok = true, day = def.day, coins = def.coins, push = def.push, card = def.card, shield = def.shield };
+            return new StreakClaim { ok = true, day = def.day, coins = def.coins, push = def.push, card = def.card, shield = def.shield, gems = def.gem };
         }
 
         public string Encode()
@@ -411,7 +421,7 @@ namespace DominoRush.Features.Progression
             ends = windowEnd;
         }
 
-        private static DateTime ParseEpoch(string text)
+        internal static DateTime ParseEpoch(string text)
         {
             DateTime parsed;
             if (!string.IsNullOrEmpty(text) && DateTime.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out parsed))
@@ -507,10 +517,14 @@ namespace DominoRush.Features.Progression
 
         public bool VaultRaidDoubles(DateTime nowUtc, int raidsToday)
         {
-            var slot = ActiveSlot(nowUtc);
-            if (slot == null) return false;
-            var def = config.events[slot.index];
-            return def.kind == "weekend" && raidsToday < def.doubleStealFirstRaids;
+            // Any running weekend event counts: Tumble Rush can be active at the same time.
+            foreach (var slot in Slots(nowUtc))
+            {
+                var def = config.events[slot.index];
+                if (slot.active && def.kind == "weekend" && raidsToday < def.doubleStealFirstRaids) return true;
+            }
+
+            return false;
         }
 
         public string Encode()
@@ -553,6 +567,7 @@ namespace DominoRush.Features.Progression
         public int tier;
         public int coins;
         public int cards;
+        public int gems;
         public bool premium;
     }
 
@@ -563,7 +578,9 @@ namespace DominoRush.Features.Progression
         private int freeMask;
         private int premiumMask;
         private bool premiumUnlocked;
+        private int season = -1; // -1: a save from before seasons existed
 
+        public int Season => season;
         public int Xp => xp;
         public bool PremiumUnlocked => premiumUnlocked;
         public int Tier => Math.Max(0, Math.Min(config.pass.tiers, xp / config.pass.xpPerTier));
@@ -571,6 +588,38 @@ namespace DominoRush.Features.Progression
         public PassBoard(TumbleConfig config)
         {
             this.config = config;
+        }
+
+        private int SeasonAt(DateTime nowUtc)
+        {
+            var days = (nowUtc.ToUniversalTime() - EventBoard.ParseEpoch(config.pass.epochUtc)).TotalDays;
+            return Math.Max(0, (int)Math.Floor(days / config.pass.seasonDays));
+        }
+
+        public DateTime SeasonEndsUtc(DateTime nowUtc)
+        {
+            return EventBoard.ParseEpoch(config.pass.epochUtc).AddDays((SeasonAt(nowUtc) + 1) * config.pass.seasonDays);
+        }
+
+        // True when a newer season has begun; an older save joins the running season with its progress.
+        public bool SeasonEnded(DateTime nowUtc)
+        {
+            var current = SeasonAt(nowUtc);
+            if (season < 0) season = current;
+            return current > season;
+        }
+
+        public void StartSeason(DateTime nowUtc)
+        {
+            season = SeasonAt(nowUtc);
+            xp = 0;
+            freeMask = 0;
+            premiumMask = 0;
+        }
+
+        public int FreeGems(int tier)
+        {
+            return tier % config.pass.freeEveryTiers == 0 ? config.pass.freeMilestoneGems : 0;
         }
 
         public void AddXp(int amount)
@@ -633,13 +682,13 @@ namespace DominoRush.Features.Progression
 
             if (IsFreeClaimed(tier)) return new PassClaim { ok = false, error = "AlreadyClaimed" };
             freeMask |= 1 << (tier - 1);
-            return new PassClaim { ok = true, tier = tier, coins = FreeCoins(tier) };
+            return new PassClaim { ok = true, tier = tier, coins = FreeCoins(tier), gems = FreeGems(tier) };
         }
 
         public string Encode()
         {
             return xp.ToString(CultureInfo.InvariantCulture) + ";" + freeMask.ToString(CultureInfo.InvariantCulture) + ";" +
-                   premiumMask.ToString(CultureInfo.InvariantCulture) + ";" + (premiumUnlocked ? "1" : "0");
+                   premiumMask.ToString(CultureInfo.InvariantCulture) + ";" + (premiumUnlocked ? "1" : "0") + ";" + season.ToString(CultureInfo.InvariantCulture);
         }
 
         public void Restore(string encoded)
@@ -650,6 +699,7 @@ namespace DominoRush.Features.Progression
             if (parts.Length > 1) int.TryParse(parts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out freeMask);
             if (parts.Length > 2) int.TryParse(parts[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out premiumMask);
             premiumUnlocked = parts.Length > 3 && parts[3] == "1";
+            if (parts.Length <= 4 || !int.TryParse(parts[4], NumberStyles.Integer, CultureInfo.InvariantCulture, out season)) season = -1;
         }
     }
 
@@ -667,11 +717,13 @@ namespace DominoRush.Features.Progression
         private readonly TumbleConfig config;
         private string weekKey = string.Empty;
         private int crowns;
-        private string claimedWeekKey = string.Empty;
+        private int pendingRank; // final rank of the last finished week; 0 = nothing to claim
+        private double weekShare; // how much of the week has passed: the other players earn crowns over time too
 
         public int Crowns => crowns;
         public string WeekKey => weekKey;
-        public bool ClaimedThisWeek => claimedWeekKey == weekKey;
+        public int PendingRank => pendingRank;
+        public bool RewardReady => pendingRank > 0;
 
         public LeagueBoard(TumbleConfig config, DateTime nowUtc)
         {
@@ -681,10 +733,23 @@ namespace DominoRush.Features.Progression
 
         public void EnsureWeek(DateTime nowUtc)
         {
-            var key = QuestBoard.IsoWeekKey(nowUtc.ToUniversalTime());
-            if (key == weekKey) return;
-            weekKey = key;
-            crowns = 0;
+            var utc = nowUtc.ToUniversalTime();
+            var key = QuestBoard.IsoWeekKey(utc);
+            if (key != weekKey)
+            {
+                // The reward belongs to the finished week, and only to a player who took part in it.
+                if (crowns > 0) { weekShare = 1; pendingRank = Rank; }
+                weekKey = key;
+                crowns = 0;
+            }
+
+            weekShare = ((((int)utc.DayOfWeek + 6) % 7) + utc.TimeOfDay.TotalDays) / 7.0;
+        }
+
+        public DateTime WeekEndsUtc(DateTime nowUtc)
+        {
+            var utc = nowUtc.ToUniversalTime();
+            return utc.Date.AddDays(7 - (((int)utc.DayOfWeek + 6) % 7));
         }
 
         public void AddCrowns(int amount, DateTime nowUtc)
@@ -699,14 +764,18 @@ namespace DominoRush.Features.Progression
             get
             {
                 var ahead = 0;
-                var bots = Math.Max(0, config.league.size - 1);
-                for (var i = 0; i < bots; i++)
-                {
-                    if (BotCrowns(weekKey, i) > crowns) ahead++;
-                }
-
+                foreach (var other in Others()) if (other.crowns > crowns) ahead++;
                 return ahead + 1;
             }
+        }
+
+        // The computer players of this week with the crowns they have so far, best first.
+        public List<(int index, int crowns)> Others()
+        {
+            var others = new List<(int index, int crowns)>();
+            for (var i = 0; i < config.league.size - 1; i++) others.Add((i, (int)(BotCrowns(weekKey, i) * weekShare)));
+            others.Sort((a, b) => a.crowns != b.crowns ? b.crowns.CompareTo(a.crowns) : a.index.CompareTo(b.index));
+            return others;
         }
 
         private static int BotCrowns(string week, int index)
@@ -717,9 +786,8 @@ namespace DominoRush.Features.Progression
             return (int)(value % 900UL);
         }
 
-        public int TierIndex()
+        public int TierIndex(int rank)
         {
-            var rank = Rank;
             for (var i = 0; i < config.league.tierMaxRanks.Length; i++)
             {
                 if (rank <= config.league.tierMaxRanks[i]) return i;
@@ -731,15 +799,16 @@ namespace DominoRush.Features.Progression
         public LeagueClaim Claim(DateTime nowUtc)
         {
             EnsureWeek(nowUtc);
-            if (claimedWeekKey == weekKey) return new LeagueClaim { ok = false, error = "AlreadyClaimed" };
-            claimedWeekKey = weekKey;
-            var tier = TierIndex();
-            return new LeagueClaim { ok = true, rank = Rank, tier = tier, coins = config.league.tierCoins[tier] };
+            if (!RewardReady) return new LeagueClaim { ok = false, error = "NotReady" };
+            var rank = pendingRank;
+            pendingRank = 0;
+            var tier = TierIndex(rank);
+            return new LeagueClaim { ok = true, rank = rank, tier = tier, coins = config.league.tierCoins[tier] };
         }
 
         public string Encode()
         {
-            return weekKey + ";" + crowns.ToString(CultureInfo.InvariantCulture) + ";" + claimedWeekKey;
+            return weekKey + ";" + crowns.ToString(CultureInfo.InvariantCulture) + ";;" + pendingRank.ToString(CultureInfo.InvariantCulture);
         }
 
         public void Restore(string encoded)
@@ -748,7 +817,8 @@ namespace DominoRush.Features.Progression
             var parts = encoded.Split(';');
             if (parts.Length > 0) weekKey = parts[0];
             if (parts.Length > 1) int.TryParse(parts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out crowns);
-            if (parts.Length > 2) claimedWeekKey = parts[2];
+            pendingRank = 0; // field 2 was the claimed week in older saves, when a reward could be taken before the week was over
+            if (parts.Length > 3) int.TryParse(parts[3], NumberStyles.Integer, CultureInfo.InvariantCulture, out pendingRank);
         }
     }
 }

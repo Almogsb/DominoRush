@@ -3,6 +3,8 @@ using System.Collections;
 using System.IO;
 using DominoRush.Core.State;
 using DominoRush.Core.UI;
+using DominoRush.Features.Tumble;
+using Unity.Profiling;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -25,12 +27,11 @@ namespace DominoRush.Core.Boot
             UpdateFtueStage();
             RefreshWorld();
             yield return new WaitForSecondsRealtime(2.5f);
+            if (shotPart == 3) { yield return FirstMinutes(); yield break; }
             yield return Shot("home-first");
-            RequestPush();
-            yield return new WaitForSecondsRealtime(1.2f);
-            yield return Shot("home-pushing");
-            var wait = 15f;
-            while (Busy && wait > 0f) { wait -= Time.unscaledDeltaTime; yield return null; }
+            yield return LogRenderCost("home-first");
+            yield return ComboPush(false); // as a player meets it: any stall here would cost a beat
+            yield return ComboPush(true);
             yield return new WaitForSecondsRealtime(0.8f);
             yield return Shot("ftue-tip");
 
@@ -62,7 +63,7 @@ namespace DominoRush.Core.Boot
             yield return Shot("home");
 
             // Two halves can run side by side: -shotPart 1 (home and sheets), -shotPart 2 (dialogs and Build & Topple).
-            if (shotPart != 2) foreach (var name in new[] { "hub", "world", "raid", "album", "quests", "events", "pass", "shop", "guild", "league", "awards", "how", "settings" })
+            if (shotPart != 2) foreach (var name in new[] { "hub", "world", "raid", "album", "quests", "events", "pass", "shop", "league", "awards", "how", "privacy", "settings" })
             {
                 Hud.Controller.OpenSheetByName(name);
                 yield return Pages("sheet-" + name);
@@ -82,7 +83,7 @@ namespace DominoRush.Core.Boot
 
             if (shotPart == 1) { Application.Quit(0); yield break; }
             tourIndex = 40;
-            foreach (var name in new[] { "offer", "invite", "stoke", "confirm-reset", "error" })
+            foreach (var name in new[] { "away", "invite", "stoke", "confirm-reset", "error" })
             {
                 Hud.Controller.OpenSheetByName(name);
                 yield return new WaitForSecondsRealtime(0.6f);
@@ -113,7 +114,7 @@ namespace DominoRush.Core.Boot
             BuildMode.Topple();
             yield return new WaitForSecondsRealtime(0.7f);
             yield return Shot("build-toppling");
-            wait = 20f;
+            var wait = 20f;
             while (BuildMode.Busy && wait > 0f) { wait -= Time.unscaledDeltaTime; yield return null; }
             yield return new WaitForSecondsRealtime(1.2f);
             yield return Shot("build-won");
@@ -128,6 +129,108 @@ namespace DominoRush.Core.Boot
             yield return Shot("build-lost");
             Debug.Log("GameLauncher: tour done, " + tourIndex + " shots");
             Application.Quit(0);
+        }
+
+        private IEnumerator ComboPush(bool shots)
+        {
+            RequestPush();
+            while (Director.ActiveCombo == null) yield return null;
+            for (var beat = 0; beat < ElementCombo.Beats; beat++)
+            {
+                var slowest = 0f;
+                while (Director.ActiveCombo != null && Director.ChainTime < ElementCombo.BeatAt(beat))
+                {
+                    yield return null;
+                    slowest = Mathf.Max(slowest, Time.unscaledDeltaTime);
+                }
+
+                Director.TapCombo();
+                Debug.Log("PERF combo beat " + beat + ": " + (Director.ActiveCombo != null ? Director.ActiveCombo.Grade(beat).ToString() : "over") + ", slowest frame " + (slowest * 1000f).ToString("0") + " ms, at " + Time.realtimeSinceStartup.ToString("0.0") + " s");
+                yield return new WaitForSeconds(0.12f);
+                if (shots) yield return FrozenShot("combo-" + beat);
+            }
+
+            while (Director.ActiveCombo != null) yield return null;
+            yield return new WaitForSeconds(0.3f);
+            if (shots) yield return FrozenShot("combo-paid");
+            var wait = 15f;
+            while (Busy && wait > 0f) { wait -= Time.unscaledDeltaTime; yield return null; }
+        }
+
+        // Saving a picture takes longer than a beat, so the game waits for it.
+        private IEnumerator FrozenShot(string name)
+        {
+            Time.timeScale = 0f;
+            yield return Shot(name);
+            yield return new WaitForSecondsRealtime(0.4f);
+            Time.timeScale = 1f;
+        }
+
+        // -shotPart 3: the first five pushes as a new player meets them, pressing only what the screen offers.
+        private IEnumerator FirstMinutes()
+        {
+            for (var push = 1; push <= 5; push++)
+            {
+                var started = Time.unscaledTime;
+                Press("PushButton");
+                while (Busy) yield return null;
+                Debug.Log("PACE push " + push + ": " + (Time.unscaledTime - started).ToString("0.0") + " s, outcome " + Session.LastResult.outcome + ", coins " + Session.Coins);
+                yield return new WaitForSecondsRealtime(1f);
+                yield return Shot("push" + push + "-after");
+                if (Session.HasPendingToken)
+                {
+                    Press("Target");
+                    yield return new WaitForSecondsRealtime(0.8f);
+                    yield return Shot("push" + push + "-strike");
+                    Press("Strike");
+                    yield return new WaitForSecondsRealtime(1.2f);
+                    yield return Shot("push" + push + "-raided");
+                }
+
+                Press("Ok");
+                yield return new WaitForSecondsRealtime(0.5f);
+                for (var i = 0; i < 6; i++) Press("Landmark" + i);
+                yield return new WaitForSecondsRealtime(1.6f);
+                yield return Shot("push" + push + "-build");
+            }
+
+            Debug.Log("GameLauncher: tour done, " + tourIndex + " shots");
+            Application.Quit(0);
+        }
+
+        // What one frame costs to draw. Counts do not depend on the computer, so they also say something about phones.
+        private IEnumerator LogRenderCost(string name)
+        {
+            var names = new[] { "SetPass Calls Count", "Draw Calls Count", "Triangles Count", "Shadow Casters Count" };
+            var recorders = Array.ConvertAll(names, counter => ProfilerRecorder.StartNew(ProfilerCategory.Render, counter));
+            var start = Time.realtimeSinceStartup;
+            for (var i = 0; i < 60; i++) yield return null;
+            var line = "PERF " + name + ": " + ((Time.realtimeSinceStartup - start) * 1000f / 60f).ToString("0.0") + " ms a frame";
+            for (var i = 0; i < names.Length; i++)
+            {
+                line += ", " + names[i] + " " + (recorders[i].Valid ? recorders[i].LastValue.ToString() : "n/a");
+                recorders[i].Dispose();
+            }
+
+            Debug.Log(line);
+
+            // Who draws it: active renderers and triangles per branch of the scene.
+            var parts = new System.Collections.Generic.SortedDictionary<string, Vector3Int>();
+            foreach (var renderer in FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None))
+            {
+                var filter = renderer.GetComponent<MeshFilter>();
+                if (!renderer.enabled || filter == null || filter.sharedMesh == null) continue;
+                var node = renderer.transform;
+                while (node.parent != null && node.parent.parent != null) node = node.parent;
+                var key = (node.parent != null ? node.parent.name + "/" : string.Empty) + node.name.TrimEnd('0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '_');
+                Vector3Int sum;
+                parts.TryGetValue(key, out sum);
+                var triangles = 0;
+                for (var s = 0; s < filter.sharedMesh.subMeshCount; s++) triangles += (int)filter.sharedMesh.GetIndexCount(s) / 3;
+                parts[key] = sum + new Vector3Int(renderer.sharedMaterials.Length, triangles, renderer.shadowCastingMode == UnityEngine.Rendering.ShadowCastingMode.Off ? 0 : 1);
+            }
+
+            foreach (var part in parts) Debug.Log("PERF   " + part.Key + ": draws " + part.Value.x + ", triangles " + part.Value.y + ", casters " + part.Value.z);
         }
 
         private static ScrollRect TopScroll()

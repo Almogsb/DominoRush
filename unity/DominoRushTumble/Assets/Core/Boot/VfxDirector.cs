@@ -109,6 +109,19 @@ namespace DominoRush.Core.Boot
         private int beamCursor;
         private int beamActive;
 
+        // One sign per element: it jumps out of the stone when its beat is hit.
+        private sealed class SignPop
+        {
+            public VfxQuad quad;
+            public Vector3 position;
+            public float age;
+            public float life;
+            public float size;
+            public Color color;
+        }
+
+        private readonly SignPop[] signs = new SignPop[ElementCombo.Beats];
+
         private readonly FloatingRewardText[] texts = new FloatingRewardText[TextPoolSize];
         private int textCursor;
 
@@ -144,6 +157,7 @@ namespace DominoRush.Core.Boot
             for (var i = 0; i < SparklePoolSize; i++) sparkleQuads[i] = VfxPools.CreateQuad("VfxSparkle", vfxRoot, VfxPools.SparkMaterial);
             for (var i = 0; i < RingPoolSize; i++) ringQuads[i] = VfxPools.CreateQuad("VfxRing", vfxRoot, VfxPools.RingMaterial);
             for (var i = 0; i < BeamPoolSize; i++) beamQuads[i] = VfxPools.CreateQuad("VfxBeam", vfxRoot, VfxPools.BeamMaterial);
+            for (var i = 0; i < signs.Length; i++) signs[i] = new SignPop { quad = VfxPools.CreateQuad("VfxSign", vfxRoot, VfxPools.SignMaterial(ElementCombo.Signs[i])) };
 
             font = UiFonts.Display;
             if (font == null) font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
@@ -187,6 +201,7 @@ namespace DominoRush.Core.Boot
             TickSparkles(delta);
             TickRings(delta);
             TickBeams(delta);
+            TickSigns(delta);
             TickCardAura(delta);
             TickFlash(delta);
             TickTexts(delta);
@@ -230,6 +245,10 @@ namespace DominoRush.Core.Boot
 
             beamActive = 0;
             beamCursor = 0;
+            foreach (var sign in signs)
+            {
+                if (sign != null && sign.quad.gameObject != null) sign.quad.gameObject.SetActive(false);
+            }
 
             pendingCount = 0;
             cardAuraActive = false;
@@ -254,6 +273,102 @@ namespace DominoRush.Core.Boot
             var color = VfxPools.MaterialColor(chainMaterial);
             color.a = 0.44f;
             SpawnDust(basePosition, color, 2, 1f);
+        }
+
+        // What the falling wave stirs up as it runs through an element.
+        public void ElementTrail(int element, int stone, Vector3 position)
+        {
+            if (!initialized || AccessibilitySettings.ReducedMotion) return;
+            var color = GreyboxWorldBuilder.ElementLight[element];
+            color.a = 0.8f;
+            var top = position + (Vector3.up * 0.7f);
+            switch (element)
+            {
+                case 0: // earth: grit
+                    SpawnDust(position, new Color(0.62f, 0.45f, 0.27f, 0.6f), 3, 1.3f);
+                    break;
+                case 1: // air: widening gusts
+                    if (stone % 2 == 0) SpawnRing(top, color, 0.3f, 1.9f, 0.4f, true, false, 0f);
+                    SpawnDust(top, new Color(0.92f, 0.97f, 1f, 0.35f), 1, 1.6f);
+                    break;
+                case 2: // fire: tongues and sparks
+                    if (stone % 3 == 0) SpawnBeam(position, color, 0.55f, 1.7f, 0.34f);
+                    SparkleBurst(top, color, 2, 2.4f);
+                    break;
+                default: // water: ripples and drops
+                    if (stone % 2 == 0) SpawnRing(position + (Vector3.up * 0.06f), color, 0.3f, 1.7f, 0.45f, true, false, 0f);
+                    SparkleBurst(top, color, 2, 2f);
+                    break;
+            }
+        }
+
+        public void ElementHit(int element, Vector3 position, bool perfect)
+        {
+            if (!initialized || AccessibilitySettings.ReducedMotion) return;
+            EnsureCamera();
+            var color = GreyboxWorldBuilder.ElementLight[element];
+            color.a = 1f;
+            SpawnRing(position + (Vector3.up * 0.1f), color, 0.5f, perfect ? 4.4f : 2.8f, 0.5f, true, false, 0f);
+            SparkleBurst(position + (Vector3.up * 0.9f), color, perfect ? 22 : 10, perfect ? 3.6f : 2.4f);
+            // The same size on screen whether the stone is at the player's feet or at the far end.
+            var reach = cam != null ? Mathf.Clamp(Vector3.Distance(cam.transform.position, position) / 9f, 0.3f, 1.6f) : 1f;
+            if (perfect) SpawnBeam(position, color, 1.1f * reach, 4.5f * reach, 0.45f);
+            if (perfect) Flash(color, 0.1f, 0.2f);
+            PopSign(element, position + (Vector3.up * (1.2f + reach)), (perfect ? 1.9f : 1.3f) * reach, 0.7f);
+        }
+
+        // The signs that made the bonus, side by side in front of the player.
+        public void Celebrate(ElementCombo combo, int run, int lastBeat)
+        {
+            if (!initialized || AccessibilitySettings.ReducedMotion) return;
+            EnsureCamera();
+            if (cam == null) return;
+            var eye = cam.transform;
+            var at = eye.position + (eye.forward * 9f) + (eye.up * 1.9f);
+            if (combo.IsHarmony)
+            {
+                for (var i = 0; i < signs.Length; i++) PopSign(combo.Element(i), at + (eye.right * ((i - 1.5f) * 1.05f)), 1f, 1.5f);
+            }
+            else PopSign(combo.Element(lastBeat), at, 0.6f + (run * 0.35f), 1.5f);
+
+            SparkleBurst(at, combo.IsHarmony ? VfxPools.Gold : GreyboxWorldBuilder.ElementLight[combo.Element(lastBeat)], combo.IsHarmony ? 24 : run * 8, 3.6f);
+            if (combo.IsHarmony || run > 2) Flash(VfxPools.Gold, 0.14f, 0.3f);
+        }
+
+        private void PopSign(int element, Vector3 position, float size, float life)
+        {
+            var sign = signs[element];
+            if (sign == null || sign.quad.gameObject == null) return;
+            sign.position = position;
+            sign.age = 0f;
+            sign.life = life;
+            sign.size = size;
+            sign.color = Color.Lerp(GreyboxWorldBuilder.ElementLight[element], Color.white, 0.35f);
+            sign.quad.gameObject.SetActive(true);
+            TickSigns(0f);
+        }
+
+        private void TickSigns(float delta)
+        {
+            foreach (var sign in signs)
+            {
+                if (sign == null || sign.quad.gameObject == null || !sign.quad.gameObject.activeSelf) continue;
+                sign.age += delta;
+                var t = sign.age / sign.life;
+                if (t >= 1f)
+                {
+                    sign.quad.gameObject.SetActive(false);
+                    continue;
+                }
+
+                var pop = t < 0.18f ? Mathf.Lerp(0.3f, 1.2f, t / 0.18f) : Mathf.Lerp(1.2f, 1f, Mathf.Clamp01((t - 0.18f) / 0.15f));
+                sign.quad.transform.position = sign.position + (Vector3.up * (t * 0.35f));
+                sign.quad.transform.rotation = cam != null ? cam.transform.rotation : Quaternion.identity;
+                sign.quad.transform.localScale = new Vector3(sign.size * pop, sign.size * pop, 1f);
+                var c = sign.color;
+                c.a = Mathf.Clamp01((1f - t) * 2.5f);
+                VfxPools.Tint(sign.quad, c);
+            }
         }
 
         public void ChargeSparkles(Vector3 position)
@@ -408,6 +523,15 @@ namespace DominoRush.Core.Boot
         public void FloatingText(string text, Vector3 position, Color color, float scale)
         {
             if (!initialized || font == null || string.IsNullOrEmpty(text)) return;
+            EnsureCamera();
+            if (cam != null)
+            {
+                // Keep the middle of a word away from the screen edges, the wider the word the further, or letters are cut off.
+                var margin = Mathf.Clamp(0.027f * text.Length * scale, 0.06f, 0.42f);
+                var view = cam.WorldToViewportPoint(position);
+                if (view.z > 0f) position = cam.ViewportToWorldPoint(new Vector3(Mathf.Clamp(view.x, margin, 1f - margin), view.y, view.z));
+            }
+
             var index = textCursor;
             textCursor++;
             if (textCursor >= TextPoolSize) textCursor = 0;

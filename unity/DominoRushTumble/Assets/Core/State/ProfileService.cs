@@ -9,8 +9,7 @@ namespace DominoRush.Core.State
             if (capacity <= 0 || regenMinutes <= 0) return;
             if (pushes >= capacity)
             {
-                pushes = capacity;
-                lastRefillUtc = nowUtc;
+                lastRefillUtc = nowUtc; // rewards may hold more than the capacity; the timer never takes them away
                 return;
             }
 

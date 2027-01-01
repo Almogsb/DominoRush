@@ -117,8 +117,8 @@ Shader "DominoRush/Water"
 
                 float ft = _Time.y * _FoamSpeed;
                 float2 flow = float2(0.35, 0.2) * ft;
-                float2 uvA = input.uv * _FoamScale + flow;
-                float2 uvB = input.uv * (_FoamScale * 1.7) - flow * 0.6;
+                float2 uvA = input.positionWS.xz * (_FoamScale * 0.5) + flow; // world space: one foam size however large the plane is
+                float2 uvB = input.positionWS.xz * (_FoamScale * 0.85) - flow * 0.6;
                 float nA = WaterWaveHeight(uvA, ft);
                 float nB = WaterWaveHeight(uvB + 4.2, ft * 1.3);
                 float ridge = saturate(1.0 - abs(nA * 0.6 + nB * 0.4));
@@ -130,7 +130,7 @@ Shader "DominoRush/Water"
 
                 float fresnel = pow(1.0 - saturate(dot(normalWS, viewDirWS)), 4.0);
                 waterColor = lerp(waterColor, _SkyColor.rgb, fresnel * 0.5);
-                waterColor = lerp(waterColor, _FoamColor.rgb, foam * 0.85);
+                waterColor = lerp(waterColor, _FoamColor.rgb, foam * 0.35);
 
                 Light mainLight = GetMainLight();
                 float3 halfVec = normalize(mainLight.direction + viewDirWS);

@@ -21,10 +21,12 @@ namespace DominoRush.Core.Config
         public RivalsConfig rivals;
         public RaidChoiceConfig raid;
         public IncomingConfig incoming;
+        public ComboConfig combo;
         public AlbumConfig album;
-        public DailyConfig daily;
         public DailiesConfig dailies;
         public WorldConfig[] worlds;
+        public WorldRewardsConfig worldRewards;
+        public BuildRewardsConfig build;
         public QuestConfig quests;
         public StreakConfig streaks;
         public EventDef[] events;
@@ -157,6 +159,8 @@ namespace DominoRush.Core.Config
         public int shieldOverflowCoins;
         public int relicCards;
         public int jackpotRelicCards;
+        public int wreckShieldCoins;
+        public int wreckDamageCoins;
     }
 
     [Serializable]
@@ -204,13 +208,24 @@ namespace DominoRush.Core.Config
     {
         public string label;
         public int rivalCount;
+        public int stealShareBp;
+        public int stealCapCoins;
+        public int minVaultForRaid;
+        public int shieldedStealBp;
+        public int maxAccrualDays;
+        public RivalProfile[] profiles;
+    }
+
+    [Serializable]
+    public sealed class RivalProfile
+    {
+        public string id;
+        public string name;
         public int startingVaultCoins;
         public int vaultIncomePerDayCoins;
         public int vaultCapCoins;
-        public int stealShareBp;
-        public int stealCapCoins;
-        public int rivalShieldChanceBp;
-        public int minVaultForRaid;
+        public int shieldChanceBp;
+        public int strikeWindowBp;
     }
 
     [Serializable]
@@ -222,13 +237,28 @@ namespace DominoRush.Core.Config
     }
 
     [Serializable]
+    public sealed class ComboConfig
+    {
+        public int goodWindowMs;
+        public int perfectWindowMs;
+        public int goodCoins;
+        public int perfectCoins;
+        public int pairCoins;
+        public int tripleCoins;
+        public int fourCoins;
+        public int harmonyCoins;
+    }
+
+    [Serializable]
     public sealed class IncomingConfig
     {
-        public int wrecksPerDayBp;
+        public int windowHours;
+        public int attackChanceBp;
+        public int maxPerReturn;
+        public int startAfterPushes;
         public int repairCoins;
         public int rebuildRewardCoins;
-        public int damagePauseMinutes;
-        public int repairDiscountBp;
+        public int blockRewardCoins;
     }
 
     [Serializable]
@@ -240,15 +270,23 @@ namespace DominoRush.Core.Config
         public int duplicateDust;
         public int craftCostDust;
         public int setCompletionCoins;
-        public int tradesPerDay;
+        public int setCompletionGems;
+        public int completeCardCoins;
     }
 
     [Serializable]
-    public sealed class DailyConfig
+    public sealed class WorldRewardsConfig
     {
-        public int questsEventsCoins;
-        public int giftsCoins;
-        public int adsCoins;
+        public int landmarkGems;
+        public int worldGems;
+    }
+
+    [Serializable]
+    public sealed class BuildRewardsConfig
+    {
+        public int coinsPerStar;
+        public int gemsPerStar;
+        public int autoMaxStars;
     }
 
     [Serializable]
@@ -284,6 +322,7 @@ namespace DominoRush.Core.Config
         public int card;
         public int shield;
         public int push;
+        public int gem;
     }
 
     [Serializable]
@@ -302,6 +341,7 @@ namespace DominoRush.Core.Config
         public int push;
         public int card;
         public int shield;
+        public int gem;
     }
 
     [Serializable]
@@ -339,8 +379,12 @@ namespace DominoRush.Core.Config
     {
         public int tiers;
         public int xpPerTier;
+        public int seasonDays;
+        public string epochUtc;
         public int freeTierCoins;
         public int freeTierCoinsStep;
+        public int freeEveryTiers;
+        public int freeMilestoneGems;
         public int premiumTierCoins;
         public int premiumTierCoinsStep;
         public int premiumEveryTiers;
@@ -397,6 +441,7 @@ namespace DominoRush.Core.Config
         public int[] thresholds;
         public int levelUpPushes;
         public int levelUpCoins;
+        public int levelUpGems;
     }
 
     [Serializable]
@@ -413,6 +458,7 @@ namespace DominoRush.Core.Config
     [Serializable]
     public sealed class GuildConfig
     {
+        public bool enabled;
         public int size;
         public int requestCoins;
         public int cardsPerRequest;
@@ -460,5 +506,6 @@ namespace DominoRush.Core.Config
         public int chargedBigMomentRateMinBp;
         public int minFtueFirstUpgradeWithinPushes;
         public int minFtueFirstUpgradeShareBp;
+        public int laneFocusLeadBp;
     }
 }

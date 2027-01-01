@@ -12,6 +12,7 @@ namespace DominoRush.Features.Raid
         public int shield;
         public int damagedLandmarks;
         public bool sparring = true;
+        public RivalProfile profile;
     }
 
     public sealed class RaidTargetView
@@ -25,6 +26,7 @@ namespace DominoRush.Features.Raid
         public bool recommended;
         public bool revenge;
         public int previewSteal;
+        public int strikeWindowBp;
     }
 
     public sealed class RaidLaunchResult
@@ -41,6 +43,7 @@ namespace DominoRush.Features.Raid
         public int bonusCoins;
         public bool revenge;
         public int baseStolen;
+        public bool shieldBroken;
     }
 
     public sealed class WreckResult
@@ -51,6 +54,7 @@ namespace DominoRush.Features.Raid
         public bool shieldBroken;
         public bool landmarkDamaged;
         public bool sparring;
+        public int coins;
     }
 
     public sealed class RaidState
@@ -59,28 +63,33 @@ namespace DominoRush.Features.Raid
 
         public RaidState(TumbleConfig config)
         {
-            var count = config.rivals.rivalCount;
-            for (var i = 0; i < count; i++)
+            foreach (var profile in config.rivals.profiles)
             {
-                Rivals.Add(new RivalState
-                {
-                    id = "sparring-" + (i + 1),
-                    name = config.rivals.label + " " + (i + 1),
-                    vault = config.rivals.startingVaultCoins,
-                    shield = 0,
-                    damagedLandmarks = 0,
-                    sparring = true,
-                });
+                Rivals.Add(new RivalState { id = profile.id, name = profile.name, vault = profile.startingVaultCoins, profile = profile });
             }
         }
 
-        public void AccrueDaily(TumbleConfig config, SeededRng rng)
+        // One real day passes for every rival: the vault grows, and some of them buy a shield.
+        public void AccrueDaily(SeededRng rng)
         {
             foreach (var rival in Rivals)
             {
-                rival.vault = System.Math.Min(config.rivals.vaultCapCoins, rival.vault + config.rivals.vaultIncomePerDayCoins);
-                if (rival.shield < 1 && rng.Range(0, 9999) < config.rivals.rivalShieldChanceBp) rival.shield++;
+                rival.vault = System.Math.Min(rival.profile.vaultCapCoins, rival.vault + rival.profile.vaultIncomePerDayCoins);
+                if (rival.shield < 1 && rng.Range(0, 9999) < rival.profile.shieldChanceBp) rival.shield++;
             }
+        }
+
+        // The best raid is the one that pays most, which a shield can change.
+        public int BestRaidIndex(TumbleConfig config)
+        {
+            if (Rivals.Count == 0) return -1;
+            var best = 0;
+            for (var i = 1; i < Rivals.Count; i++)
+            {
+                if (PreviewSteal(config, Rivals[i]) > PreviewSteal(config, Rivals[best])) best = i;
+            }
+
+            return best;
         }
 
         public int RichestIndex()
@@ -115,15 +124,15 @@ namespace DominoRush.Features.Raid
             return -1;
         }
 
-        public int RecommendedIndex(string kind)
+        public int RecommendedIndex(TumbleConfig config, string kind)
         {
-            return kind == "wreck" ? ShieldedOrRichestIndex() : RichestIndex();
+            return kind == "wreck" ? ShieldedOrRichestIndex() : BestRaidIndex(config);
         }
 
         public List<RaidTargetView> Targets(TumbleConfig config, string kind, int maxCount, string revengeTargetId)
         {
             var views = new List<RaidTargetView>();
-            var recommended = RecommendedIndex(kind);
+            var recommended = RecommendedIndex(config, kind);
             var count = System.Math.Min(maxCount <= 0 ? Rivals.Count : maxCount, Rivals.Count);
             for (var i = 0; i < count; i++)
             {
@@ -138,50 +147,44 @@ namespace DominoRush.Features.Raid
                     sparring = rival.sparring,
                     recommended = i == recommended,
                     revenge = revengeTargetId != null && rival.id == revengeTargetId,
-                    previewSteal = kind == "wreck" ? 0 : PreviewSteal(config, rival),
+                    previewSteal = kind == "wreck" ? WreckCoins(config, rival) : PreviewSteal(config, rival),
+                    strikeWindowBp = rival.profile.strikeWindowBp,
                 });
             }
 
             return views;
         }
 
+        // What a raid takes before any bonus; the target list shows this number and ResolveRaid pays it.
         public static int PreviewSteal(TumbleConfig config, RivalState target)
         {
-            var share = (int)((long)target.vault * config.rivals.stealShareBp / 10000L);
-            var steal = System.Math.Min(target.vault, System.Math.Min(config.rivals.stealCapCoins, share));
-            if (steal < config.rivals.minVaultForRaid)
-            {
-                steal = System.Math.Min(config.rivals.stealCapCoins, config.rewards.coinsMedium.min);
-            }
-
-            return steal;
+            var steal = (int)System.Math.Min(config.rivals.stealCapCoins, (long)target.vault * config.rivals.stealShareBp / 10000L);
+            if (target.shield > 0) steal = (int)((long)steal * config.rivals.shieldedStealBp / 10000L);
+            return System.Math.Max(config.rivals.minVaultForRaid, steal);
         }
 
-        public RaidLaunchResult RaidRichest(TumbleConfig config, SeededRng rng)
+        public static int WreckCoins(TumbleConfig config, RivalState target)
+        {
+            return target.shield > 0 ? config.rewards.wreckShieldCoins : config.rewards.wreckDamageCoins;
+        }
+
+        public RaidLaunchResult RaidRichest(TumbleConfig config)
         {
             if (Rivals.Count == 0) return new RaidLaunchResult { ok = false, error = "NoRival" };
-            return ResolveRaid(config, Rivals[RichestIndex()].id, rng, 0, false);
+            return ResolveRaid(config, Rivals[BestRaidIndex(config)].id, 0, false);
         }
 
-        public RaidLaunchResult ResolveRaid(TumbleConfig config, string targetId, SeededRng rng, int bonusBp, bool revenge)
+        public RaidLaunchResult ResolveRaid(TumbleConfig config, string targetId, int bonusBp, bool revenge)
         {
             var index = FindIndex(targetId);
             if (index < 0) return new RaidLaunchResult { ok = false, error = "UnknownRival" };
             var target = Rivals[index];
             var vaultBefore = target.vault;
-            var share = (int)((long)vaultBefore * config.rivals.stealShareBp / 10000L);
-            var baseSteal = System.Math.Min(vaultBefore, System.Math.Min(config.rivals.stealCapCoins, share));
-            var capped = baseSteal >= config.rivals.stealCapCoins || share > config.rivals.stealCapCoins;
-            if (baseSteal < config.rivals.minVaultForRaid)
-            {
-                var range = config.rewards.coinsMedium;
-                baseSteal = System.Math.Min(config.rivals.stealCapCoins, rng.Range(range.min, range.max));
-                capped = false;
-            }
-            else
-            {
-                target.vault -= baseSteal;
-            }
+            var baseSteal = PreviewSteal(config, target);
+            var capped = baseSteal >= config.rivals.stealCapCoins;
+            var shieldBroken = target.shield > 0;
+            if (shieldBroken) target.shield--;
+            target.vault -= System.Math.Min(target.vault, baseSteal);
 
             var bonus = 0;
             if (bonusBp > 0 && baseSteal > 0)
@@ -198,6 +201,7 @@ namespace DominoRush.Features.Raid
                 baseStolen = baseSteal,
                 stolen = baseSteal + bonus,
                 bonusCoins = bonus,
+                shieldBroken = shieldBroken,
                 revenge = revenge,
                 cap = config.rivals.stealCapCoins,
                 vaultBefore = vaultBefore,
@@ -218,6 +222,7 @@ namespace DominoRush.Features.Raid
             var index = FindIndex(targetId);
             if (index < 0) return new WreckResult { ok = false, error = "UnknownRival" };
             var target = Rivals[index];
+            var coins = WreckCoins(config, target);
             if (target.shield > 0)
             {
                 target.shield--;
@@ -228,6 +233,7 @@ namespace DominoRush.Features.Raid
                     shieldBroken = true,
                     landmarkDamaged = false,
                     sparring = target.sparring,
+                    coins = coins,
                 };
             }
 
@@ -239,6 +245,7 @@ namespace DominoRush.Features.Raid
                 shieldBroken = false,
                 landmarkDamaged = true,
                 sparring = target.sparring,
+                coins = coins,
             };
         }
     }

@@ -226,7 +226,7 @@ namespace DominoRush.Features.Kingdom
             for (var i = 0; i < Landmarks.Count; i++)
             {
                 var landmark = Landmarks[i];
-                if (!landmark.damaged)
+                if (!landmark.damaged && landmark.step > 0)
                 {
                     landmark.damaged = true;
                     landmark.damagedAtMinute = minute;

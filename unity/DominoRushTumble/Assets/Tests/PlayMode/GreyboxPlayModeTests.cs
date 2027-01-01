@@ -54,15 +54,15 @@ namespace DominoRush.Tests.PlayMode
                 Assert.IsNotNull(game.Hud, "HUD not created");
                 Assert.IsNotNull(UnityEngine.EventSystems.EventSystem.current, "EventSystem present for pointer input");
                 Assert.IsNotNull(game.MainCamera, "camera missing");
-                Assert.AreEqual("g0-tumble-v2", game.Config.configVersion);
+                Assert.AreEqual("g0-tumble-v3", game.Config.configVersion);
                 Assert.AreEqual(6, game.World.landmarks.Count);
                 Assert.GreaterOrEqual(game.World.dominoes.Count, 40);
                 Assert.AreEqual(3, game.World.rivals.Count);
-                Assert.AreEqual(5, game.Session.Pushes);
+                Assert.AreEqual(game.Config.pushes.start, game.Session.Pushes);
                 Assert.AreEqual(0, game.Session.TotalPushes);
 
-                var expected = new[] { "coinsMedium", "coinsMedium", "raid", "relic", "shield" };
-                var expectedPushes = 5;
+                var expected = new[] { "coinsLarge", "coinsMedium", "raid", "relic", "shield" };
+                var expectedPushes = game.Config.pushes.start;
                 for (var i = 0; i < 5; i++)
                 {
                     game.RequestPush();
@@ -72,15 +72,19 @@ namespace DominoRush.Tests.PlayMode
                     Assert.AreEqual(expectedPushes, game.Session.Pushes, "pushes after push " + (i + 1));
                     Assert.AreEqual(i + 1, game.Session.Charge, "charge after push " + (i + 1));
 
-                    if (i == 1)
+                    Assert.AreEqual(i == 4, game.ShowInviteTeaser, "the closing dialog waits for the fifth push, not push " + (i + 1));
+                    if (i == 3) Assert.IsTrue(game.ShowFtueOverlay && game.FtueStageKey == "first_relic", "the relic tip follows the first relic");
+                    if (i == 0)
                     {
+                        Assert.IsTrue(game.ShowFtueOverlay && game.FtueStageKey == "first_upgrade", "the build tip follows the first coins");
                         var index = game.Session.Kingdom.CheapestAffordableIndex(game.Session.Coins);
-                        Assert.GreaterOrEqual(index, 0, "expected an affordable landmark after push 2");
+                        Assert.GreaterOrEqual(index, 0, "expected an affordable landmark after the first push");
                         game.RequestUpgradeLandmark(index);
                         yield return null;
                         Assert.AreEqual(1, game.Session.Upgrades, "landmark upgrade count");
+                        Assert.IsFalse(game.ShowFtueOverlay, "no tip about a raid before there is one");
                         Assert.IsTrue(game.Ftue.Has("first_upgrade"), "first_upgrade timing recorded");
-                        if (game.Session.Level > 1) expectedPushes = System.Math.Min(game.Config.pushes.capacity, expectedPushes + game.Config.levels.levelUpPushes);
+                        if (game.Session.Level > 1) expectedPushes += game.Config.levels.levelUpPushes;
                     }
 
                     if (i == 2)
@@ -89,7 +93,7 @@ namespace DominoRush.Tests.PlayMode
                         Assert.AreEqual("raid", game.PromptKind);
                         var targets = game.Session.RaidTargets();
                         Assert.AreEqual(3, targets.Count, "three raid targets");
-                        Assert.IsTrue(targets.TrueForAll(t => t.sparring), "targets labeled Sparring");
+                        Assert.IsTrue(targets.TrueForAll(t => t.sparring), "targets are computer players");
                         var pick = targets[1];
                         game.ResolvePendingTarget(pick.id);
                         yield return null;
@@ -103,7 +107,7 @@ namespace DominoRush.Tests.PlayMode
                 Assert.IsTrue(game.Ftue.IsCoreLoopComplete, "FTUE incomplete: " + game.Ftue.Summary());
                 Assert.IsNotNull(game.Hud.Controller, "UGUI controller missing");
                 Assert.GreaterOrEqual(game.Hud.Controller.ButtonCount, 14, "UGUI HUD built from runtime buttons");
-                foreach (var sheet in new[] { "hub", "raid", "album", "quests", "events", "pass", "shop", "guild", "league", "world", "how", "awards", "settings" })
+                foreach (var sheet in new[] { "hub", "raid", "album", "quests", "events", "pass", "shop", "privacy", "league", "world", "how", "awards", "settings" })
                 {
                     game.Hud.Controller.OpenSheetByName(sheet);
                     yield return null;
@@ -111,6 +115,10 @@ namespace DominoRush.Tests.PlayMode
                     Assert.Greater(game.Hud.Controller.ButtonCount, 1, "sheet has controls: " + sheet);
                 }
 
+                game.Hud.Controller.CloseSheet();
+                game.Hud.Controller.OpenSheetByName("guild");
+                yield return null;
+                Assert.IsNull(game.Hud.OpenSheetName, "the sample guild is switched off");
                 game.Hud.Controller.OpenSheetByName("quests");
                 yield return null;
                 game.Hud.Controller.CloseSheet();
@@ -155,7 +163,7 @@ namespace DominoRush.Tests.PlayMode
 
                 reloaded.RequestReset();
                 yield return null;
-                Assert.AreEqual(5, reloaded.Session.Pushes);
+                Assert.AreEqual(reloaded.Config.pushes.start, reloaded.Session.Pushes);
                 Assert.AreEqual(0, reloaded.Session.Coins);
                 Assert.AreEqual(0, reloaded.Session.TotalPushes);
 
@@ -243,6 +251,8 @@ namespace DominoRush.Tests.PlayMode
                 Assert.IsTrue(result.Validation.IsValid, "committed result is valid");
                 Assert.IsTrue(result.IsSuccess, "auto plan toppled sv-01: " + result.Status);
                 Assert.GreaterOrEqual(result.Stars, 1, "at least one star earned");
+                Assert.AreEqual(1, game.Session.BuildStarsTotal, "an automatic plan pays one star");
+                Assert.AreEqual(game.Config.build.gemsPerStar, game.Session.Gems, "the star pays gems");
                 Assert.IsTrue(game.Session.BuildStars.Contains("sv-01:"), "build stars persisted in session: '" + game.Session.BuildStars + "'");
 
                 // Reload the save into a fresh session to prove the build stars round-trip.

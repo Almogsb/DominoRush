@@ -351,7 +351,7 @@ namespace DominoRush.Core.UI
         {
             var ring = AddOverlay(parent, "Badge", ProceduralTextures.Circle(), UiTheme.Panel);
             Pin(ring.rectTransform, 1f, 1f, size * 0.26f, size * 0.26f, size, size);
-            var disc = AddOverlay(ring.transform, "Fill", ProceduralTextures.Circle(), UiTheme.ButtonPrimary);
+            var disc = AddOverlay(ring.transform, "Fill", ProceduralTextures.Circle(), UiTheme.Alert);
             disc.rectTransform.offsetMin = new Vector2(4f, 4f);
             disc.rectTransform.offsetMax = new Vector2(-4f, -4f);
             label = Label(disc.transform, "Count", string.Empty, 25, UiTheme.PrimaryText, TextAnchor.MiddleCenter, true);
@@ -593,6 +593,31 @@ namespace DominoRush.Core.UI
             return Button(parent, name, label, UiTheme.ButtonPrimary, UiTheme.PrimaryText, onClick, fontSize, true);
         }
 
+        // The button that starts a topple is a golden domino lying on its side: a line and three pips at each end.
+        public static Button ButtonGo(Transform parent, string name, string label, Action onClick, int fontSize, float end = 148f)
+        {
+            var button = Button(parent, name, label, UiTheme.ButtonGo, UiTheme.AccentText, onClick, fontSize, true);
+            if (Hc) return button;
+            var face = button.targetGraphic.transform;
+            var ink = new Color(UiTheme.Ink.r, UiTheme.Ink.g, UiTheme.Ink.b, 1f);
+            for (var side = 0; side < 2; side++)
+            {
+                var sign = side == 0 ? 1f : -1f;
+                var line = AddOverlay(face, "Line" + side, Rounded(3), new Color(ink.r, ink.g, ink.b, 0.28f));
+                Pin(line.rectTransform, side, 0.5f, sign * end, 0f, 6f, 92f);
+                for (var k = -1; k <= 1; k++)
+                {
+                    var pip = AddOverlay(face, "Pip" + side + k, ProceduralTextures.Circle(), ink);
+                    Pin(pip.rectTransform, side, 0.5f, sign * (end * 0.5f - 10f + k * 32f), sign * k * 32f, 26f, 26f);
+                }
+            }
+
+            var text = button.GetComponentInChildren<Text>().rectTransform;
+            text.offsetMin = new Vector2(end + 18f, 2f);
+            text.offsetMax = new Vector2(-end - 18f, -2f);
+            return button;
+        }
+
         public static Button ButtonDark(Transform parent, string name, string label, Action onClick, int fontSize = 32)
         {
             return Button(parent, name, label, UiTheme.ButtonDark, Color.white, onClick, fontSize);
@@ -628,6 +653,7 @@ namespace DominoRush.Core.UI
         public static Button MakeButton(GameObject root, Image target, RectTransform face, float depth, Action onClick)
         {
             target.raycastTarget = true;
+            target.raycastPadding = new Vector4(-12f, -12f, -12f, -12f); // a finger is wider than the drawn button
             var button = root.AddComponent<Button>();
             button.targetGraphic = target;
             button.colors = PressColors();
@@ -771,7 +797,7 @@ namespace DominoRush.Core.UI
         {
             enabledLook = interactable;
             if (fill != null) fill.color = interactable ? baseFill : UiTheme.Disabled;
-            if (lip != null && !AccessibilitySettings.HighContrast) lip.color = interactable ? UiTheme.Lip(baseFill) : UiTheme.WellLip;
+            if (lip != null && !AccessibilitySettings.HighContrast) lip.color = interactable ? UiTheme.Lip(baseFill) : UiTheme.Inset;
             if (sheen != null) sheen.enabled = interactable; // a dead button has no shine
             if (label != null) label.color = interactable ? baseLabel : UiTheme.DisabledText;
         }

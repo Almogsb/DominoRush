@@ -42,6 +42,8 @@ namespace DominoRush.Features.Tumble
         public bool chargedBonus;
         public int chargeAfter;
         public int setCompletionCoins;
+        public int setCompletionGems;
+        public int cardCoins;
     }
 
     public sealed class TumbleResult

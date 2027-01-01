@@ -71,6 +71,19 @@ namespace DominoRush.Core.Boot
             go.AddComponent<GreyboxGame>();
         }
 
+        // "Try again" on the error screen: the bootstrap above runs once per launch, so a reloaded scene needs its own.
+        public static void Reload()
+        {
+            UnityEngine.SceneManagement.SceneManager.sceneLoaded += BootstrapAfterReload;
+            UnityEngine.SceneManagement.SceneManager.LoadScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene().buildIndex);
+        }
+
+        private static void BootstrapAfterReload(UnityEngine.SceneManagement.Scene scene, UnityEngine.SceneManagement.LoadSceneMode mode)
+        {
+            UnityEngine.SceneManagement.SceneManager.sceneLoaded -= BootstrapAfterReload;
+            Bootstrap();
+        }
+
         private void Awake()
         {
             Application.targetFrameRate = 60;
@@ -122,6 +135,14 @@ namespace DominoRush.Core.Boot
                 else if (args[i] == "-shotPart" && i + 1 < args.Length) int.TryParse(args[i + 1], out shotPart);
                 else if (args[i] == "-shotReducedMotion") AccessibilitySettings.ReducedMotion = true;
                 else if (args[i] == "-shotPush") shotPush = true;
+                else if (args[i] == "-shotPhone")
+                {
+                    // Draw with the phone settings (Mobile_RPAsset), so LogRenderCost counts what a phone would draw.
+                    var pipeline = (UniversalRenderPipelineAsset)UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline;
+                    pipeline.shadowCascadeCount = 1;
+                    pipeline.supportsCameraDepthTexture = false;
+                    pipeline.supportsCameraOpaqueTexture = false;
+                }
                 else if (args[i] == "-shotHighContrast") AccessibilitySettings.HighContrast = true;
                 else if (args[i] == "-shotTextSize" && i + 1 < args.Length) { int step; if (int.TryParse(args[i + 1], out step)) AccessibilitySettings.TextSizeStep = step; }
                 else if (args[i] == "-shotBuildSelect") shotBuildSelect = true;
@@ -170,8 +191,8 @@ namespace DominoRush.Core.Boot
             }
 
             var previousTarget = source.targetTexture;
-            var format = source.allowHDR ? RenderTextureFormat.DefaultHDR : RenderTextureFormat.ARGB32;
-            var rt = new RenderTexture(width, height, 24, format);
+            // sRGB like the screen: an HDR target holds linear values, which came out far too dark in the file.
+            var rt = new RenderTexture(width, height, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
             rt.antiAliasing = 1;
             rt.Create();
             source.targetTexture = rt;
@@ -212,12 +233,26 @@ namespace DominoRush.Core.Boot
                 switched.Add(canvas);
             }
 
+            // The canvases share the world's layer, and a second camera clears the picture. So the world is hidden and its
+            // finished picture hangs behind the menus.
+            var backdrop = new GameObject("ShotBackdrop", typeof(Canvas), typeof(UnityEngine.UI.RawImage));
+            var backdropCanvas = backdrop.GetComponent<Canvas>();
+            backdropCanvas.renderMode = RenderMode.ScreenSpaceCamera;
+            backdropCanvas.worldCamera = uiCam;
+            backdropCanvas.planeDistance = 2f;
+            backdropCanvas.sortingOrder = -1000;
+            uiCam.cullingMask |= 1;
+            backdrop.GetComponent<UnityEngine.UI.RawImage>().texture = rt;
+            var final = new RenderTexture(rt.descriptor);
+            uiCam.targetTexture = final;
+            if (World != null && World.root != null) World.root.gameObject.SetActive(false);
             Canvas.ForceUpdateCanvases();
-            yield return null;
             uiCam.Render();
+            if (World != null && World.root != null) World.root.gameObject.SetActive(true);
+            Destroy(backdrop);
 
             var previous = RenderTexture.active;
-            RenderTexture.active = rt;
+            RenderTexture.active = final;
             var texture = new Texture2D(width, height, TextureFormat.RGB24, false);
             texture.ReadPixels(new Rect(0, 0, width, height), 0, 0);
             texture.Apply();
@@ -240,6 +275,8 @@ namespace DominoRush.Core.Boot
             Destroy(uiCamGo);
             source.targetTexture = previousTarget;
             Destroy(texture);
+            final.Release();
+            Destroy(final);
             rt.Release();
             Destroy(rt);
         }
@@ -345,6 +382,10 @@ namespace DominoRush.Core.Boot
                 RequestPush();
                 yield return new WaitForSecondsRealtime(shotPushWait);
             }
+            else
+            {
+                yield return LogRenderCost("world " + worldOverride);
+            }
 
             if (!string.IsNullOrEmpty(sheet) && Hud != null && Hud.Controller != null)
             {
@@ -360,7 +401,7 @@ namespace DominoRush.Core.Boot
             {
                 var directory = Path.GetDirectoryName(shotPath);
                 if (!string.IsNullOrEmpty(directory) && !Directory.Exists(directory)) Directory.CreateDirectory(directory);
-                CaptureScreenshotViaReflection(shotPath);
+                CaptureScreenshotViaReflection(shotPath, shotScale);
                 yield return new WaitForSecondsRealtime(0.6f);
                 Debug.Log("GameLauncher: screenshot written " + shotPath);
             }
@@ -502,8 +543,8 @@ namespace DominoRush.Core.Boot
             CaptureAmbientHomes();
 
             Rig = gameObject.AddComponent<CameraRig>();
-            var homePosition = new Vector3(0f, 12.4f, -13.5f);
-            var homeRotation = Quaternion.LookRotation(new Vector3(0f, 1.5f, 4.1f) - homePosition);
+            var homePosition = new Vector3(0f, 10.5f, -14.5f);
+            var homeRotation = Quaternion.LookRotation(new Vector3(0f, 0.2f, 4.1f) - homePosition);
             var focusPosition = new Vector3(0f, 7.2f, -6.9f);
             var focusRotation = Quaternion.LookRotation(new Vector3(0f, 1.0f, 4.5f) - focusPosition);
             Rig.Configure(MainCamera, homePosition, homeRotation, focusPosition, focusRotation);
@@ -514,6 +555,50 @@ namespace DominoRush.Core.Boot
             Director = gameObject.AddComponent<TumblePresentationDirector>();
             Director.Configure(World, AudioDirector, Rig, this);
             SetupPostProcessing();
+        }
+
+        private Material worldSky;
+
+        // Sky, sunlight and bounce light of each world.
+        private void ApplyAtmosphere(int world)
+        {
+            var top = new[] { new Color(0.13f, 0.44f, 0.94f), new Color(0.36f, 0.62f, 0.98f), new Color(0.06f, 0.04f, 0.18f), new Color(0.24f, 0.56f, 1f), new Color(0.3f, 0.66f, 0.86f), new Color(0.02f, 0.03f, 0.14f) };
+            var horizon = new[] { new Color(0.72f, 0.89f, 1f), new Color(1f, 0.78f, 0.88f), new Color(0.36f, 0.22f, 0.6f), new Color(0.9f, 0.96f, 1f), new Color(1f, 0.88f, 0.66f), new Color(0.3f, 0.2f, 0.5f) };
+            var light = new[] { new Color(1f, 0.95f, 0.78f), new Color(1f, 0.92f, 0.86f), new Color(0.74f, 0.72f, 1f), new Color(1f, 0.97f, 0.9f), new Color(1f, 0.9f, 0.72f), new Color(0.66f, 0.74f, 1f) };
+            var strength = new[] { 1.05f, 1.0f, 1.05f, 1.1f, 1.05f, 1.0f };
+            var sky = new[] { new Color(0.68f, 0.86f, 1f), new Color(0.86f, 0.84f, 1f), new Color(0.72f, 0.66f, 1f), new Color(0.74f, 0.88f, 1f), new Color(0.78f, 0.84f, 0.94f), new Color(0.62f, 0.66f, 1f) };
+            var bounce = new[] { new Color(0.6f, 0.56f, 0.42f), new Color(0.72f, 0.5f, 0.56f), new Color(0.46f, 0.38f, 0.66f), new Color(0.66f, 0.7f, 0.66f), new Color(0.62f, 0.52f, 0.4f), new Color(0.42f, 0.38f, 0.62f) };
+            var night = world == 2 || world == 5;
+
+            if (worldSky == null)
+            {
+                var shader = Shader.Find("DominoRush/SkyGradient");
+                if (shader != null) worldSky = new Material(shader);
+            }
+
+            if (worldSky != null)
+            {
+                worldSky.SetColor("_TopColor", top[world]);
+                worldSky.SetColor("_HorizonColor", horizon[world]);
+                worldSky.SetColor("_BottomColor", horizon[world]);
+                worldSky.SetColor("_SunColor", night ? new Color(0.94f, 0.94f, 1f) : new Color(1f, 0.92f, 0.72f));
+                worldSky.SetVector("_SunDirection", night ? new Vector4(0.16f, 0.24f, 1f, 0f) : new Vector4(0.35f, 0.5f, 0.6f, 0f));
+                worldSky.SetFloat("_SunSize", world == 5 ? 0.13f : world == 2 ? 0.005f : 0.045f); // the festival has its big moon, the cavern no sun
+                worldSky.SetFloat("_SunIntensity", world == 5 ? 1.1f : world == 2 ? 0f : 4f);
+                worldSky.SetFloat("_SunGlow", world == 2 ? 0f : 0.5f);
+                worldSky.SetFloat("_CloudCoverage", night ? 0f : world == 3 ? 0.62f : 0.46f);
+                worldSky.SetColor("_CloudColor", night ? top[world] : Color.white);
+            }
+
+            if (worldSky != null) RenderSettings.skybox = worldSky; // the photographed sky stays for reflections
+            RenderSettings.reflectionIntensity = night ? 0.35f : 1f;
+            RenderSettings.ambientSkyColor = sky[world];
+            RenderSettings.ambientEquatorColor = world == 0 ? new Color(0.86f, 0.9f, 0.72f) : Color.Lerp(sky[world], horizon[world], 0.5f);
+            RenderSettings.ambientGroundColor = bounce[world];
+            var key = FindFirstObjectByType<Light>();
+            if (key == null) return;
+            key.color = light[world];
+            key.intensity = strength[world];
         }
 
         public void PlayHudCoinStream(Vector3 worldPosition, int amount)
@@ -552,6 +637,9 @@ namespace DominoRush.Core.Boot
             {
                 MainCamera.allowMSAA = false;
                 camData.antialiasing = AntialiasingMode.FastApproximateAntialiasing;
+                // A 1440-wide screen has 1.8 times the pixels of a 1080 one: only strong phones draw them all. Menus are always full size.
+                var pipeline = UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
+                if (pipeline != null) pipeline.renderScale = Mathf.Min(1f, (SystemInfo.systemMemorySize >= 7000 ? 1440f : 1080f) / Mathf.Min(Screen.width, Screen.height));
             }
 
             // Realistic look: smooth shading, no ink outline. Set RealisticLook to false for the toon look.
@@ -573,7 +661,7 @@ namespace DominoRush.Core.Boot
             profile.name = "TumblePostFx";
 
             var tone = profile.Add<Tonemapping>(true);
-            tone.mode.Override(RealisticLook ? TonemappingMode.ACES : TonemappingMode.Neutral); // filmic response for the realistic look
+            tone.mode.Override(TonemappingMode.Neutral); // ACES turned white to grey and the candy colours to mud
 
             var bloom = profile.Add<Bloom>(true);
             bloom.threshold.Override(0.92f);
@@ -583,9 +671,9 @@ namespace DominoRush.Core.Boot
             bloom.active = !lowEndPhone; // bloom is the most expensive effect here; phones under 4 GB skip it
 
             var color = profile.Add<ColorAdjustments>(true);
-            color.postExposure.Override(RealisticLook ? 0.05f : 0f); // ACES darkens mid-tones
-            color.contrast.Override(10f);
-            color.saturation.Override(RealisticLook ? -4f : 5f);
+            color.postExposure.Override(0.32f); // whites stay white after the tonemapper
+            color.contrast.Override(8f);
+            color.saturation.Override(6f);
 
             var vignette = profile.Add<Vignette>(true);
             vignette.intensity.Override(0.22f);
@@ -659,7 +747,7 @@ namespace DominoRush.Core.Boot
             RefreshWorld();
             SaveNow();
             UpdateFtueStage();
-            if (Ftue.IsCoreLoopComplete && !ShowInviteTeaser && !Session.FtueFinished)
+            if (Session.FtueProgress() >= 5 && !ShowInviteTeaser && !Session.FtueFinished)
             {
                 ShowInviteTeaser = true;
             }
@@ -679,7 +767,12 @@ namespace DominoRush.Core.Boot
             }
 
             Ftue.Mark("first_upgrade", Time.time);
-            if (Rig != null) Rig.SetShot(CameraShot.Upgrade);
+            if (Rig != null && World != null && result.landmarkIndex >= 0 && result.landmarkIndex < World.landmarks.Count)
+            {
+                Rig.LookAtLandmark(World.landmarks[result.landmarkIndex].root.transform.position);
+                Rig.SetShot(CameraShot.Upgrade);
+            }
+
             var upgradeVfx = Director != null ? Director.GetComponent<VfxDirector>() : null;
             if (upgradeVfx != null && World != null && result.landmarkIndex >= 0 && result.landmarkIndex < World.landmarks.Count)
             {
@@ -696,7 +789,7 @@ namespace DominoRush.Core.Boot
                 AudioDirector.PlayBuildTap();
                 AudioDirector.PlayUpgrade();
                 AudioDirector.Haptic(HapticStrength.Light);
-                SetBanner("Repaired " + landmarkName + "! +" + Config.incoming.rebuildRewardCoins + " coins");
+                SetBanner("Repaired " + landmarkName + "! " + Config.incoming.rebuildRewardCoins + " coins back");
             }
             else if (result.worldCompleted)
             {
@@ -708,18 +801,18 @@ namespace DominoRush.Core.Boot
                 Session.AdvanceWorldIfComplete();
                 if (Session.Kingdom.WorldId != worldBefore)
                 {
-                    SetBanner(completedWorldName + " complete! " + Session.Kingdom.WorldName + " unlocked!");
+                    SetBanner(completedWorldName + " complete! +" + Config.worldRewards.worldGems + " gems. " + Session.Kingdom.WorldName + " unlocked!");
                 }
                 else
                 {
-                    SetBanner(completedWorldName + " complete! More worlds are coming soon.");
+                    SetBanner("All " + Config.worlds.Length + " worlds are complete! Your kingdom is whole again.");
                 }
             }
             else if (result.landmarkCompleted)
             {
                 AudioDirector.PlayJackpot();
                 AudioDirector.Haptic(HapticStrength.Medium);
-                SetBanner(landmarkName + " is finished!");
+                SetBanner(landmarkName + " is finished! +" + Config.worldRewards.landmarkGems + " gems");
             }
             else
             {
@@ -731,8 +824,34 @@ namespace DominoRush.Core.Boot
 
             RefreshWorld();
             StartCoroutine(PopLandmark(result.landmarkIndex));
+            if (returnHome != null) StopCoroutine(returnHome);
+            returnHome = StartCoroutine(ReturnHome(result.worldCompleted ? 3.5f : 1.8f));
             SaveNow();
             UpdateFtueStage();
+        }
+
+        private float lastActive;
+        private Coroutine returnHome;
+
+        private IEnumerator ReturnHome(float seconds)
+        {
+            yield return new WaitForSeconds(seconds);
+            if (!Busy && Rig != null && (BuildMode == null || !BuildMode.Active)) Rig.SetShot(CameraShot.Home);
+        }
+
+        // What the player bought is worn in every world.
+        public void ApplyCosmetics()
+        {
+            if (World == null || Session == null) return;
+            GreyboxWorldBuilder.SetRoccoOutfit(World, Session.Shop.IsOwned("rocco-skin") ? "astro" : GreyboxWorldBuilder.OutfitForWorld(World.themeWorldIndex));
+            GreyboxWorldBuilder.SetGoldenDominoes(World, Session.Shop.IsOwned("golden-dominoes"));
+        }
+
+        // Attacks found on return are shown once: the board and the save follow first.
+        public void ShowAttackDamage()
+        {
+            RefreshWorld();
+            SaveNow();
         }
 
         public void RequestIncomingWreck()
@@ -740,11 +859,12 @@ namespace DominoRush.Core.Boot
             if (Busy || Session == null) return;
             var result = Session.SimulateIncomingWreck();
             RefreshWorld();
-            if (result.blocked)
+            if (!result.ok) SetBanner("Nothing is built yet, so there is nothing to attack.");
+            else if (result.blocked)
             {
                 AudioDirector.PlayShield();
                 AudioDirector.Haptic(HapticStrength.Light);
-                SetBanner("Your shield blocked a wreck! Raid them back for a bonus.");
+                SetBanner("Your shield blocked an attack! +" + result.coins + " coins");
             }
             else if (result.ok && result.landmarkIndex >= 0)
             {
@@ -773,8 +893,8 @@ namespace DominoRush.Core.Boot
                 AudioDirector.PlayRaid();
                 AudioDirector.PlayCoin();
                 AudioDirector.Haptic(HapticStrength.Medium);
-                SetBanner((stokeBonusBp >= 0 ? DominoRush.Features.Raid.StokeMath.Grade(stokeBonusBp) + " timing! " : "Raid won! ") + "+" + launch.stolen + " coins"
-                    + (launch.revenge ? ", with " + launch.bonusCoins + " for revenge" : string.Empty));
+                SetBanner((stokeBonusBp >= 0 ? (stokeBonusBp == 0 ? "Off the mark! " : DominoRush.Features.Raid.StokeMath.Grade(stokeBonusBp) + "! ") : "Raid won! ") + "+" + launch.stolen + " coins"
+                    + (launch.revenge ? ", with revenge bonus" : launch.shieldBroken ? ". Their shield took half" : string.Empty));
             }
             else if (Session.PendingTokenKind == "wreck")
             {
@@ -788,7 +908,7 @@ namespace DominoRush.Core.Boot
 
                 AudioDirector.PlayWreck();
                 AudioDirector.Haptic(HapticStrength.Medium);
-                SetBanner(wreck.shieldBroken ? "Wreck won! Their shield is broken." : "Wreck won! Their landmark is damaged.");
+                SetBanner((wreck.shieldBroken ? "Their shield is broken! +" : "Their landmark is down! +") + wreck.coins + " coins");
             }
 
             PromptKind = null;
@@ -838,7 +958,7 @@ namespace DominoRush.Core.Boot
 
             if (SaveStore != null && File.Exists(SaveStore.FilePath))
             {
-                try { File.Delete(SaveStore.FilePath); } catch { }
+                try { File.Delete(SaveStore.FilePath); File.Delete(SaveStore.BackupPath); } catch { }
             }
 
             if (SaveStore == null) SetPersistenceEnabled(true);
@@ -861,13 +981,14 @@ namespace DominoRush.Core.Boot
             Session.ApplyDailyGrants();
             RefreshWorld();
             SaveNow();
-            SetBanner("Daily cycle applied: +" + (Config.daily.questsEventsCoins + Config.daily.giftsCoins + Config.daily.adsCoins) + " coins, Sparring vaults accrued, pushes refilled.");
+            SetBanner("One day passed: rival vaults grew and pushes are full.");
         }
 
         // Phones kill backgrounded apps without warning, so progress is written when the app leaves the screen.
         private void OnApplicationPause(bool paused)
         {
             if (paused) SaveNow();
+            else if (Session != null && AudioDirector != null && !Busy) GrantDailyGift(); // back after midnight without a restart
         }
 
         private void OnApplicationQuit()
@@ -953,8 +1074,15 @@ namespace DominoRush.Core.Boot
                 return;
             }
 
-            var stageIndex = Mathf.Clamp(progress, 0, Config.ftue.stages.Length - 1);
-            if (Session.HasPendingToken && progress == 2) stageIndex = 2;
+            // A tip explains what the player has just seen, never what may come later. The raid explains itself in its own
+            // window, and the shield in the closing dialog, so two tips are left: the first coins and the first relic.
+            if (progress != 1 && progress != 4)
+            {
+                ShowFtueOverlay = false;
+                return;
+            }
+
+            var stageIndex = Mathf.Min(progress == 1 ? 1 : 3, Config.ftue.stages.Length - 1);
             var stage = Config.ftue.stages[stageIndex];
             if (stage == null) return;
             if (FtueStageKey != stage.key)
@@ -962,16 +1090,18 @@ namespace DominoRush.Core.Boot
                 FtueStageKey = stage.key;
                 FtueStageTitle = stage.title;
                 FtueStageBubble = stage.bubble;
-                if (progress > 0 && stage.key != ftueAcknowledgedStage) ShowFtueOverlay = true;
+                if (stage.key != ftueAcknowledgedStage) ShowFtueOverlay = true;
             }
         }
 
         private void RefreshWorld()
         {
             if (World == null || Session == null) return;
+            if (worldSky == null) ApplyAtmosphere(World.themeWorldIndex);
             if (World.themeWorldIndex != Session.Kingdom.WorldIndex)
             {
                 GreyboxWorldBuilder.ApplyWorldTheme(World, Config, Session.Kingdom.WorldIndex);
+                ApplyAtmosphere(World.themeWorldIndex);
             }
 
             for (var i = 0; i < World.landmarks.Count && i < Session.Kingdom.Landmarks.Count; i++)
@@ -981,6 +1111,7 @@ namespace DominoRush.Core.Boot
             }
 
             if (World.playerShieldRing != null) World.playerShieldRing.SetActive(Session.Shields > 0);
+            ApplyCosmetics();
         }
 
         private void ShowWorldBeacon()
@@ -1080,6 +1211,9 @@ namespace DominoRush.Core.Boot
         private void Update()
         {
             if (World == null) return;
+            // A player reading a menu or looking around needs fewer frames: half rate saves battery.
+            if (Busy || Input.touchCount > 0 || Input.anyKey || (BuildMode != null && BuildMode.Active)) lastActive = Time.unscaledTime;
+            UnityEngine.Rendering.OnDemandRendering.renderFrameInterval = Time.unscaledTime - lastActive > 10f ? 2 : 1;
             var dt = Time.deltaTime;
             var spin = dt * 40f;
             for (var i = 0; i < World.landmarks.Count; i++)

@@ -10,7 +10,7 @@ from scipy import ndimage
 
 EDGE = os.environ.get("DOMINORUSH_EDGE", r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe")
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Assets", "Resources", "UiIcons")
-SIZE, COLS = 192, 8
+SIZE, COLS = 256, 8
 defs, seq = [], [0]
 
 GOLD, GOLDL = ("#FFD84D", "#FFA70F"), "#C96A00"

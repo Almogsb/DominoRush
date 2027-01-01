@@ -14,8 +14,6 @@ import {
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repo = path.resolve(here, '..', '..');
 const configPath = path.join(repo, 'config', 'g0', 'tumble-config.v2.json');
-const resourcesPath = path.join(repo, 'unity', 'DominoRushTumble', 'Assets', 'Resources', 'tumble-config.v2.json');
-const streamingPath = path.join(repo, 'unity', 'DominoRushTumble', 'Assets', 'StreamingAssets', 'tumble-config.v2.json');
 
 function baseConfig() {
   return loadConfig(configPath);
@@ -25,7 +23,7 @@ function clone(value) {
   return JSON.parse(JSON.stringify(value));
 }
 
-test('v2 config is valid, has six worlds, charged weights and Unity copies are byte-identical', () => {
+test('v2 config is valid, has six worlds, and charged weights', () => {
   const config = baseConfig();
   assert.deepEqual(validateConfig(config), []);
   assert.equal(config.schemaVersion, 2);
@@ -45,9 +43,6 @@ test('v2 config is valid, has six worlds, charged weights and Unity copies are b
   assert.equal(config.raid.targetChoiceCount, 3);
   assert.equal(config.pass.tiers, 30);
   assert.equal(config.ads.interstitials, false);
-  const raw = JSON.stringify(config);
-  assert.equal(JSON.stringify(loadConfig(resourcesPath)), raw, 'Resources copy matches config/g0');
-  assert.equal(JSON.stringify(loadConfig(streamingPath)), raw, 'StreamingAssets copy matches config/g0');
 });
 
 test('v2 validation rejects broken charged weights, worlds, charge, pass and interstitial ads', () => {

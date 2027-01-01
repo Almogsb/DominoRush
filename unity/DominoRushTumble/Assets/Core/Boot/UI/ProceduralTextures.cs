@@ -5,6 +5,9 @@ namespace DominoRush.Core.UI
 {
     public static class ProceduralTextures
     {
+        // Corners are drawn at twice the layout size, so they stay round on 1440 and 4K screens.
+        private const int Density = 2;
+
         private static readonly Dictionary<string, Sprite> Cache = new Dictionary<string, Sprite>();
 
         private static readonly Vector2[] GemPoints =
@@ -59,6 +62,9 @@ namespace DominoRush.Core.UI
             var key = "rr:" + radius + ":" + width + ":" + height;
             Sprite cached;
             if (Cache.TryGetValue(key, out cached) && cached != null) return cached;
+            width *= Density;
+            height *= Density;
+            radius *= Density;
             var texture = new Texture2D(width, height, TextureFormat.RGBA32, false);
             var pixels = new Color[width * height];
             var r = Mathf.Min(radius, Mathf.Min(width, height) / 2);
@@ -76,7 +82,7 @@ namespace DominoRush.Core.UI
             texture.wrapMode = TextureWrapMode.Clamp;
             texture.filterMode = FilterMode.Bilinear;
             var slice = Mathf.Min(r, Mathf.Min(width, height) / 2);
-            var sprite = Sprite.Create(texture, new Rect(0, 0, width, height), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, new Vector4(slice, slice, slice, slice));
+            var sprite = Sprite.Create(texture, new Rect(0, 0, width, height), new Vector2(0.5f, 0.5f), 100f * Density, 0, SpriteMeshType.FullRect, new Vector4(slice, slice, slice, slice));
             Cache[key] = sprite;
             return sprite;
         }
@@ -115,6 +121,10 @@ namespace DominoRush.Core.UI
             var key = "rrs:" + radius + ":" + b + ":" + width + ":" + height;
             Sprite cached;
             if (Cache.TryGetValue(key, out cached) && cached != null) return cached;
+            width *= Density;
+            height *= Density;
+            radius *= Density;
+            b *= Density;
             var texture = new Texture2D(width, height, TextureFormat.RGBA32, false);
             var pixels = new Color[width * height];
             var r = Mathf.Min(radius, Mathf.Min(width, height) / 2);
@@ -137,7 +147,7 @@ namespace DominoRush.Core.UI
             texture.wrapMode = TextureWrapMode.Clamp;
             texture.filterMode = FilterMode.Bilinear;
             var slice = Mathf.Min(r, Mathf.Min(width, height) / 2);
-            var sprite = Sprite.Create(texture, new Rect(0, 0, width, height), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, new Vector4(slice, slice, slice, slice));
+            var sprite = Sprite.Create(texture, new Rect(0, 0, width, height), new Vector2(0.5f, 0.5f), 100f * Density, 0, SpriteMeshType.FullRect, new Vector4(slice, slice, slice, slice));
             Cache[key] = sprite;
             return sprite;
         }
@@ -147,6 +157,9 @@ namespace DominoRush.Core.UI
             var key = "rrh:" + radius + ":" + width + ":" + height;
             Sprite cached;
             if (Cache.TryGetValue(key, out cached) && cached != null) return cached;
+            width *= Density;
+            height *= Density;
+            radius *= Density;
             var texture = new Texture2D(width, height, TextureFormat.RGBA32, false);
             var pixels = new Color[width * height];
             var r = Mathf.Min(radius, Mathf.Min(width, height) / 2);
@@ -165,7 +178,7 @@ namespace DominoRush.Core.UI
             texture.Apply();
             texture.wrapMode = TextureWrapMode.Clamp;
             var slice = Mathf.Min(r, Mathf.Min(width, height) / 2);
-            var sprite = Sprite.Create(texture, new Rect(0, 0, width, height), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, new Vector4(slice, slice, slice, slice));
+            var sprite = Sprite.Create(texture, new Rect(0, 0, width, height), new Vector2(0.5f, 0.5f), 100f * Density, 0, SpriteMeshType.FullRect, new Vector4(slice, slice, slice, slice));
             Cache[key] = sprite;
             return sprite;
         }
@@ -175,6 +188,9 @@ namespace DominoRush.Core.UI
             var key = "rrd:" + radius + ":" + width + ":" + height;
             Sprite cached;
             if (Cache.TryGetValue(key, out cached) && cached != null) return cached;
+            width *= Density;
+            height *= Density;
+            radius *= Density;
             var texture = new Texture2D(width, height, TextureFormat.RGBA32, false);
             var pixels = new Color[width * height];
             var r = Mathf.Min(radius, Mathf.Min(width, height) / 2);
@@ -193,7 +209,7 @@ namespace DominoRush.Core.UI
             texture.Apply();
             texture.wrapMode = TextureWrapMode.Clamp;
             var slice = Mathf.Min(r, Mathf.Min(width, height) / 2);
-            var sprite = Sprite.Create(texture, new Rect(0, 0, width, height), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, new Vector4(slice, slice, slice, slice));
+            var sprite = Sprite.Create(texture, new Rect(0, 0, width, height), new Vector2(0.5f, 0.5f), 100f * Density, 0, SpriteMeshType.FullRect, new Vector4(slice, slice, slice, slice));
             Cache[key] = sprite;
             return sprite;
         }
@@ -254,8 +270,8 @@ namespace DominoRush.Core.UI
         {
             Sprite cached;
             if (Cache.TryGetValue("circle", out cached) && cached != null) return cached;
-            const int size = 64;
-            var texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            const int size = 160;
+            var texture = new Texture2D(size, size, TextureFormat.RGBA32, true);
             var pixels = new Color[size * size];
             var center = (size - 1) * 0.5f;
             for (var y = 0; y < size; y++)
@@ -271,7 +287,7 @@ namespace DominoRush.Core.UI
             }
 
             texture.SetPixels(pixels);
-            texture.Apply();
+            texture.Apply(true, true);
             var sprite = Sprite.Create(texture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f);
             Cache["circle"] = sprite;
             return sprite;

@@ -216,7 +216,8 @@ $testNotes = @(
     "Content: six worlds / sixty levels (R2-01) with authored three-star solutions.",
     "Unity client, 3D art and the build/topple parity harness remain."
 )
-$sourcePayload = (Get-Content -LiteralPath $RoadmapPath -Raw) + "`n" + $specCount + '/' + $browserCount + '/' + $configVersion + '/' + $projectState.overall
+# Git may check the file out with either line ending; the hash must not depend on it.
+$sourcePayload = ((Get-Content -LiteralPath $RoadmapPath -Raw) -replace "`r`n", "`n") + "`n" + $specCount + '/' + $browserCount + '/' + $configVersion + '/' + $projectState.overall
 $sourceHash = Get-Hash $sourcePayload
 
 $status = [ordered]@{

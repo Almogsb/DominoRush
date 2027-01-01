@@ -1,13 +1,13 @@
-# Domino Rush: Tumble Kingdoms — UI/UX design system (v4.1 "Black Domino")
+# Domino Rush: Tumble Kingdoms — UI/UX design system (v4.3 "Royal Blue")
 
-Date: 2026-12-31
+Date: 2027-01-01
 Supersedes: v3 "Royal Storybook" (2026-12-28). Source of truth: `unity/DominoRushTumble/Assets/Core/Boot/UI/` (`UiTheme.cs` tokens, `UiFactory.cs` components, `UiMotion.cs` motion, `GameUiController.cs` HUD and dialogs, `GameUiController.Sheets.cs` sheets, `HudFx.cs` reward effects) and `Assets/Core/Boot/BuildModeController.cs`.
 
 ## 1. Direction
-- **A domino is the interface.** Near-black tiles with a fine lit rim, white text, round pips for progress, and buttons that are thick tiles which compress when pressed.
-- **One loud colour per screen.** Coral means "do this now" (PUSH, TOPPLE, Claim). White means "selected". Everything else is graphite or quiet.
+- **A domino is the interface.** Deep blue tiles with a fine lit rim, white text, round pips for progress, and buttons that are thick tiles which compress when pressed.
+- **The golden domino starts a topple.** PUSH and TOPPLE are yellow dominoes lying on their side (`ButtonGo`); nothing else looks like that. Green is every other action (Claim, Collect, Next level). Red is never a button, only a count badge. White means "selected". Everything else is blue.
 - **The world supplies the colour.** Chrome stays calm so the 3D board is the brightest thing on screen; each sheet has one vivid hero tile in its own accent.
-- **Gold means coins or stars.** It is not used as decoration.
+- **Yellow otherwise means coins, stars or "you can afford this".** It is not used as decoration.
 - **Plain words.** No "300c", "Sparring segment" or "committed" in player text. Simulated systems still say so (Shop: "nothing here costs real money"; Rivals: "not real players").
 
 ## 2. Layout
@@ -20,16 +20,18 @@ Supersedes: v3 "Royal Storybook" (2026-12-28). Source of truth: `unity/DominoRus
 ## 3. Tokens (`UiTheme`)
 | Role | Normal | High contrast |
 |---|---|---|
-| Sheet (`Panel`) | Ebony `#0A0A0F` | black |
-| Card | Tile `#17171F`, hairline Rim `#2D2D3A` | dark grey, grey outline |
-| Small tile on a card | Inset `#22222D` | dark grey |
-| Text / Muted | White / Fog `#A9A8BD` | white / light grey |
-| Primary action | Coral `#F5421F`, white text | yellow, black text |
-| Secondary action | Graphite `#343444` | dark grey with yellow outline |
-| `Selected` | White, Ink `#12121A` text | solid yellow |
-| Quiet action, tracks | Well `#2B2B38`, lip `#3D3D4E` | dark grey |
+| Sheet (`Panel`) | Navy `#111D5E` | black |
+| Card | Tile `#1B2C80`, hairline Rim `#3248B0` | dark grey, grey outline |
+| Small tile on a card | Inset `#263A9A` | dark grey |
+| Text / Muted | White / Fog `#B9C6FF` | white / light grey |
+| PUSH, TOPPLE (`ButtonGo`) | Sun `#FFC21F`, Ink text | yellow, black text |
+| Primary action | Leaf `#18A349`, white text | yellow, black text |
+| Secondary action | Cobalt `#344EBB` | dark grey with yellow outline |
+| `Selected` | White, Ink `#101A4A` text | solid yellow |
+| Quiet action | Well `#2F46AE`, lip `#4C69DE` | dark grey |
+| Progress tracks | Navy, so mint and gold fills stand out | grey |
 | Accents | Gold `#FFB81F`, Violet `#6A3DF0`, Mint `#0A8F66`, Blue `#2468F2`, Pink `#DB2A7A`; `Tint` for plates, `OnTint` for text on them | icons only |
-| Backdrop | black at 66% | at 92% |
+| Backdrop | navy at 68% | at 92% |
 
 Type is Poppins SemiBold and Medium on TextMeshPro, with Lilita One and Sniglet as fallbacks. Sizes: Display 56, Title 42, Heading 34, Body 30, Caption 27, Tiny 25, multiplied by the text-size setting (`UiTheme.Font`).
 
@@ -38,8 +40,8 @@ Type is Poppins SemiBold and Medium on TextMeshPro, with Lilita One and Sniglet 
 |---|---|
 | `Sheet` | The only full-height frame: icon, title, subtitle, close, scrolling content. Used by every game sheet, Build level select and the stone guide |
 | `Dialog` | The only centred or docked dialog frame |
-| `HeroSurface` / `Card` / `Panel` | One hero tile per sheet, near-black cards, black base |
-| `ButtonPrimary` / `ButtonDark` / `ButtonQuiet` / `IconButton` | Tile buttons; `SetButtonInteractable` gives the one disabled look |
+| `HeroSurface` / `Card` / `Panel` | One hero tile per sheet, blue cards, navy base |
+| `ButtonGo` / `ButtonPrimary` / `ButtonDark` / `ButtonQuiet` / `IconButton` | Tile buttons; `SetButtonInteractable` gives the one disabled look |
 | `IconPlate`, `Pill`, `CountBadge`, `ProgressBar`, `Switch` | Shared small parts |
 | `IconSprite` | 74 icons in `Resources/UiIcons`, drawn by `Tools~/make_ui_icons.py`; no third-party art |
 
@@ -68,7 +70,11 @@ A postponed rival choice can be reopened from Rocco's hint or the Rivals sheet.
 - **Toon shader v3:** `DominoRush/ToonDiorama` adds `_SpecColor`, `_SpecPower`, `_SpecStrength` gloss (mapped from material metallic/smoothness: metals up to 1.4, smooth non-metals up to ~0.55) plus the existing 3-band ramp, warm shadow tint, rim light and emission. Gold, candy, water and shield discs now pick up specular highlights.
 - **Sky v3:** `DominoRush/SkyGradient` adds a drifting 4-octave fbm cloud layer (`_CloudColor`, `_CloudCoverage`, `_CloudSoftness`, `_CloudScale`, `_CloudSpeed`) that fades at the horizon and picks up sun glow.
 - **Blob contact shadows:** `DominoRush/BlobShadow` transparent radial-falloff quads under Rocco, all six landmarks, and every Sparring rival give soft contact shadows on top of the directional shadow pass.
-- **Post-processing (`GreyboxGame.SetupPostProcessing`, desktop only):** runtime global `Volume` with Neutral tonemapping, Bloom (threshold 1.18, intensity 0.22, scatter 0.60, warm tint), Color Adjustments (exposure -0.12, contrast +5, saturation -8), Vignette (0.24, plum). Enables HDR + SMAA (medium) on Windows/macOS/Linux players and editor; skipped on mobile targets (Mobile RP asset unchanged). Requires `Unity.RenderPipelines.Core.Runtime` / `Universal.Runtime` references in `DominoRush.Core.Boot.asmdef` and in the compile-check project.
+- **Post-processing:** the values live in `GreyboxGame.SetupPostProcessing`. Neutral tonemapping, because ACES turned white to grey and the candy colours to mud.
+- **Shapes (`ShapeMeshes`):** every box and cylinder has cut, smoothly lit edges; crystals are faceted. Each world floor has its own drawn pattern (`_Pattern` in the toon shader), so it stays sharp at any size.
+- **Course stones:** smooth, minimal slabs. They stand blank; each turns up its sign as it falls (`SignedStone` in the toon shader, one distance field texture, sharp at 4K). Small stones are ivory with the sign in the element colour; the big stone that ends each run is gold while hidden, then takes the colour itself. The signs are original art, drawn by `Tools~/make_element_signs.py`. Golden Dominoes turns the ivory to gold.
+- **Element combo:** while the line falls, a track with four circles replaces PUSH. A circle shows "?" until the wave enters its part of the line. Tap on touch down as the light crosses it. Each element has its own trail (grit, gusts, tongues, ripples).
+- **Sharpness:** UI corners are drawn at twice the layout size and icons at 256 px. On phones the 3D picture is at most 1080 wide, or 1440 with 7 GB of memory or more; menus are always full size.
 - **Six worlds:** Sunny Valley, Candy Harbor, Crystal Cavern, Sky Garden, Toy Factory, Moon Festival (palettes, themed landmarks, Rocco outfits, ambient clouds/butterflies/floaters/smoke, spinners).
 
 ## 8. VFX and audio (v3 additions)

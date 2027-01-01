@@ -38,14 +38,14 @@ namespace DominoRush.Tests.EditMode
         public void ConfigLoadsFromResourcesAndValidates()
         {
             Assert.IsNotNull(config);
-            Assert.AreEqual("g0-tumble-v2", config.configVersion);
+            Assert.AreEqual("g0-tumble-v3", config.configVersion);
             CollectionAssert.IsEmpty(TumbleConfigValidator.Validate(config));
             Assert.AreEqual(3, config.lanes.Length);
             Assert.AreEqual(6, config.worlds[0].landmarks.Length);
             Assert.AreEqual(6, config.worlds.Length);
             Assert.AreEqual(6, config.worlds[5].landmarks.Length);
             Assert.AreEqual(6, config.worlds[1].landmarks.Length);
-            Assert.AreEqual(5, config.pushes.capacity);
+            Assert.AreEqual(10, config.pushes.capacity);
             Assert.AreEqual(2, config.shields.cap);
             Assert.AreEqual(5, config.charge.max);
             Assert.AreEqual(3, config.raid.targetChoiceCount);
@@ -58,9 +58,9 @@ namespace DominoRush.Tests.EditMode
         public void UnityResourcesCopyMatchesRepoConfig()
         {
             var repoRoot = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", ".."));
-            var repoConfig = Path.Combine(repoRoot, "config", "g0", "tumble-config.v2.json");
-            var resourcesConfig = Path.Combine(Application.dataPath, "Resources", "tumble-config.v2.json");
-            var streamingConfig = Path.Combine(Application.dataPath, "StreamingAssets", "tumble-config.v2.json");
+            var repoConfig = Path.Combine(repoRoot, "config", "g0", "tumble-config.v3.json");
+            var resourcesConfig = Path.Combine(Application.dataPath, "Resources", "tumble-config.v3.json");
+            var streamingConfig = Path.Combine(Application.dataPath, "StreamingAssets", "tumble-config.v3.json");
             Assert.AreEqual(File.ReadAllText(repoConfig), File.ReadAllText(streamingConfig));
             Assert.IsTrue(File.Exists(repoConfig), "repo config missing at " + repoConfig);
             Assert.AreEqual(File.ReadAllText(repoConfig), File.ReadAllText(resourcesConfig));
@@ -87,8 +87,8 @@ namespace DominoRush.Tests.EditMode
                 }
             }
 
-            CollectionAssert.AreEqual(new[] { "coinsMedium", "coinsMedium", "raid", "relic", "shield" }, outcomes);
-            Assert.AreEqual(2, upgradePush);
+            CollectionAssert.AreEqual(new[] { "coinsLarge", "coinsMedium", "raid", "relic", "shield" }, outcomes);
+            Assert.AreEqual(1, upgradePush);
             Assert.AreEqual(3, session.FirstRaidPush);
             Assert.AreEqual(4, session.FirstRelicPush);
             Assert.AreEqual(5, session.FirstShieldPush);
@@ -126,6 +126,7 @@ namespace DominoRush.Tests.EditMode
         {
             var session = new PrototypeSession(config, 9u);
             session.Push(LaneIds.Fortune);
+            Assert.IsTrue(session.TryUpgradeLandmark(0).ok, "the first push pays for a landmark");
             session.Push(LaneIds.Fortune);
             var raid = session.Push(LaneIds.Fortune);
             Assert.AreEqual(TumbleOutcomes.Raid, raid.outcome);
@@ -179,7 +180,7 @@ namespace DominoRush.Tests.EditMode
                         wreckShieldBroken = true,
                     },
                 };
-                var timeline = TumbleTimelineBuilder.Build(config, LaneIds.Fortune, result, new SeededRng(7u));
+                var timeline = TumbleTimelineBuilder.Build(config, LaneIds.Fortune, result);
                 Assert.GreaterOrEqual(timeline.Length, 3);
                 Assert.AreEqual("lineup", timeline[0].kind);
                 Assert.AreEqual("settled", timeline[timeline.Length - 1].kind);
@@ -233,9 +234,6 @@ namespace DominoRush.Tests.EditMode
                     session.Tick();
                     session.TryDailyGift();
                     session.ClaimStreak();
-                    session.WatchAd("ad-coins");
-                    session.WatchAd("ad-push");
-                    session.WatchAd("ad-quest-double");
                     var pushesToday = 0;
                     var dayCap = config.sessions.perDay * config.sessions.pushesPerSession + config.pushes.ftuePushes + 8;
                     for (var s = 0; s < config.sessions.perDay; s++)
@@ -250,7 +248,8 @@ namespace DominoRush.Tests.EditMode
                             var upgraded = false;
                             while (true)
                             {
-                                var index = session.Kingdom.CheapestAffordableIndex(session.Coins);
+                                var broken = session.Kingdom.Landmarks.FindIndex(l => l.damaged);
+                                var index = broken >= 0 && session.Coins >= config.incoming.repairCoins ? broken : session.Kingdom.CheapestAffordableIndex(session.Coins);
                                 if (index < 0) break;
                                 var upgrade = session.TryUpgradeLandmark(index);
                                 if (!upgrade.ok) break;
@@ -289,13 +288,10 @@ namespace DominoRush.Tests.EditMode
 
                     for (var tier = 1; tier <= session.Pass.Tier; tier++) session.ClaimPassTier(tier, false);
                     session.ClaimLeagueReward();
-                    session.RequestGuildCard();
-                    session.GiftGuildCoins();
-                    session.Raids.AccrueDaily(config, session.Rng);
+                    if (day < 10) session.RecordBuildResult("sv-" + (day + 1).ToString("00"), 2, false);
                 }
 
                 if (completeDay >= 0) completedDays.Add(completeDay);
-                if (firstUpgradePush > 0 && firstUpgradePush <= 2) { }
                 if (session.MaxShieldsHeld > maxShields) maxShields = session.MaxShieldsHeld;
                 if (session.MaxRaidSteal > maxSteal) maxSteal = session.MaxRaidSteal;
                 if (session.MinCoinsBalance < minCoins) minCoins = session.MinCoinsBalance;

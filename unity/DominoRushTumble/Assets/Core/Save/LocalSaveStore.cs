@@ -18,6 +18,7 @@ namespace DominoRush.Core.Save
     {
         public readonly string DirectoryPath;
         public readonly string FilePath;
+        public string BackupPath => FilePath + ".bak";
         private string saveBlock; // why the file on disk must not be overwritten
 
         public LocalSaveStore(string directoryPath, string fileName = "profile.json")
@@ -78,6 +79,13 @@ namespace DominoRush.Core.Save
             else
             {
                 Quarantine(".corrupt");
+                if (TryLoadBackup(out decoded))
+                {
+                    result.data = decoded;
+                    result.corrupt = true;
+                    result.warning = "Save file was rejected (" + error2 + "); the previous save was restored.";
+                    return result;
+                }
             }
 
             result.data = new SaveData();
@@ -97,8 +105,22 @@ namespace DominoRush.Core.Save
             var tempPath = FilePath + ".tmp";
             File.WriteAllText(tempPath, text, new UTF8Encoding(false));
             // Replace swaps the files in one step, so a kill mid-save never leaves the player without a profile.
-            if (File.Exists(FilePath)) File.Replace(tempPath, FilePath, null);
+            if (File.Exists(FilePath)) File.Replace(tempPath, FilePath, BackupPath);
             else File.Move(tempPath, FilePath);
+        }
+
+        private bool TryLoadBackup(out SaveData data)
+        {
+            data = null;
+            try
+            {
+                string error;
+                return File.Exists(BackupPath) && SaveCodec.TryDecode(File.ReadAllText(BackupPath, Encoding.UTF8), out data, out error);
+            }
+            catch (Exception)
+            {
+                return false;
+            }
         }
 
         private void Quarantine(string suffix)

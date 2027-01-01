@@ -108,6 +108,7 @@ namespace DominoRush.Core.Audio
                 return;
             }
 
+            if (loops != null && loops.IsCompleted) FinishLoops();
             if (cachedEnabled != AccessibilitySettings.AudioEnabled ||
                 !Mathf.Approximately(cachedMaster, AccessibilitySettings.MasterVolume) ||
                 !Mathf.Approximately(cachedMusic, AccessibilitySettings.MusicVolume) ||
@@ -295,6 +296,14 @@ namespace DominoRush.Core.Audio
             float pan = (coinStreak & 1) == 0 ? -0.08f : 0.08f;
             PlaySfx("coin_tick", 0.58f, pitch, pan);
         }
+
+        // Four rising notes: the scale tells the player how far the combo is.
+        public void PlayComboNote(int beat, bool perfect)
+        {
+            PlaySfx("charge_ready", perfect ? 0.6f : 0.4f, Mathf.Pow(2f, ComboScale[beat] / 12f), 0f);
+        }
+
+        private static readonly int[] ComboScale = { 0, 4, 7, 12 };
 
         public void PlayCard()
         {
@@ -634,10 +643,27 @@ namespace DominoRush.Core.Audio
             MakeClip("ui_redeem", BuildUiRedeem());
             MakeClip("charge_ready", BuildChargeReady());
             MakeClip("stinger", BuildStinger(), false);
-            MakeClip("music_tension", BuildTensionLoop(), true);
-            MakeClip("ambient_birds", BuildAmbientBirds(), true);
-            MakeClip("ambient_water", BuildAmbientWater(), true);
-            MakeClip("kingdom_music", BuildKingdomMusic(), true);
+            // The long loops take seconds to compute on a phone: work them out beside the game, which starts without them.
+            loops = System.Threading.Tasks.Task.Run(() => new[] { BuildTensionLoop(), BuildAmbientBirds(), BuildAmbientWater(), BuildKingdomMusic() });
+        }
+
+        private System.Threading.Tasks.Task<float[][]> loops;
+
+        private void FinishLoops()
+        {
+            var done = loops;
+            loops = null;
+            if (done.IsFaulted)
+            {
+                Debug.LogWarning("Music could not be prepared: " + done.Exception);
+                return;
+            }
+
+            tensionSource.clip = MakeClip("music_tension", done.Result[0], true);
+            ambientBirdsSource.clip = MakeClip("ambient_birds", done.Result[1], true);
+            ambientWaterSource.clip = MakeClip("ambient_water", done.Result[2], true);
+            musicSource.clip = MakeClip("kingdom_music", done.Result[3], true);
+            ApplyLayerState();
         }
 
         private static string ClackMaterialName(int material)

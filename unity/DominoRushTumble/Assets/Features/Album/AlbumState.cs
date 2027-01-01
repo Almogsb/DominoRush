@@ -17,6 +17,7 @@ namespace DominoRush.Features.Album
         public int completedSetId = -1;
         public int dustAfter;
         public int uniqueCards;
+        public int coins;
     }
 
     public sealed class AlbumState
@@ -98,11 +99,13 @@ namespace DominoRush.Features.Album
 
             var pick = -1;
             var granted = false;
+            var coins = 0;
             if (missing.Count == 0)
             {
+                // Every live card is owned, so dust has nothing left to craft: the card pays coins instead.
                 pick = setIndex * cardsPerSet + rng.Range(0, cardsPerSet - 1);
                 Duplicates++;
-                Dust += config.album.duplicateDust;
+                coins = config.album.completeCardCoins;
             }
             else
             {
@@ -179,6 +182,7 @@ namespace DominoRush.Features.Album
                 completedSetId = setCompletedId,
                 dustAfter = Dust,
                 uniqueCards = UniqueCards,
+                coins = coins,
             };
         }
 
@@ -197,7 +201,7 @@ namespace DominoRush.Features.Album
                 for (var i = 0; i < cards.Length && i < mask.Length; i++)
                 {
                     cards[i] = mask[i] == '1';
-                    if (cards[i]) unique++;
+                    if (cards[i] && i < LiveCards) unique++; // older versions could craft cards of hidden sets
                 }
 
                 UniqueCards = unique;
@@ -211,7 +215,7 @@ namespace DominoRush.Features.Album
 
         private int FindFirstMissing()
         {
-            for (var i = 0; i < cards.Length; i++)
+            for (var i = 0; i < LiveCards; i++)
             {
                 if (!cards[i]) return i;
             }

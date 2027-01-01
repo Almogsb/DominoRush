@@ -68,6 +68,7 @@ namespace DominoRush.Core.Boot
             if (AccessibilitySettings.ReducedMotion)
             {
                 blend = targetBlend;
+                run = FirstPersonActive() ? 1f : 0f;
                 Apply();
             }
         }
@@ -79,11 +80,12 @@ namespace DominoRush.Core.Boot
             followTarget = AccessibilitySettings.ReducedMotion ? 0f : Mathf.Clamp(distance * 0.32f, 0f, 3.5f);
         }
 
+        private float run; // 0 = looking over the kingdom, 1 = running beside the falling dominoes
         private float followTarget;
         private float follow;
 
-        // First-person view: the player stands at the start of the domino line at eye height and
-        // runs alongside the falling front. Cinematic shots (raid, upgrade, world complete) keep their own framing.
+        // First-person view: a push drops the player to eye height beside the line to run along with the falling front.
+        // Between pushes the camera stands back, so the kingdom is what the player sees. Cinematic shots (raid, upgrade, world complete) keep their own framing.
         public static bool FirstPerson = true;
         private const float EyeHeight = 1.9f;
         private const float StonesBehind = 3.2f;
@@ -108,7 +110,8 @@ namespace DominoRush.Core.Boot
         private bool FirstPersonActive()
         {
             if (!FirstPerson || course == null || course.Count < 2) return false;
-            return shot == CameraShot.Home || shot == CameraShot.PushIn || shot == CameraShot.BigMoment;
+            // Rise again before the last stones, so the finale plays in full view.
+            return (shot == CameraShot.PushIn || shot == CameraShot.BigMoment) && stoneTarget < course.Count - 18;
         }
 
         // Point on the domino line at a fractional stone index; indices outside the line extrapolate its ends.
@@ -134,13 +137,21 @@ namespace DominoRush.Core.Boot
             shakeTime = duration;
         }
 
+        private Vector3 landmark;
+
+        // The building the Upgrade shot shows.
+        public void LookAtLandmark(Vector3 worldPosition)
+        {
+            landmark = worldPosition;
+        }
+
         private Vector3 ShotPosition()
         {
             switch (shot)
             {
                 case CameraShot.BigMoment: return focusPosition + new Vector3(0f, 1.0f, 1.3f);
                 case CameraShot.Raid: return focusPosition + new Vector3(4.4f, 1.5f, 1.0f);
-                case CameraShot.Upgrade: return focusPosition + new Vector3(-3.6f, 2.0f, -0.8f);
+                case CameraShot.Upgrade: return landmark + new Vector3(-0.25f * landmark.x, 8.2f, -7.2f);
                 case CameraShot.WorldComplete: return homePosition + new Vector3(0f, 2.4f, -2.0f);
                 case CameraShot.PushIn: return focusPosition;
                 default: return homePosition;
@@ -152,7 +163,7 @@ namespace DominoRush.Core.Boot
             switch (shot)
             {
                 case CameraShot.Raid: return Quaternion.LookRotation(focusLookPoint + new Vector3(2.4f, 0.2f, 0f) - positionNow);
-                case CameraShot.Upgrade: return Quaternion.LookRotation(focusLookPoint + new Vector3(-1.4f, 0.2f, 0f) - positionNow);
+                case CameraShot.Upgrade: return Quaternion.LookRotation(landmark + new Vector3(0f, -0.6f, 0f) - positionNow); // a little low: the bottom panel covers the lower third
                 case CameraShot.WorldComplete: return Quaternion.LookRotation(homeLookPoint + new Vector3(0f, 0.5f, 0f) - positionNow);
                 case CameraShot.BigMoment:
                 case CameraShot.PushIn: return Quaternion.LookRotation(focusLookPoint - positionNow);
@@ -160,8 +171,15 @@ namespace DominoRush.Core.Boot
             }
         }
 
+        // Tall phones see less to the sides at the same angle: widen it so both rows of landmarks stay in view.
+        private float HomeFov()
+        {
+            return cam == null ? homeFov : Mathf.Clamp(2f * Mathf.Atan(0.33f / cam.aspect) * Mathf.Rad2Deg, homeFov, 74f);
+        }
+
         private float ShotFov()
         {
+            var homeFov = HomeFov();
             switch (shot)
             {
                 case CameraShot.BigMoment: return homeFov * 1.15f;
@@ -177,6 +195,7 @@ namespace DominoRush.Core.Boot
         {
             var speed = AccessibilitySettings.ReducedMotion ? 30f : 5.5f;
             blend = Mathf.MoveTowards(blend, targetBlend, Time.deltaTime * speed);
+            run = Mathf.MoveTowards(run, FirstPersonActive() ? 1f : 0f, Time.deltaTime * (AccessibilitySettings.ReducedMotion ? 30f : 2.4f));
             follow = Mathf.Lerp(follow, followTarget, 1f - Mathf.Exp(-Time.deltaTime * 3.5f));
             stoneNow = Mathf.Lerp(stoneNow, stoneTarget, 1f - Mathf.Exp(-Time.deltaTime * 4.5f));
             if (shakeTime > 0f) shakeTime = Mathf.Max(0f, shakeTime - Time.unscaledDeltaTime);
@@ -190,18 +209,20 @@ namespace DominoRush.Core.Boot
             var goalRotation = ShotRotation(goalPosition);
             position = Vector3.Lerp(homePosition, goalPosition, blend) + (Vector3.forward * (follow * blend));
             rotation = Quaternion.Slerp(homeRotation, goalRotation, blend);
-            fov = Mathf.Lerp(homeFov, ShotFov(), blend);
-            if (FirstPersonActive())
+            fov = Mathf.Lerp(HomeFov(), ShotFov(), blend);
+            if (run > 0f && course != null && course.Count >= 2)
             {
+                var k = Mathf.SmoothStep(0f, 1f, run);
                 var eye = CoursePoint(stoneNow - StonesBehind);
                 var ahead = CoursePoint(Mathf.Min(stoneNow + StonesAhead, course.Count - 1));
                 // Step off the line a little so the nearest stones do not hide the ones behind them.
                 var along = ahead - eye;
                 along.y = 0f;
                 var side = Vector3.Cross(Vector3.up, along.normalized);
-                position = eye + (Vector3.up * EyeHeight) + (side * 0.9f);
-                rotation = Quaternion.LookRotation(ahead + (Vector3.up * 0.5f) - position);
-                fov = shot == CameraShot.BigMoment ? 74f : 66f;
+                var standing = eye + (Vector3.up * EyeHeight) + (side * 0.9f);
+                position = Vector3.Lerp(position, standing, k);
+                rotation = Quaternion.Slerp(rotation, Quaternion.LookRotation(ahead + (Vector3.up * 0.5f) - standing), k);
+                fov = Mathf.Lerp(fov, shot == CameraShot.BigMoment ? 74f : 66f, k);
             }
 
             cam.transform.position = position;

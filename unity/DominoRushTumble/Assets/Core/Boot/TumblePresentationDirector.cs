@@ -25,7 +25,6 @@ namespace DominoRush.Core.Boot
         private bool[] clackPlayed = new bool[0];
         private float chainStartTime = -1f;
         private int chainStones;
-        private float chainDuration = 1.2f;
         private string chainMaterial = "wood";
         private float cardLife;
         private float cardDuration = 1.1f;
@@ -47,6 +46,56 @@ namespace DominoRush.Core.Boot
         private float elapsed;
         private bool skipRequested;
 
+        private ElementCombo combo;
+        private ElementCombo dealt; // stays after the combo is paid: late stones still need their sign
+
+        // The combo while its beats are running, else null.
+        public ElementCombo ActiveCombo => combo != null && !skipping && chainStartTime >= 0f && ChainTime < TumbleTimelineBuilder.ChainSeconds + 0.1f ? combo : null;
+        public float ChainTime => Time.time - chainStartTime;
+
+        public void TapCombo()
+        {
+            var running = ActiveCombo;
+            var beat = running != null ? running.Tap(ChainTime) : -1;
+            if (beat < 0) return;
+            var perfect = running.Grade(beat) == ComboGrade.Perfect;
+            if (running.Grade(beat) == ComboGrade.Miss) return;
+            if (audioDirector != null)
+            {
+                audioDirector.PlayComboNote(beat, perfect);
+                audioDirector.Haptic(perfect ? HapticStrength.Medium : HapticStrength.Light);
+            }
+
+            if (vfx == null) return;
+            var stone = world.dominoes[((beat + 1) * ElementCombo.StonesPerElement) - 1].pivot.position;
+            vfx.ElementHit(running.Element(beat), stone, perfect);
+            vfx.FloatingText(perfect ? "PERFECT!" : "GOOD", AheadOfCamera(2.2f), perfect ? VfxPools.Gold : VfxPools.White, perfect ? 1.05f : 0.85f);
+            if (perfect && cameraRig != null) cameraRig.Shake(0.05f, 0.16f);
+        }
+
+        // Straight ahead of the camera: the middle of the view is the one place no button covers.
+        private Vector3 AheadOfCamera(float up)
+        {
+            var eye = Camera.main != null ? Camera.main.transform : transform;
+            return eye.position + (eye.forward * 9f) + (eye.up * up);
+        }
+
+        private void PayCombo(VfxDirector fx)
+        {
+            if (combo == null || game == null) return;
+            combo.Expire(float.MaxValue);
+            var coins = game.Session.ClaimCombo(combo);
+            if (coins <= 0 || fx == null) return;
+            int lastBeat;
+            var run = combo.LongestRun(out lastBeat);
+            var plain = run < 2 && !combo.IsHarmony;
+            var name = combo.IsHarmony ? "HARMONY!" : run == 4 ? "FOUR IN A ROW!" : run == 3 ? "TRIPLE!" : run == 2 ? "PAIR!" : "COMBO";
+            fx.FloatingText(name + " +" + coins, AheadOfCamera(0.5f), VfxPools.Gold, plain ? 0.85f : 1.1f);
+            if (plain) return;
+            fx.Celebrate(combo, run, lastBeat);
+            if (audioDirector != null) audioDirector.PlayRedeem(run > 2 || combo.IsHarmony);
+        }
+
         public bool CanSkip => activeRoutine != null && elapsed >= SkipAfterSeconds;
         public float Elapsed => elapsed;
 
@@ -63,6 +112,7 @@ namespace DominoRush.Core.Boot
                 roccoBaseScale = world.rocco.localScale;
             }
 
+            Time.maximumDeltaTime = 0.05f; // a stall slows the falling line instead of skipping past a beat
             if (vfx == null) vfx = GetComponent<VfxDirector>();
             if (vfx == null) vfx = gameObject.AddComponent<VfxDirector>();
             vfx.Initialize(world, rig, owner);
@@ -156,9 +206,10 @@ namespace DominoRush.Core.Boot
                     break;
                 case "chain":
                     chainStartTime = Time.time;
+                    combo = game != null ? game.Session.DealCombo() : null;
+                    dealt = combo;
                     chainStones = Mathf.Min(ev.stones, world != null && world.dominoes != null ? world.dominoes.Count : 0);
                     chainMaterial = ev.material ?? "wood";
-                    chainDuration = ev.duration > 0f ? ev.duration : 1.2f;
                     clackPlayed = new bool[chainStones];
                     roccoHop = 0.35f;
                     roccoHopHeight = 0.35f;
@@ -178,6 +229,8 @@ namespace DominoRush.Core.Boot
                 case "outcome_banner":
                     if (game != null) game.SetBanner((result.charged ? "CHARGED! " : string.Empty) + BannerFor(result));
                     if (fx != null) HandleOutcomeVfx(fx, result);
+                    PayCombo(fx);
+                    combo = null;
                     break;
                 case "big_moment":
                     if (!AccessibilitySettings.ReducedMotion)
@@ -457,12 +510,11 @@ namespace DominoRush.Core.Boot
         {
             if (world == null || chainStones <= 0 || world.dominoes == null) return;
             var reduced = AccessibilitySettings.ReducedMotion;
-            var stepTime = reduced ? 0.04f : 0.12f;
-            var travel = Mathf.Max(0.05f, chainDuration - stepTime);
-            var stagger = travel / chainStones;
+            var stepTime = reduced ? 0.04f : ElementCombo.StoneFall;
+            if (combo != null) combo.Expire(chainElapsed);
             for (var i = 0; i < chainStones && i < world.dominoes.Count; i++)
             {
-                var u = (chainElapsed - (i * stagger)) / stepTime;
+                var u = (chainElapsed - (i * ElementCombo.Stagger)) / stepTime;
                 if (u <= 0f) continue;
                 var local = reduced ? Mathf.Clamp01(u) : FallCurve(u);
                 var stone = world.dominoes[i];
@@ -471,16 +523,11 @@ namespace DominoRush.Core.Boot
                 if (!clackPlayed[i])
                 {
                     clackPlayed[i] = true;
+                    var element = dealt != null ? dealt.Element(Mathf.Min(i / ElementCombo.StonesPerElement, ElementCombo.Beats - 1)) : 0;
+                    world.ShowStone(i, element);
                     if (cameraRig != null && !skipping) { cameraRig.SetFollow(stone.pivot.position.z - world.dominoes[0].pivot.position.z); cameraRig.SetFollowStone(i); }
-                    if (vfx != null && !skipping && !reduced && (i + 1) % 8 == 0 && i + 1 < chainStones)
-                    {
-                        // Running count every eighth stone: the chain feels like it is building to something.
-                        var at = stone.pivot.position + (Vector3.up * 1.7f);
-                        vfx.FloatingText((i + 1) + " CHAIN!", at, VfxPools.Gold, 0.8f + (0.06f * ((i + 1) / 8)));
-                        vfx.SparkleBurst(at, VfxPools.Gold, 8, 2.4f);
-                    }
                     if (audioDirector != null) audioDirector.PlayClack(i, chainMaterial);
-                    if (vfx != null && !skipping) vfx.DominoDust(stone.pivot.position, chainMaterial);
+                    if (vfx != null && !skipping) vfx.ElementTrail(element, i, stone.pivot.position);
                 }
             }
         }
@@ -532,6 +579,7 @@ namespace DominoRush.Core.Boot
                     {
                         var stone = world.dominoes[i];
                         if (stone != null && stone.pivot != null) stone.pivot.rotation = stone.restRotation;
+                        world.ShowStone(i, -1);
                     }
                 }
 
@@ -787,9 +835,9 @@ namespace DominoRush.Core.Boot
                 case TumbleOutcomes.CoinsMedium: return "Nice! +" + result.rewards.coins + " coins";
                 case TumbleOutcomes.CoinsLarge: return "BIG STRIKE! +" + result.rewards.coins + " coins";
                 case TumbleOutcomes.Relic: return "Relic card found!";
-                case TumbleOutcomes.Shield: return result.rewards.shieldOverflow ? "Shields full: +" + result.rewards.coins + " coins" : "Shield up! Blocks one incoming raid or wreck";
-                case TumbleOutcomes.Raid: return "Raid token! Pick a Sparring target";
-                case TumbleOutcomes.Wreck: return "Wreck token! Pick a Sparring target";
+                case TumbleOutcomes.Shield: return result.rewards.shieldOverflow ? "Shields full: +" + result.rewards.coins + " coins" : "Shield up! It blocks one attack";
+                case TumbleOutcomes.Raid: return "Raid! Pick a rival";
+                case TumbleOutcomes.Wreck: return "Wreck! Pick a rival";
                 case TumbleOutcomes.Jackpot: return "CHAIN BONANZA! +" + result.rewards.coins + " coins + " + result.rewards.relicCards + " cards";
                 default: return result.outcome;
             }
