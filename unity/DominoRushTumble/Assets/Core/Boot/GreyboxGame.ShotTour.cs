@@ -64,7 +64,7 @@ namespace DominoRush.Core.Boot
             yield return null;
             yield return Shot("home");
 
-            // Two halves can run side by side: -shotPart 1 (home and sheets), -shotPart 2 (dialogs and Build & Topple).
+            // Two halves can run side by side: -shotPart 1 (home and sheets), -shotPart 2 (dialogs and puzzles).
             if (shotPart != 2) foreach (var name in new[] { "hub", "world", "raid", "album", "quests", "events", "pass", "shop", "league", "awards", "how", "privacy", "settings" })
             {
                 Hud.Controller.OpenSheetByName(name);
@@ -119,6 +119,10 @@ namespace DominoRush.Core.Boot
             Hud.Controller.ClearOverlays();
             yield return Shot("home-no-pushes");
 
+            GameObject.Find("PushButton").GetComponent<UnityEngine.UI.Button>().onClick.Invoke();
+            yield return new WaitForSecondsRealtime(0.8f);
+            Debug.Log("GameLauncher: PLAY A PUZZLE opened " + BuildMode.ScreenState);
+            BuildMode.Close();
             BuildMode.Open();
             yield return Pages("build-levels");
             BuildMode.OpenCodex();
@@ -145,6 +149,16 @@ namespace DominoRush.Core.Boot
             while (BuildMode.Busy && wait > 0f) { wait -= Time.unscaledDeltaTime; yield return null; }
             yield return new WaitForSecondsRealtime(1.2f);
             yield return Shot("build-lost");
+            foreach (var level in new[] { "sv-10", "cc-09", "mf-10" })
+            {
+                BuildMode.OpenLevel(level);
+                yield return new WaitForSecondsRealtime(0.4f);
+                yield return Shot(level + "-empty");
+                BuildMode.AutoPlace();
+                yield return new WaitForSecondsRealtime(0.4f);
+                yield return Shot(level + "-placed");
+            }
+
             Debug.Log("GameLauncher: tour done, " + tourIndex + " shots");
             Application.Quit(0);
         }

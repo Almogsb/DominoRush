@@ -1328,7 +1328,7 @@
     {
       "id": "ten-stars",
       "name": "Puzzle Maker",
-      "description": "Earn 10 Build & Topple stars.",
+      "description": "Earn 10 puzzle stars.",
       "metric": "buildStars",
       "target": 10,
       "coins": 200,
@@ -1339,7 +1339,7 @@
     {
       "id": "hundred-stars",
       "name": "Chain Architect",
-      "description": "Earn 100 Build & Topple stars.",
+      "description": "Earn 100 puzzle stars.",
       "metric": "buildStars",
       "target": 100,
       "coins": 1000,

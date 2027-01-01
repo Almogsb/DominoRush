@@ -527,6 +527,7 @@ namespace DominoRush.Core.Boot
             {
                 for (var i = 0; i < 3; i++)
                 {
+                    if (side < 0 && (i == 1 || i == 2)) continue; // Rocco stands here
                     var fence = new GameObject("Fence_" + side + "_" + i).transform;
                     fence.SetParent(root, false);
                     fence.localPosition = new Vector3(side * 2.15f, 0f, -4.4f + i * 1.15f);
@@ -644,7 +645,7 @@ namespace DominoRush.Core.Boot
             // Mushrooms near the lane.
             var mushroomSpots = new[]
             {
-                new Vector3(-2.55f, 0f, -3.2f), new Vector3(2.6f, 0f, -3.0f), new Vector3(-2.4f, 0f, 6.8f),
+                new Vector3(-4.5f, 0f, -3.4f), new Vector3(2.6f, 0f, -3.0f), new Vector3(-2.4f, 0f, 6.8f),
                 new Vector3(2.45f, 0f, 7.0f), new Vector3(-5.0f, 0f, 7.8f), new Vector3(5.1f, 0f, 8.0f),
             };
             for (var i = 0; i < mushroomSpots.Length; i++)
@@ -1025,7 +1026,7 @@ namespace DominoRush.Core.Boot
         };
 
         // Kinds are listed in ToonDiorama.shader (GroundPattern); 1 is a soft mottle.
-        private static Material Patterned(Material material, int kind, Color accent)
+        internal static Material Patterned(Material material, int kind, Color accent)
         {
             if (!material.HasProperty("_Pattern")) return material;
             material.SetFloat("_Pattern", kind);
@@ -1207,7 +1208,8 @@ namespace DominoRush.Core.Boot
                     world.roccoArmRight = arm;
                 }
 
-                Part(model, PrimitiveType.Sphere, side < 0 ? "FootLeft" : "FootRight", new Vector3(side * 0.26f, 0.11f, 0.22f), new Vector3(0.3f, 0.16f, 0.42f), furDark);
+                Part(model, PrimitiveType.Capsule, side < 0 ? "LegLeft" : "LegRight", new Vector3(side * 0.24f, 0.3f, 0.04f), new Vector3(0.34f, 0.26f, 0.34f), fur);
+                Part(model, PrimitiveType.Sphere, side < 0 ? "FootLeft" : "FootRight", new Vector3(side * 0.25f, 0.12f, 0.16f), new Vector3(0.36f, 0.22f, 0.5f), furDark);
             }
 
             // One mesh per colour and moving limb instead of forty small parts.

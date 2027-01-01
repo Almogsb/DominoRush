@@ -95,6 +95,21 @@ namespace DominoRush.Core.Boot
             ShowLevelSelect();
         }
 
+        // Straight into the first puzzle that has no star yet; the last one once all have.
+        public void OpenNext()
+        {
+            Open();
+            if (Active) StartLevel(NextUp(StarsMap()));
+        }
+
+        private BuildLevel NextUp(Dictionary<string, int> stars)
+        {
+            foreach (var worldId in BuildCampaign.WorldOrder)
+                foreach (var level in campaign.LevelsForWorld(worldId))
+                    if (BuildCampaign.GetStars(stars, level.LevelId) == 0) return level;
+            return campaign.Levels[campaign.Levels.Count - 1];
+        }
+
         private void screenOpenSetup()
         {
             if (game.Hud != null) game.Hud.SetVisible(false);
@@ -214,7 +229,7 @@ namespace DominoRush.Core.Boot
             var centerX = (min.x + max.x) * 0.5f;
             var centerZ = (min.z + max.z) * 0.5f;
             var distance = Mathf.Max(7.2f, Mathf.Max((max.z - min.z) * 1.15f + 2.8f, (max.x - min.x) * 1.7f + 5f));
-            var target = new Vector3(centerX, 0.4f, centerZ - 0.5f);
+            var target = new Vector3(centerX, BuildStage.Lift + 0.4f, centerZ - 0.5f);
             var pos = target + new Vector3(0f, 0.743f, -0.669f) * distance;
             cam.transform.position = pos;
             cam.transform.rotation = Quaternion.LookRotation(target - pos);
@@ -284,11 +299,12 @@ namespace DominoRush.Core.Boot
             var stars = StarsMap();
             RectTransform panel;
             RectTransform content;
-            var scroll = UiFactory.Sheet(ui.SheetLayer, "BuildLevelSelect", "build", "Build & Topple", campaign.TotalStars(stars) + " of " + campaign.Levels.Count * 3 + " stars", Close, out selectRoot, out panel, out content);
-            RectTransform playNext = null;
+            UiFactory.Sheet(ui.SheetLayer, "BuildLevelSelect", "build", "Puzzles", campaign.TotalStars(stars) + " of " + campaign.Levels.Count * 3 + " stars", Close, out selectRoot, out panel, out content);
+            var up = NextUp(stars);
 
-            var intro = UiFactory.MakeRow(content, "Intro", UiFactory.Tall(108f), 20f);
-            UiFactory.AddButtonIcon(UiFactory.ButtonQuiet(intro, "Codex", "Meet the stones", ShowCodex), "how", 56f);
+            UiFactory.PreferredHeight(UiFactory.ButtonPrimary(content, "Play", "Play: " + up.DisplayName, () => StartLevel(up)).gameObject, UiFactory.Tall(132f));
+            var intro = UiFactory.MakeRow(content, "Intro", UiFactory.Tall(96f), 20f);
+            UiFactory.AddButtonIcon(UiFactory.ButtonQuiet(intro, "Codex", "What each stone does", ShowCodex), "how", 52f);
 
             for (var w = 0; w < BuildCampaign.WorldOrder.Length; w++)
             {
@@ -307,7 +323,7 @@ namespace DominoRush.Core.Boot
                 var name = UiFactory.Label(head, "Name", BuildCampaign.WorldName(worldId), UiTheme.Heading, UiTheme.Text, TextAnchor.LowerLeft, true);
                 Region(name.rectTransform, 0.48f, 1f, 126f, -80f);
                 UiFactory.Fit(name);
-                var detail = UiFactory.Label(head, "Detail", unlockedWorld ? worldStars + " of " + worldLevels.Count * 3 + " stars" : "Finish the world before to open it", UiTheme.Caption, UiTheme.Muted, TextAnchor.UpperLeft);
+                var detail = UiFactory.Label(head, "Detail", unlockedWorld ? worldStars + " of " + worldLevels.Count * 3 + " stars" : "Win the last puzzle of " + BuildCampaign.WorldName(BuildCampaign.WorldOrder[w - 1]) + " to open", UiTheme.Caption, UiTheme.Muted, TextAnchor.UpperLeft);
                 Region(detail.rectTransform, 0f, 0.48f, 126f, -80f);
                 UiFactory.Fit(detail);
                 if (!unlockedWorld)
@@ -325,15 +341,13 @@ namespace DominoRush.Core.Boot
                     var level = worldLevels[index];
                     var unlocked = campaign.IsLevelUnlocked(worldId, level.LevelId, stars);
                     var best = BuildCampaign.GetStars(stars, level.LevelId);
-                    var next = unlocked && best == 0 && playNext == null;
+                    var next = unlocked && level == up && best == 0;
                     var button = LevelTile(row, level, index + 1, unlocked, next, best);
-                    if (next) playNext = card;
                     levelButtons.Add(button);
                 }
             }
 
             LayoutRebuilder.ForceRebuildLayoutImmediate(content);
-            if (playNext != null) content.anchoredPosition = new Vector2(0f, Mathf.Clamp(-playNext.anchoredPosition.y - playNext.rect.height * 0.5f - 150f, 0f, Mathf.Max(0f, content.rect.height - scroll.viewport.rect.height)));
             BuildToast();
             panel.gameObject.AddComponent<UiSheetAnimator>().Begin(AccessibilitySettings.ReducedMotion ? 0f : 90f);
         }
@@ -404,7 +418,7 @@ namespace DominoRush.Core.Boot
             skipReplay = false;
             LastResult = null;
             currentLevel = level;
-            planned = false;
+            autoPlan = null;
             placements.Clear();
             ClearScreen();
             ScreenState = "build";
@@ -512,7 +526,11 @@ namespace DominoRush.Core.Boot
                 int total;
                 if (!currentLevel.Inventory.TryGetValue(stone.Id, out total) || total <= 0) continue;
                 var stoneId = stone.Id;
-                var button = UiFactory.Button(stones, "Chip_" + stoneId, "", BuildStage.StoneColor(stoneId), BuildStage.StoneTextColor(stoneId), () => SelectStone(stoneId), 28);
+                var button = UiFactory.Button(stones, "Chip_" + stoneId, "", BuildStage.Ivory, UiTheme.Ink, () => SelectStone(stoneId), 26);
+                AddSign(button.targetGraphic.transform, stoneId, 70f, 22f);
+                var caption = button.GetComponentInChildren<Text>().rectTransform;
+                caption.offsetMin = new Vector2(6f, 4f);
+                caption.offsetMax = new Vector2(-6f, -82f);
                 chipButtons[stoneId] = button;
             }
 
@@ -559,9 +577,16 @@ namespace DominoRush.Core.Boot
             toastRoot.gameObject.SetActive(false);
         }
 
+        private static void AddSign(Transform face, string stoneId, float size, float y)
+        {
+            var sign = UiFactory.RichIcon(face, "Sign", BuildStage.SignIcon(stoneId), size);
+            sign.color = BuildStage.StoneColor(stoneId);
+            sign.rectTransform.anchoredPosition = new Vector2(0f, y);
+        }
+
         private static string GoalText(BuildStarGoal goal)
         {
-            if (goal.Kind == BuildGoalKinds.ToppleAll) return "Topple all";
+            if (goal.Kind == BuildGoalKinds.ToppleAll) return "Reach the finish";
             if (goal.Kind == BuildGoalKinds.ScoreAtLeast) return "Score " + goal.Target;
             if (goal.Kind == BuildGoalKinds.GemsAtLeast) return goal.Target + (goal.Target == 1 ? " gem" : " gems");
             return goal.Kind;
@@ -600,9 +625,9 @@ namespace DominoRush.Core.Boot
                 Color text;
                 if (placements.TryGetValue(slot, out placedStone))
                 {
-                    label = BuildStage.ShortName(placedStone);
-                    fill = BuildStage.StoneColor(placedStone);
-                    text = BuildStage.StoneTextColor(placedStone);
+                    label = StoneDisplayName(placedStone);
+                    fill = UiTheme.Card;
+                    text = UiTheme.Text;
                 }
                 else
                 {
@@ -694,8 +719,8 @@ namespace DominoRush.Core.Boot
             if (Busy || currentLevel == null) return;
             foreach (var pair in new List<KeyValuePair<int, string>>(placements)) stage.RemoveStone(pair.Key);
             placements.Clear();
-            planned = true;
             var plan = BuildAutoPlanner.Plan(currentLevel);
+            autoPlan = plan;
             foreach (var placement in plan)
             {
                 placements[placement.Slot] = placement.StoneId;
@@ -703,14 +728,14 @@ namespace DominoRush.Core.Boot
             }
 
             selectedStone = FirstAvailableStone();
-            ShowToast("A plan for one star. Build your own for three!");
+            ShowToast("A plan for one star. Change it to win more!");
             UpdateUi();
         }
 
         private void OnClear()
         {
             if (Busy || currentLevel == null) return;
-            planned = false;
+            autoPlan = null;
             foreach (var pair in new List<KeyValuePair<int, string>>(placements)) stage.RemoveStone(pair.Key);
             placements.Clear();
             UpdateUi();
@@ -738,15 +763,15 @@ namespace DominoRush.Core.Boot
                 if (button == null) continue;
                 var count = Remaining(stone);
                 var selected = stone == selectedStone;
-                UiFactory.SetButtonLabel(button, BuildStage.ShortName(stone) + "\nx" + count);
-                UiFactory.SetButtonColors(button, BuildStage.StoneColor(stone), BuildStage.StoneTextColor(stone));
+                UiFactory.SetButtonLabel(button, StoneDisplayName(stone) + " x" + count);
+                UiFactory.SetButtonColors(button, BuildStage.Ivory, UiTheme.Ink);
                 var group = button.GetComponent<CanvasGroup>();
                 if (group == null) group = button.gameObject.AddComponent<CanvasGroup>();
                 group.alpha = count > 0 ? 1f : 0.4f;
                 var ring = button.transform.Find("Ring");
                 if (ring == null)
                 {
-                    var image = UiFactory.AddOverlay(button.transform, "Ring", ProceduralTextures.RoundedRectStroked(38, 7), UiTheme.Text);
+                    var image = UiFactory.AddOverlay(button.transform, "Ring", ProceduralTextures.RoundedRectStroked(38, 9), UiTheme.Accent);
                     image.rectTransform.offsetMin = new Vector2(-9f, -9f);
                     image.rectTransform.offsetMax = new Vector2(9f, 9f);
                     ring = image.transform;
@@ -998,12 +1023,12 @@ namespace DominoRush.Core.Boot
 
             if (result.IsSuccess && vfx != null && !skipReplay)
             {
-                vfx.Celebrate(new Vector3(0.62f, 1.2f, 0.4f), "jackpot");
+                vfx.Celebrate(new Vector3(0.62f, BuildStage.Lift + 1.2f, 0.4f), "jackpot");
                 vfx.Flash(new Color(1f, 0.95f, 0.75f, 1f), 0.28f, 0.3f);
                 if (game != null) game.PlayHudCelebration(result.Stars >= 3);
             }
 
-            var reward = game.Session.RecordBuildResult(currentLevel.LevelId, result.Stars, planned);
+            var reward = game.Session.RecordBuildResult(currentLevel.LevelId, result.Stars, Planned);
             game.SaveNow();
             Busy = false;
             ShowResult(result, reward);
@@ -1051,13 +1076,11 @@ namespace DominoRush.Core.Boot
                 var row = (RectTransform)UiFactory.Card(content, "Stone_" + stone.Id).transform.parent;
                 var layout = UiFactory.MakeColumn(row, 28, 24, 4f).GetComponent<VerticalLayoutGroup>();
                 layout.padding.left = 176;
-                var tile = UiFactory.Surface(row, "Tile", 24, BuildStage.StoneColor(stone.Id), 0.14f, 8f);
+                var tile = UiFactory.Surface(row, "Tile", 24, BuildStage.Ivory, 0.14f, 8f);
                 var tileRoot = (RectTransform)tile.transform.parent;
                 tileRoot.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
-                UiFactory.Pin(tileRoot, 0f, 0.5f, 24f, 0f, 128f, 84f);
-                var badge = UiFactory.Label(tile.transform, "Label", BuildStage.ShortName(stone.Id), 28, BuildStage.StoneTextColor(stone.Id), TextAnchor.MiddleCenter, true);
-                UiFactory.Stretch(badge.rectTransform);
-                UiFactory.Fit(badge);
+                UiFactory.Pin(tileRoot, 0f, 0.5f, 36f, 0f, 104f, 104f);
+                AddSign(tile.transform, stone.Id, 76f, 0f);
                 UiFactory.Label(row, "Name", StoneDisplayName(stone.Id), 32, UiTheme.Text, TextAnchor.UpperLeft, true);
                 UiFactory.Label(row, "Text", StoneInfo(stone.Id), UiTheme.Caption, UiTheme.Muted, TextAnchor.UpperLeft);
             }
@@ -1097,7 +1120,9 @@ namespace DominoRush.Core.Boot
             }
         }
 
-        private bool planned; // the board came from AUTO, which counts for one star
+        private List<BuildPlacement> autoPlan; // what AUTO put on the board
+        // AUTO's own board counts for one star; a board the player has changed is theirs.
+        private bool Planned => autoPlan != null && autoPlan.Count == placements.Count && autoPlan.TrueForAll(p => placements.TryGetValue(p.Slot, out var stone) && stone == p.StoneId);
 
         private void ShowResult(BuildToppleResult result, BuildRewardResult reward)
         {
@@ -1105,7 +1130,7 @@ namespace DominoRush.Core.Boot
             ScreenState = "result";
             if (overlayRoot != null) Destroy(overlayRoot.gameObject);
             string note;
-            if (result.IsSuccess) note = stars >= 3 ? "A perfect run!" : planned ? "AUTO earns one star. Build your own run for all three." : "The chain reached the finish. Try again for more stars.";
+            if (result.IsSuccess) note = stars >= 3 ? "A perfect run!" : Planned ? "AUTO earns one star. Build your own run for all three." : "The chain reached the finish. Try again for more stars.";
             else if (result.Stalls.Count > 0)
             {
                 var reason = result.Stalls[0].Reason;
@@ -1116,7 +1141,7 @@ namespace DominoRush.Core.Boot
             }
             else note = "The chain stopped before the finish.";
 
-            var column = UiFactory.Dialog(ui.ModalLayer, "BuildResult", null, result.IsSuccess ? "Level complete!" : "So close!", null, out overlayRoot);
+            var column = UiFactory.Dialog(ui.ModalLayer, "BuildResult", null, result.IsSuccess ? "Level complete!" : "Not yet!", null, out overlayRoot);
             var starRow = UiFactory.CreateRect("Stars", column);
             starRow.SetSiblingIndex(column.Find("Title").GetSiblingIndex());
             UiFactory.PreferredHeight(starRow.gameObject, 190f);
@@ -1207,7 +1232,7 @@ namespace DominoRush.Core.Boot
                         var placed = placements.ContainsKey(pair.Key);
                         var chip = button.GetComponent<RectTransform>();
                         chip.sizeDelta = placed ? new Vector2(132f, 60f) : new Vector2(150f, 84f);
-                        chip.anchoredPosition = local + (placed ? new Vector2(-116f, 36f) : new Vector2(0f, 86f));
+                        chip.anchoredPosition = local + (placed ? new Vector2(-116f, 36f) : new Vector2(0f, 46f));
                     }
                 }
             }

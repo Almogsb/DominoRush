@@ -335,7 +335,7 @@ namespace DominoRush.Core.UI
         private void BuildHubSheet(RectTransform content)
         {
             var session = game.Session;
-            var build = Hero(content, "build", "Build & Topple", "Place your own dominoes, then knock them all down");
+            var build = Hero(content, "build", "Puzzles", "Place your own dominoes, then knock them all down");
             var face = build.Find("Fill").GetComponent<Image>();
             UiFactory.MakeButton(build.gameObject, face, null, 0f, () => OnRail(RailBuild));
 
@@ -744,7 +744,7 @@ namespace DominoRush.Core.UI
         private void BuildShopSheet(RectTransform content)
         {
             var session = game.Session;
-            Hero(content, "gem", UiText.FormatNumber(session.Gems) + " gems", "Earn more from quests, puzzles, landmarks, level-ups and the pass.");
+            Hero(content, "gem", UiText.FormatNumber(session.Gems) + " gems", "No ads, no real money. Earn more from quests, puzzles and building.");
             ShopSection(content, "Help", sku => string.IsNullOrEmpty(sku.cosmetic) && sku.coins == 0);
             ShopSection(content, "Coins", sku => sku.coins > 0);
             ShopSection(content, "Looks", sku => !string.IsNullOrEmpty(sku.cosmetic));
@@ -814,6 +814,7 @@ namespace DominoRush.Core.UI
             {
                 case "NotEnoughGems": return "You need more gems for this.";
                 case "PushesFull": return PushesFullText;
+                case "ShieldsFull": return "You have no room for more shields yet.";
                 case "SpendCapReached": return "You reached today's gem limit. Come back tomorrow.";
                 case "AlreadyOwned": return "You already own this.";
                 case "LockedUntilFirstSocialWin": return "This opens after your first raid or wreck.";

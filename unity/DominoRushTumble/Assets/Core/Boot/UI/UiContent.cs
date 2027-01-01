@@ -37,7 +37,7 @@ namespace DominoRush.Core.UI
             "Build the cheapest landmark first. Every upgrade levels you up.",
             "Duplicate cards become dust, and dust makes missing cards.",
             "Rivals may attack while you are away. A shield stops one and pays you.",
-            "Every new puzzle star in Build & Topple pays coins and gems.",
+            "Every new puzzle star pays coins and gems.",
             "Rich rivals have bigger vaults, but they are harder to hit.",
             "When you find a raid, you choose which rival to visit.",
             "Got hit? Raid them back within 12 hours for 20% more.",
@@ -90,10 +90,10 @@ namespace DominoRush.Core.UI
 
         public static string RoccoLineForState(bool firstPush, bool charged, bool noPushes, bool landmarkAffordable, bool questReady, bool hasToken)
         {
-            if (firstPush) return "Tap PUSH and watch the dominoes fall!";
+            if (firstPush) return "Tap PUSH, then tap again on every sign the light crosses!";
             if (hasToken) return "Raid ready! Pick a rival, or push and I'll choose.";
             if (charged) return "Fully charged! This push is a big one.";
-            if (noPushes) return "Out of pushes. A new one arrives every 20 minutes.";
+            if (noPushes) return "Out of pushes? Win stars in a puzzle while they refill.";
             if (questReady) return "A reward is waiting! Tap Quests to collect.";
             if (landmarkAffordable) return "You can build! Tap a landmark with a coin price.";
             return string.Empty;

@@ -377,7 +377,7 @@ namespace DominoRush.Core.UI
             AddRailTile(hud, RailAlbum, "album", "Album", true, 0);
             AddRailTile(hud, RailQuests, "quests", "Quests", true, 1);
             AddRailTile(hud, RailShop, "shop", "Shop", true, 2);
-            AddRailTile(hud, RailBuild, "build", "Build", false, 0);
+            AddRailTile(hud, RailBuild, "build", "Puzzles", false, 0);
             BuildEnergyTile(hud);
 
             // ----- Dock -----
@@ -424,7 +424,7 @@ namespace DominoRush.Core.UI
             UiFactory.Pin(chargeLabel.rectTransform, 1f, 0f, -52f - pipRow.sizeDelta.x, 200f, 210f, 64f);
             UiFactory.Fit(chargeLabel);
 
-            pushButton = UiFactory.ButtonGo(hud, "PushButton", "PUSH", () => game.RequestPush(), 76);
+            pushButton = UiFactory.ButtonGo(hud, "PushButton", "PUSH", PushOrPuzzle, 76);
             var pushRect = (RectTransform)pushButton.transform;
             UiFactory.Anchor(pushRect, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0f));
             pushRect.offsetMin = new Vector2(28f, 32f);
@@ -606,6 +606,18 @@ namespace DominoRush.Core.UI
             }
         }
 
+        // Without pushes the big button never goes dead: it leads to the puzzles, which need none.
+        private void PushOrPuzzle()
+        {
+            if (game.Busy || game.Session.Pushes > 0) game.RequestPush();
+            else
+            {
+                CloseSheet();
+                Click();
+                if (game.BuildMode != null) game.BuildMode.OpenNext();
+            }
+        }
+
         private void SelectLane(string lane)
         {
             game.SelectLane(lane);
@@ -715,7 +727,7 @@ namespace DominoRush.Core.UI
 
             UpdateComboTrack();
             UpdateEnergyTile(session);
-            var guidePush = !game.Busy && session.Pushes > 0 && (charged || session.StormElement >= 0 || session.TotalPushes == 0 || (game.ShowFtueOverlay && session.FtueProgress() <= 1));
+            var guidePush = !game.Busy && session.Pushes > 0 && (charged || session.StormElement >= 0 || session.TotalPushes == 0);
             if (pushGlow.gameObject.activeSelf != guidePush) pushGlow.gameObject.SetActive(guidePush);
             if (guidePush && !AccessibilitySettings.ReducedMotion)
             {
@@ -875,8 +887,9 @@ namespace DominoRush.Core.UI
             }
 
             UiFactory.SetText(chargeLabel, charged ? "Charged!" : "Charged in " + (session.ChargeMax - session.Charge));
-            UiFactory.SetButtonLabel(pushButton, game.Busy ? "Toppling..." : session.Pushes <= 0 ? "Next push " + ProfileService.FormatTimer(timer) : session.StormElement >= 0 ? UiContent.StormName(session.StormElement) : charged ? "CHARGED PUSH" : "PUSH");
-            UiFactory.SetButtonInteractable(pushButton, !game.Busy && session.Pushes > 0);
+            UiFactory.SetButtonLabel(pushButton, game.Busy ? "Toppling..." : session.Pushes <= 0 ? "PLAY A PUZZLE" : session.StormElement >= 0 ? UiContent.StormName(session.StormElement) : charged ? "CHARGED PUSH" : "PUSH");
+            UiFactory.SetButtonColors(pushButton, session.Pushes <= 0 ? UiTheme.ButtonPrimary : UiTheme.ButtonGo, session.Pushes <= 0 ? UiTheme.PrimaryText : UiTheme.AccentText);
+            UiFactory.SetButtonInteractable(pushButton, !game.Busy);
 
             for (var i = 0; i < 3; i++)
             {
@@ -896,7 +909,7 @@ namespace DominoRush.Core.UI
                 if (landmarkAffordable) break;
             }
 
-            var line = UiContent.RoccoLineForState(session.TotalPushes == 0, charged, session.Pushes <= 0, landmarkAffordable, questReady > 0, session.HasPendingToken);
+            var line = UiContent.RoccoLineForState(session.TotalPushes == 0, charged, session.Pushes <= 0, landmarkAffordable, questReady > 0 && session.Upgrades > 0, session.HasPendingToken);
             if (session.StormElement >= 0 && session.Pushes > 0) line = "Storm ready! All four big stones will be " + ElementCombo.Signs[session.StormElement] + ".";
             if (game.Director != null && game.Director.ActiveCombo != null) line = "Tap as the light crosses each circle!";
             if (string.IsNullOrEmpty(line))
