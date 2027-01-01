@@ -1,6 +1,6 @@
 ﻿{
     "schemaVersion":  1,
-    "updatedAt":  "2027-01-02T03:10:00+09:00",
+    "updatedAt":  "2027-01-02T05:00:00+09:00",
     "product":  "Domino Rush 2.0 - Tumble Kingdoms (Unity 6 client + .NET server)",
     "currentPhase":  "phase-0",
     "phaseWeights":  {
@@ -1404,6 +1404,11 @@
                      }
                  ],
     "log":  [
+                {
+                    "at":  "2027-01-02T05:00:00+09:00",
+                    "title":  "Unity release 1: skill, lanes, puzzles and buildings",
+                    "detail":  "The owner chose three of the critics' points. A combo now raises the coins of its push (a perfect harmony x1.6, a perfect storm x1.8) and the track shows the multiplier live. From world 2 on the third step of a landmark also takes shields and the last one relic dust, so the next building decides which lane is best; config tumble-config.v4.json, v3 is frozen. The 60 puzzles are all different, rise in difficulty and have goals measured on every possible board (config/g0/build-levels.v2.json, written by --puzzles; the 60 server levels are unchanged). AUTO became a hint of one stone. Every landmark shows its whole building from the first step and grows, and each world has its own ruins. Robot, 90 days: an expert who picks the lane the building needs finishes world 6 on day 32, one who stays on Fortune on day 38, on Relics 46, on Guard 56; a casual player on day 85 (86 before). Core tests 40 of 40, EditMode 11, PlayMode 2. Not run on a phone, no outside players."
+                },
                 {
                     "at":  "2027-01-02T03:10:00+09:00",
                     "title":  "Unity release 1: puzzles, robot players and critics",
