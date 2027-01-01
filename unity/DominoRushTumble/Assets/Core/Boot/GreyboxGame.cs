@@ -24,7 +24,7 @@ namespace DominoRush.Core.Boot
         public PrototypeSession Session { get; private set; }
         public GreyboxWorld World { get; private set; }
         public static bool RealisticLook = true;
-        private static bool shotBuilt;
+        private static int shotStep = -1;
         public CameraRig Rig { get; private set; }
         public AudioDirector AudioDirector { get; private set; }
         public TumblePresentationDirector Director { get; private set; }
@@ -349,9 +349,12 @@ namespace DominoRush.Core.Boot
 
         private IEnumerator ScreenshotRoutine(string shotPath, string sheet, bool push, float delay, bool buildSelect, string buildLevel, bool buildAuto, bool buildTopple, bool buildCodex, int worldOverride)
         {
-            // -shotBuilt: screenshots show every landmark finished (display only, the save is untouched).
-            shotBuilt = Array.IndexOf(Environment.GetCommandLineArgs(), "-shotBuilt") >= 0;
-            if (shotBuilt) RefreshWorld();
+            // -shotBuilt, -shotStep <n>: screenshots show every landmark finished or at a step (display only, the save is untouched).
+            var arguments = Environment.GetCommandLineArgs();
+            var at = Array.IndexOf(arguments, "-shotStep");
+            if (Array.IndexOf(arguments, "-shotBuilt") >= 0) shotStep = 99;
+            else if (at >= 0 && at + 1 < arguments.Length) int.TryParse(arguments[at + 1], out shotStep);
+            if (shotStep >= 0) RefreshWorld();
             yield return new WaitForSecondsRealtime(Mathf.Max(0.5f, delay));
             if (worldOverride >= 0 && Session != null)
             {
@@ -778,7 +781,10 @@ namespace DominoRush.Core.Boot
             var result = Session.TryUpgradeLandmark(index);
             if (!result.ok)
             {
-                SetBanner(result.error == "NotEnoughCurrency" ? "You need more coins for " + landmarkName + "." : landmarkName + " cannot be built right now.");
+                SetBanner(result.error == "NotEnoughCurrency" ? "You need more coins for " + landmarkName + "."
+                    : result.error == "NotEnoughShields" ? landmarkName + " needs shields. Push Guard."
+                    : result.error == "NotEnoughDust" ? landmarkName + " needs relic dust. Push Relics."
+                    : landmarkName + " cannot be built right now.");
                 AudioDirector.PlayError();
                 return;
             }
@@ -1124,7 +1130,7 @@ namespace DominoRush.Core.Boot
             for (var i = 0; i < World.landmarks.Count && i < Session.Kingdom.Landmarks.Count; i++)
             {
                 var landmark = Session.Kingdom.Landmarks[i];
-                GreyboxWorldBuilder.ApplyLandmarkState(World.landmarks[i], shotBuilt ? 99 : landmark.step, landmark.damaged);
+                GreyboxWorldBuilder.ApplyLandmarkState(World.landmarks[i], shotStep >= 0 ? shotStep : landmark.step, landmark.damaged);
             }
 
             if (World.playerShieldRing != null) World.playerShieldRing.SetActive(Session.Shields > 0);

@@ -27,9 +27,15 @@ internal static class Program
     private static int Main(string[] args)
     {
         var repo = FindRepoRoot(args);
+        if (Array.IndexOf(args, "--puzzles") >= 0)
+        {
+            Puzzles.Write(repo);
+            return 0;
+        }
+
         if (Array.IndexOf(args, "--robot") >= 0)
         {
-            Robot.Run(LoadConfig(Path.Combine(repo, "config", "g0", "tumble-config.v3.json")), repo);
+            Robot.Run(LoadConfig(Path.Combine(repo, "config", "g0", "tumble-config.v4.json")), repo);
             return 0;
         }
 
@@ -74,14 +80,14 @@ internal static class Program
 
     private static void RunTests(string repo)
     {
-        var configPath = Path.Combine(repo, "config", "g0", "tumble-config.v3.json");
-        var resourcesPath = Path.Combine(repo, "unity", "DominoRushTumble", "Assets", "Resources", "tumble-config.v3.json");
-        var streamingPath = Path.Combine(repo, "unity", "DominoRushTumble", "Assets", "StreamingAssets", "tumble-config.v3.json");
+        var configPath = Path.Combine(repo, "config", "g0", "tumble-config.v4.json");
+        var resourcesPath = Path.Combine(repo, "unity", "DominoRushTumble", "Assets", "Resources", "tumble-config.v4.json");
+        var streamingPath = Path.Combine(repo, "unity", "DominoRushTumble", "Assets", "StreamingAssets", "tumble-config.v4.json");
 
         Test("CFG-UNITY-01 config loads, validates and the Unity Resources copy is identical", () =>
         {
             var config = LoadConfig(configPath);
-            Check(config.configVersion == "g0-tumble-v3", "config version");
+            Check(config.configVersion == "g0-tumble-v4", "config version");
             Check(TumbleConfigValidator.Validate(config).Count == 0, "validator returns no errors");
             Check(File.ReadAllText(resourcesPath) == File.ReadAllText(configPath), "Resources copy matches config/g0");
             Check(File.ReadAllText(streamingPath) == File.ReadAllText(configPath), "StreamingAssets copy matches config/g0");
@@ -119,7 +125,7 @@ internal static class Program
                 outcomes.Add(result.outcome);
                 if (firstUpgradePush == 0)
                 {
-                    var index = session.Kingdom.CheapestAffordableIndex(session.Coins);
+                    var index = session.CheapestBuildable();
                     if (index >= 0)
                     {
                         var upgrade = session.TryUpgradeLandmark(index);
@@ -244,33 +250,33 @@ internal static class Program
             var config = LoadConfig(configPath);
             var kingdom = new KingdomState(config);
             var coins = 299;
-            var refused = kingdom.TryUpgrade(0, ref coins, config.incoming.repairCoins);
+            var refused = kingdom.TryUpgrade(0, ref coins, config.shields.cap, 0, config.incoming.repairCoins);
             Check(!refused.ok && refused.error == "NotEnoughCurrency", "unaffordable refused");
             Check(coins == 299, "refused upgrade spends nothing");
             coins = 300;
-            var first = kingdom.TryUpgrade(0, ref coins, config.incoming.repairCoins);
+            var first = kingdom.TryUpgrade(0, ref coins, config.shields.cap, 0, config.incoming.repairCoins);
             Check(first.ok && first.newStep == 1 && coins == 0, "first step costs 300");
             coins = 100000;
             for (var i = 0; i < kingdom.Landmarks.Count; i++)
             {
                 while (kingdom.Landmarks[i].step < kingdom.Landmarks[i].steps.Length)
                 {
-                    var upgrade = kingdom.TryUpgrade(i, ref coins, config.incoming.repairCoins);
+                    var upgrade = kingdom.TryUpgrade(i, ref coins, config.shields.cap, 0, config.incoming.repairCoins);
                     Check(upgrade.ok, "upgrade " + kingdom.Landmarks[i].id);
                 }
             }
 
             Check(kingdom.IsComplete, "world complete after 24 steps");
-            Check(kingdom.TryUpgrade(0, ref coins, config.incoming.repairCoins).error == "LimitReached", "completed landmark refuses");
+            Check(kingdom.TryUpgrade(0, ref coins, config.shields.cap, 0, config.incoming.repairCoins).error == "LimitReached", "completed landmark refuses");
 
             var damagedKingdom = new KingdomState(config);
             var damageCoins = 1000;
-            damagedKingdom.TryUpgrade(0, ref damageCoins, config.incoming.repairCoins);
+            damagedKingdom.TryUpgrade(0, ref damageCoins, config.shields.cap, 0, config.incoming.repairCoins);
             int damageIndex;
             Check(damagedKingdom.DamageFirstBuilt(10, out damageIndex) && damageIndex == 0, "damage picks built landmark");
             Check(damagedKingdom.Landmarks[0].damaged, "landmark flags damaged");
             damageCoins = 1000;
-            var repair = damagedKingdom.TryUpgrade(0, ref damageCoins, config.incoming.repairCoins);
+            var repair = damagedKingdom.TryUpgrade(0, ref damageCoins, config.shields.cap, 0, config.incoming.repairCoins);
             Check(repair.ok && repair.repaired && !damagedKingdom.Landmarks[0].damaged, "discounted repair clears damage");
             Check(damageCoins == 1000 - config.incoming.repairCoins, "repair costs the configured discount");
         });
@@ -412,7 +418,7 @@ internal static class Program
                             while (true)
                             {
                                 var broken = session.Kingdom.Landmarks.FindIndex(l => l.damaged);
-                                var index = broken >= 0 && session.Coins >= config.incoming.repairCoins ? broken : session.Kingdom.CheapestAffordableIndex(session.Coins);
+                                var index = broken >= 0 && session.Coins >= config.incoming.repairCoins ? broken : session.CheapestBuildable();
                                 if (index < 0) break;
                                 var upgrade = session.TryUpgradeLandmark(index);
                                 if (!upgrade.ok) break;
@@ -456,7 +462,7 @@ internal static class Program
                     for (var tier = 1; tier <= session.Pass.Tier; tier++) session.ClaimPassTier(tier, false);
                     session.ClaimLeagueReward();
                     // Two new puzzle stars a day until the first world of puzzles is done.
-                    if (day < 10) session.RecordBuildResult("sv-" + (day + 1).ToString("00"), 2, false);
+                    if (day < 10) session.RecordBuildResult("sv-" + (day + 1).ToString("00"), 2, 0);
                 }
 
                 faucets[0] += session.FaucetTumble; faucets[1] += session.FaucetRaid; faucets[2] += session.FaucetQuestsEvents; faucets[3] += session.FaucetGiftsAds;
@@ -704,8 +710,38 @@ internal static class Program
             Check(session.ClaimCombo(four) == 0, "no push, no combo");
             session.Push(LaneIds.Fortune);
             var before = session.Coins;
-            Check(session.ClaimCombo(four) == four.Coins() && session.Coins == before + four.Coins(), "combo pays");
+            var paid = four.Coins() + (session.LastResult.rewards.coins * four.Percent() / 100);
+            Check(four.Percent() == (4 * rules.perfectPercent) + rules.fourPercent && paid > four.Coins(), "a combo raises what the push paid");
+            Check(session.ClaimCombo(four) == paid && session.Coins == before + paid, "combo pays");
             Check(session.ClaimCombo(four) == 0 && session.Reconcile() == 0, "combo pays once and coins reconcile");
+        });
+
+        Test("MATERIALS-UNITY-01 from the second world on, a landmark takes shields and relic dust, and nothing is taken when one is missing", () =>
+        {
+            var config = LoadConfig(configPath);
+            foreach (var number in config.materials.shields) Check(number <= config.shields.cap, "the wallet can hold the shields");
+            var session = new PrototypeSession(config, 5u);
+            Check(session.Kingdom.Landmarks.All(l => { l.step = 2; var s = session.Kingdom.ShieldsFor(l); l.step = 3; var d = session.Kingdom.DustFor(l); l.step = 0; return s + d == 0; }), "the first world costs coins only");
+
+            var kingdom = new KingdomState(config);
+            foreach (var l in kingdom.Landmarks) l.step = l.steps.Length;
+            Check(kingdom.AdvanceWorld(), "second world");
+            var landmark = kingdom.Landmarks[0];
+            var coins = 1000000;
+            Check(kingdom.TryUpgrade(0, ref coins, 0, 0).ok && kingdom.TryUpgrade(0, ref coins, 0, 0).ok, "two steps for coins");
+            var before = coins;
+            var refused = kingdom.TryUpgrade(0, ref coins, 0, 0);
+            Check(!refused.ok && refused.error == "NotEnoughShields" && coins == before && landmark.step == 2, "no shield, no step, no coins lost");
+            var third = kingdom.TryUpgrade(0, ref coins, 1, 0);
+            Check(third.ok && third.shields == config.materials.shields[1] && third.dust == 0, "the third step takes shields");
+            var need = config.materials.dust[1];
+            Check(kingdom.TryUpgrade(0, ref coins, 2, need - 1).error == "NotEnoughDust" && kingdom.CheapestAffordableIndex(coins, 2, need - 1) != 0, "one dust short");
+            var fourth = kingdom.TryUpgrade(0, ref coins, 2, need);
+            Check(fourth.ok && fourth.dust == need && fourth.landmarkCompleted, "the last step takes dust");
+
+            var old = new KingdomState(new TumbleConfig { worlds = config.worlds });
+            old.Landmarks[0].step = 2;
+            Check(old.ShieldsFor(old.Landmarks[0]) == 0, "a config without materials costs coins only");
         });
 
         Test("STORM-UNITY-01 good taps fill an element, a full one takes the next line, and the meter is saved", () =>
@@ -795,7 +831,7 @@ internal static class Program
             for (var i = 0; i < 5; i++) session.Push(i % 2 == 0 ? LaneIds.Fortune : LaneIds.Relics);
             session.RefillPushes();
             session.Push(LaneIds.Relics);
-            var upgradeIndex = session.Kingdom.CheapestAffordableIndex(session.Coins);
+            var upgradeIndex = session.CheapestBuildable();
             if (upgradeIndex >= 0) session.TryUpgradeLandmark(upgradeIndex);
             var data = session.CaptureState();
             var text = SaveCodec.Encode(data);
@@ -1195,12 +1231,12 @@ internal static class Program
         {
             var config = LoadConfig(configPath);
             var session = new PrototypeSession(config, 32u);
-            var planned = session.RecordBuildResult("sv-01", 3, true);
+            var planned = session.RecordBuildResult("sv-01", 3, 5);
             Check(planned.countedStars == 1 && planned.newStars == 1 && planned.gems == config.build.gemsPerStar && planned.coins == config.build.coinsPerStar, "an automatic plan counts for one star");
-            var own = session.RecordBuildResult("sv-01", 3, false);
+            var own = session.RecordBuildResult("sv-01", 3, 0);
             Check(own.newStars == 2 && session.Gems == 3 * config.build.gemsPerStar, "a better own result pays the difference");
-            Check(session.RecordBuildResult("sv-01", 3, false).newStars == 0 && session.Gems == 3 * config.build.gemsPerStar, "a replay pays nothing");
-            Check(session.RecordBuildResult("sv-02", 0, false).newStars == 0 && session.BuildStarsTotal == 3, "a lost level pays nothing");
+            Check(session.RecordBuildResult("sv-01", 3, 0).newStars == 0 && session.Gems == 3 * config.build.gemsPerStar, "a replay pays nothing");
+            Check(session.RecordBuildResult("sv-02", 0, 0).newStars == 0 && session.BuildStarsTotal == 3, "a lost level pays nothing");
             Check(PrototypeSession.FromSave(config, session.CaptureState()).BuildStarsTotal == 3, "stars persist");
 
             var gems = session.Gems;
@@ -1359,7 +1395,7 @@ internal static class Program
             Check(restored.Reconcile() == 0, "restored ledger reconciles");
         });
 
-        Test("BLD-CATALOG-UNITY-01 all 60 build levels parse, validate and match the config catalog", () =>
+        Test("BLD-CATALOG-UNITY-01 all 60 build levels parse, validate and differ from each other", () =>
         {
             var catalogPath = Path.Combine(repo, "unity", "DominoRushTumble", "Assets", "Resources", "build-levels.json");
             var levelsDir = Path.Combine(repo, "config", "build", "levels");
@@ -1388,15 +1424,8 @@ internal static class Program
                 for (var i = 1; i < worldLevels.Count; i++) Check(worldLevels[i].Chapter >= worldLevels[i - 1].Chapter, world + " levels are ordered");
             }
 
-            foreach (var file in files)
-            {
-                var source = BuildLevelCodec.Parse(File.ReadAllText(file));
-                var catalog = campaign.Find(source.LevelId);
-                Check(catalog != null, "catalog contains " + source.LevelId);
-                Check(catalog.WorldId == source.WorldId && catalog.LevelVersion == source.LevelVersion && catalog.StoneBudget == source.StoneBudget, source.LevelId + " matches source identity");
-                Check(catalog.Nodes.Count == source.Nodes.Count && catalog.Edges.Count == source.Edges.Count && catalog.Goals.Count == source.Goals.Count, source.LevelId + " matches source shape");
-                Check(catalog.Inventory.Count == source.Inventory.Count, source.LevelId + " matches source inventory");
-            }
+            Check(File.ReadAllText(catalogPath) == File.ReadAllText(Path.Combine(repo, "config", "g0", "build-levels.v2.json")), "the game loads the catalog in config/g0");
+            Check(campaign.Levels.Select(Puzzles.Signature).Distinct().Count() == 60, "no puzzle is a copy of another one");
 
             var future = BuildLevelCodec.Parse(File.ReadAllText(Path.Combine(levelsDir, "sunny-valley-01.json")));
             future.SchemaVersion = 2;
@@ -1405,9 +1434,8 @@ internal static class Program
 
         Test("BLD-GOLDEN-UNITY-01 solver matches every golden replay hash, score, stars, gems and event", () =>
         {
-            var catalogPath = Path.Combine(repo, "unity", "DominoRushTumble", "Assets", "Resources", "build-levels.json");
             var goldenPath = Path.Combine(repo, "docs", "2.0-build-golden.json");
-            var campaign = BuildCampaign.FromCatalogJson(File.ReadAllText(catalogPath));
+            var campaign = new BuildCampaign(Directory.GetFiles(Path.Combine(repo, "config", "build", "levels"), "*.json").Select(f => BuildLevelCodec.Parse(File.ReadAllText(f))).ToList()) /* the levels shared with the server */;
             var vectors = BuildGoldenCodec.Parse(File.ReadAllText(goldenPath));
             Check(vectors.Count >= 13, "at least 13 golden vectors (got " + vectors.Count + ")");
             foreach (var vector in vectors)
@@ -1440,15 +1468,13 @@ internal static class Program
 
         Test("BLD-RUN-UNITY-01 run validation codes, determinism and replay hashes", () =>
         {
-            var catalogPath = Path.Combine(repo, "unity", "DominoRushTumble", "Assets", "Resources", "build-levels.json");
-            var campaign = BuildCampaign.FromCatalogJson(File.ReadAllText(catalogPath));
+            var campaign = new BuildCampaign(Directory.GetFiles(Path.Combine(repo, "config", "build", "levels"), "*.json").Select(f => BuildLevelCodec.Parse(File.ReadAllText(f))).ToList()) /* the levels shared with the server */;
             var level = campaign.Find("sv-03");
             var empty = BuildSolver.Resolve(level, new List<BuildPlacement>(), "s", "r");
             Check(empty.Status == BuildToppleResult.RejectedStatus && empty.Validation.Errors.Exists(e => e.Code == "empty"), "empty run rejected with empty");
             Check(empty.Events.Count == 0 && empty.Score == 0, "rejected run never produces a partial timeline");
 
-            var valid = BuildAutoPlanner.Plan(level);
-            Check(valid.Count > 0, "auto plan produced placements for sv-03");
+            var valid = new List<BuildPlacement> { new BuildPlacement(0, "Gem"), new BuildPlacement(1, "Key"), new BuildPlacement(2, "Gold"), new BuildPlacement(3, "Shield"), new BuildPlacement(4, "Gold"), new BuildPlacement(5, "Gold") };
             var dup = new List<BuildPlacement>(valid);
             dup.Add(new BuildPlacement(valid[0].Slot, "Gold"));
             Check(!BuildSolver.ValidateRun(level, dup).IsValid, "duplicate slot rejected");
@@ -1467,7 +1493,7 @@ internal static class Program
 
             var first = BuildSolver.Resolve(level, valid, "seed-a", "run-1");
             var second = BuildSolver.Resolve(level, valid, "seed-a", "run-2");
-            Check(first.IsSuccess, "auto plan topples sv-03");
+            Check(first.IsSuccess, "a full board topples sv-03");
             Check(first.Hash == second.Hash && first.Score == second.Score, "same seed and placements reproduce the same hash and score");
             Check(first.RunId == "run-1" && second.RunId == "run-2", "run id does not affect hash");
             var reordered = new List<BuildPlacement>(valid);
@@ -1476,7 +1502,7 @@ internal static class Program
             Check(third.Hash == first.Hash, "placement order does not change the hash");
 
             var mystery = campaign.Find("sv-04");
-            var mysteryPlan = BuildAutoPlanner.Plan(mystery);
+            var mysteryPlan = new List<BuildPlacement> { new BuildPlacement(0, "Mystery"), new BuildPlacement(1, "Gold"), new BuildPlacement(2, "Gold"), new BuildPlacement(3, "Gem"), new BuildPlacement(4, "Fire"), new BuildPlacement(5, "Chain") };
             var seedA = BuildSolver.Resolve(mystery, mysteryPlan, "seed-unity-a", "run-a");
             var seedB = BuildSolver.Resolve(mystery, mysteryPlan, "seed-unity-b", "run-b");
             Check(seedA.Hash != seedB.Hash, "mystery seed changes the outcome hash");
@@ -1486,38 +1512,30 @@ internal static class Program
             Check(stalled.Stalls[0].Reason == BuildSolver.GapReason, "missing middle stone stalls with gap: " + stalled.Stalls[0].Reason);
         });
 
-        Test("BLD-PLAN-UNITY-01 auto planner finds a toppled, star-earning plan for every build level", () =>
+        Test("BLD-SOLUTION-UNITY-01 the hints of every puzzle lead to three stars, whatever the luck", () =>
         {
-            var catalogPath = Path.Combine(repo, "unity", "DominoRushTumble", "Assets", "Resources", "build-levels.json");
-            var campaign = BuildCampaign.FromCatalogJson(File.ReadAllText(catalogPath));
-            var totalStars = 0;
-            var toppled = 0;
-            var notToppled = new List<string>();
-            var noStar = new List<string>();
+            var campaign = BuildCampaign.FromCatalogJson(File.ReadAllText(Path.Combine(repo, "unity", "DominoRushTumble", "Assets", "Resources", "build-levels.json")));
             foreach (var level in campaign.Levels)
             {
-                var plan = BuildAutoPlanner.Plan(level);
-                var result = BuildSolver.Resolve(level, plan, "seed-build-prototype", "auto");
-                if (result.Validation.IsValid && result.IsSuccess) toppled++;
-                else notToppled.Add(level.LevelId + ":" + (result.Validation.IsValid ? (result.Stalls.Count > 0 ? result.Stalls[0].Reason : result.Status) : result.Validation.Errors[0].Code));
-                if (result.Stars >= 1) totalStars += result.Stars;
-                else noStar.Add(level.LevelId);
-
-                int liveScore = 0, liveGems = 0;
-                foreach (var ev in result.Events)
+                for (var seed = 0; seed < 40; seed++)
                 {
-                    int score, gems;
-                    BuildSolver.LiveGain(level, ev, out score, out gems);
-                    liveScore += score;
-                    liveGems += gems;
+                    var result = BuildSolver.Resolve(level, level.Solution, "seed-build-" + seed, "hint");
+                    Check(result.Validation.IsValid && result.IsSuccess && result.Stars == 3, level.LevelId + ": the solution earns three stars, got " + result.Stars + " with seed " + seed);
+                    int liveScore = 0, liveGems = 0;
+                    foreach (var ev in result.Events)
+                    {
+                        int score, gems;
+                        BuildSolver.LiveGain(level, ev, out score, out gems);
+                        liveScore += score;
+                        liveGems += gems;
+                    }
+
+                    Check(liveScore == result.Score && liveGems == result.Gems, level.LevelId + ": the live counters end at the result, " + liveScore + "/" + result.Score + " and " + liveGems + "/" + result.Gems);
                 }
 
-                Check(liveScore == result.Score && liveGems == result.Gems, level.LevelId + ": the live counters end at the result, " + liveScore + "/" + result.Score + " and " + liveGems + "/" + result.Gems);
+                var empty = BuildSolver.Resolve(level, level.Solution.Take(1).ToList(), "a", "one");
+                Check(empty.Stars == 0, level.LevelId + " is not won by one stone");
             }
-
-            Console.WriteLine("  build planner: " + toppled + "/60 toppled, avg stars " + (totalStars / 60.0).ToString("0.00", CultureInfo.InvariantCulture) + (notToppled.Count > 0 ? ", failed: " + string.Join(",", notToppled.ToArray()) : string.Empty));
-            Check(noStar.Count == 0, "every level earns at least one star with its auto plan: " + string.Join(",", noStar.ToArray()));
-            Check(toppled == 60, "every level can be fully toppled: " + string.Join(",", notToppled.ToArray()));
         });
 
         Test("BLD-CAMPAIGN-UNITY-01 stars, unlock rules, next level and catalog ordering", () =>

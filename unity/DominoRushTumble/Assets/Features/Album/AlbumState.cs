@@ -102,10 +102,11 @@ namespace DominoRush.Features.Album
             var coins = 0;
             if (missing.Count == 0)
             {
-                // Every live card is owned, so dust has nothing left to craft: the card pays coins instead.
+                // Every live card is owned, so the card pays coins; its dust goes into landmarks.
                 pick = setIndex * cardsPerSet + rng.Range(0, cardsPerSet - 1);
                 Duplicates++;
                 coins = config.album.completeCardCoins;
+                Dust += config.album.duplicateDust;
             }
             else
             {
@@ -184,6 +185,11 @@ namespace DominoRush.Features.Album
                 uniqueCards = UniqueCards,
                 coins = coins,
             };
+        }
+
+        public void SpendDust(int amount)
+        {
+            Dust -= amount;
         }
 
         public string ExportCardMask()

@@ -36,7 +36,7 @@ namespace DominoRush.Core.Boot
         private Text toastText;
         private Text selectedText;
         private Button toppleButton;
-        private Button autoButton;
+        private Button hintButton;
         private Button clearButton;
         private Button skipButton;
         private readonly Dictionary<int, Button> slotButtons = new Dictionary<int, Button>();
@@ -158,7 +158,7 @@ namespace DominoRush.Core.Boot
             toastText = null;
             selectedText = null;
             toppleButton = null;
-            autoButton = null;
+            hintButton = null;
             clearButton = null;
             skipButton = null;
             slotButtons.Clear();
@@ -279,7 +279,7 @@ namespace DominoRush.Core.Boot
             toastText = null;
             selectedText = null;
             toppleButton = null;
-            autoButton = null;
+            hintButton = null;
             clearButton = null;
             skipButton = null;
         }
@@ -418,7 +418,6 @@ namespace DominoRush.Core.Boot
             skipReplay = false;
             LastResult = null;
             currentLevel = level;
-            autoPlan = null;
             placements.Clear();
             ClearScreen();
             ScreenState = "build";
@@ -540,10 +539,10 @@ namespace DominoRush.Core.Boot
             actions.offsetMax = new Vector2(-28f, 176f);
             clearButton = UiFactory.IconButton(actions, "Clear", "trash", UiTheme.ButtonQuiet, UiTheme.QuietText, OnClear, 144f);
             UiFactory.Pin((RectTransform)clearButton.transform, 0f, 0.5f, 0f, 0f, 124f, 144f);
-            autoButton = UiFactory.IconButton(actions, "Auto", "wand", UiTheme.ButtonQuiet, UiTheme.QuietText, OnAuto, 144f);
-            UiFactory.Pin((RectTransform)autoButton.transform, 0f, 0.5f, 140f, 0f, 124f, 144f);
+            hintButton = UiFactory.IconButton(actions, "Hint", "wand", UiTheme.ButtonQuiet, UiTheme.QuietText, OnHint, 144f);
+            UiFactory.Pin((RectTransform)hintButton.transform, 0f, 0.5f, 140f, 0f, 124f, 144f);
             CaptionUnder(clearButton, "Clear");
-            CaptionUnder(autoButton, "Auto");
+            CaptionUnder(hintButton, "Hint");
             toppleButton = UiFactory.ButtonGo(actions, "Topple", "TOPPLE", OnTopple, 58, 126f);
             var topple = (RectTransform)toppleButton.transform;
             UiFactory.Stretch(topple);
@@ -708,34 +707,49 @@ namespace DominoRush.Core.Boot
             TryPlace(slot, selectedStone);
         }
 
+        // Hints until the board is the whole solution. For the picture tours and the tests.
         public void AutoPlace()
         {
-            if (Busy || currentLevel == null) return;
-            OnAuto();
+            if (currentLevel == null) return;
+            while (!Busy && !Solved) OnHint();
         }
 
-        private void OnAuto()
+        private bool Solved => currentLevel.Solution.TrueForAll(Placed);
+
+        private bool Placed(BuildPlacement p)
         {
-            if (Busy || currentLevel == null) return;
-            foreach (var pair in new List<KeyValuePair<int, string>>(placements)) stage.RemoveStone(pair.Key);
-            placements.Clear();
-            var plan = BuildAutoPlanner.Plan(currentLevel);
-            autoPlan = plan;
-            foreach (var placement in plan)
+            return placements.TryGetValue(p.Slot, out var stone) && stone == p.StoneId;
+        }
+
+        // Puts one stone of a three-star board in place.
+        private void OnHint()
+        {
+            if (Busy || currentLevel == null || Solved) return;
+            var next = currentLevel.Solution.Find(p => !Placed(p));
+            if (placements.ContainsKey(next.Slot)) RemoveAt(next.Slot);
+            if (Remaining(next.StoneId) <= 0 || placements.Count >= currentLevel.StoneBudget)
             {
-                placements[placement.Slot] = placement.StoneId;
-                stage.PlaceStone(placement.Slot, placement.StoneId);
+                // Its stone, or any stone when the board is full, comes back from a place where it is wrong.
+                var needsStone = Remaining(next.StoneId) <= 0;
+                foreach (var pair in new List<KeyValuePair<int, string>>(placements))
+                {
+                    if (needsStone && pair.Value != next.StoneId) continue;
+                    if (currentLevel.Solution.Exists(p => p.Slot == pair.Key && p.StoneId == pair.Value)) continue;
+                    RemoveAt(pair.Key);
+                    break;
+                }
             }
 
-            selectedStone = FirstAvailableStone();
-            ShowToast("A plan for one star. Change it to win more!");
-            UpdateUi();
+            hints.TryGetValue(currentLevel.LevelId, out var used);
+            hints[currentLevel.LevelId] = ++used;
+            TryPlace(next.Slot, next.StoneId);
+            var stars = game.Session.StarsWithHints(used);
+            ShowToast(used == 1 ? "The first hint is free. The next one costs a star." : stars == 1 ? "With these hints the puzzle pays one star." : "With these hints the puzzle pays up to " + stars + " stars.");
         }
 
         private void OnClear()
         {
             if (Busy || currentLevel == null) return;
-            autoPlan = null;
             foreach (var pair in new List<KeyValuePair<int, string>>(placements)) stage.RemoveStone(pair.Key);
             placements.Clear();
             UpdateUi();
@@ -781,7 +795,7 @@ namespace DominoRush.Core.Boot
             }
 
             if (toppleButton != null) UiFactory.SetButtonInteractable(toppleButton, !Busy && placements.Count > 0);
-            if (autoButton != null) UiFactory.SetButtonInteractable(autoButton, !Busy);
+            if (hintButton != null) UiFactory.SetButtonInteractable(hintButton, !Busy && !Solved);
             if (clearButton != null) UiFactory.SetButtonInteractable(clearButton, !Busy && placements.Count > 0);
             if (skipButton != null) skipButton.gameObject.SetActive(Busy);
             UpdateSlotLabels();
@@ -1028,7 +1042,7 @@ namespace DominoRush.Core.Boot
                 if (game != null) game.PlayHudCelebration(result.Stars >= 3);
             }
 
-            var reward = game.Session.RecordBuildResult(currentLevel.LevelId, result.Stars, Planned);
+            var reward = game.Session.RecordBuildResult(currentLevel.LevelId, result.Stars, hints.TryGetValue(currentLevel.LevelId, out var used) ? used : 0);
             game.SaveNow();
             Busy = false;
             ShowResult(result, reward);
@@ -1120,9 +1134,8 @@ namespace DominoRush.Core.Boot
             }
         }
 
-        private List<BuildPlacement> autoPlan; // what AUTO put on the board
-        // AUTO's own board counts for one star; a board the player has changed is theirs.
-        private bool Planned => autoPlan != null && autoPlan.Count == placements.Count && autoPlan.TrueForAll(p => placements.TryGetValue(p.Slot, out var stone) && stone == p.StoneId);
+        // shortcut: counted until the game closes, move into the save if players farm it. A hint stays spent on a retry.
+        private readonly Dictionary<string, int> hints = new Dictionary<string, int>();
 
         private void ShowResult(BuildToppleResult result, BuildRewardResult reward)
         {
@@ -1130,7 +1143,7 @@ namespace DominoRush.Core.Boot
             ScreenState = "result";
             if (overlayRoot != null) Destroy(overlayRoot.gameObject);
             string note;
-            if (result.IsSuccess) note = stars >= 3 ? "A perfect run!" : Planned ? "AUTO earns one star. Build your own run for all three." : "The chain reached the finish. Try again for more stars.";
+            if (result.IsSuccess) note = stars >= 3 ? "A perfect run!" : result.Stars > stars ? "The chain reached the finish. Hints cost stars." : "The chain reached the finish. Try again for more stars.";
             else if (result.Stalls.Count > 0)
             {
                 var reason = result.Stalls[0].Reason;

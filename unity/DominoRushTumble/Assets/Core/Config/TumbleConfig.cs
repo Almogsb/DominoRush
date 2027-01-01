@@ -22,6 +22,7 @@ namespace DominoRush.Core.Config
         public RaidChoiceConfig raid;
         public IncomingConfig incoming;
         public ComboConfig combo;
+        public MaterialsConfig materials;
         public AlbumConfig album;
         public DailiesConfig dailies;
         public WorldConfig[] worlds;
@@ -247,7 +248,24 @@ namespace DominoRush.Core.Config
         public int tripleCoins;
         public int fourCoins;
         public int harmonyCoins;
+        // Added to the coins of the push, in percent.
+        public int goodPercent;
+        public int perfectPercent;
+        public int pairPercent;
+        public int triplePercent;
+        public int fourPercent;
+        public int harmonyPercent;
         public int stormEnergy;
+    }
+
+    // What a landmark costs besides coins: one step takes shields, one takes relic dust. One number for each world.
+    [Serializable]
+    public sealed class MaterialsConfig
+    {
+        public int shieldStep;
+        public int[] shields;
+        public int dustStep;
+        public int[] dust;
     }
 
     [Serializable]

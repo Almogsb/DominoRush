@@ -148,16 +148,27 @@ namespace DominoRush.Features.Tumble
 
         public int Coins()
         {
-            var coins = 0;
-            foreach (var grade in grades) coins += grade == ComboGrade.Perfect ? config.perfectCoins : grade == ComboGrade.Good ? config.goodCoins : 0;
+            return Sum(config.goodCoins, config.perfectCoins, config.pairCoins, config.tripleCoins, config.fourCoins, config.harmonyCoins);
+        }
+
+        // How much more the push itself pays.
+        public int Percent()
+        {
+            return Sum(config.goodPercent, config.perfectPercent, config.pairPercent, config.triplePercent, config.fourPercent, config.harmonyPercent);
+        }
+
+        private int Sum(int good, int perfect, int pair, int triple, int four, int harmony)
+        {
+            var sum = 0;
+            foreach (var grade in grades) sum += grade == ComboGrade.Perfect ? perfect : grade == ComboGrade.Good ? good : 0;
             for (var beat = 0; beat < Beats; beat++)
             {
                 var run = RunEndingAt(beat);
                 if (beat + 1 < Beats && RunEndingAt(beat + 1) == run + 1) continue; // still growing
-                coins += run == 4 ? config.fourCoins : run == 3 ? config.tripleCoins : run == 2 ? config.pairCoins : 0;
+                sum += run == 4 ? four : run == 3 ? triple : run == 2 ? pair : 0;
             }
 
-            return IsHarmony ? coins + config.harmonyCoins : coins;
+            return IsHarmony ? sum + harmony : sum;
         }
     }
 }

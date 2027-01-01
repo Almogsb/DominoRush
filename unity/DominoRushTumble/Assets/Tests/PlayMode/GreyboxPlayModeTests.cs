@@ -54,7 +54,7 @@ namespace DominoRush.Tests.PlayMode
                 Assert.IsNotNull(game.Hud, "HUD not created");
                 Assert.IsNotNull(UnityEngine.EventSystems.EventSystem.current, "EventSystem present for pointer input");
                 Assert.IsNotNull(game.MainCamera, "camera missing");
-                Assert.AreEqual("g0-tumble-v3", game.Config.configVersion);
+                Assert.AreEqual("g0-tumble-v4", game.Config.configVersion);
                 Assert.AreEqual(6, game.World.landmarks.Count);
                 Assert.GreaterOrEqual(game.World.dominoes.Count, 40);
                 Assert.AreEqual(3, game.World.rivals.Count);
@@ -77,7 +77,7 @@ namespace DominoRush.Tests.PlayMode
                     if (i == 0)
                     {
                         Assert.IsTrue(game.ShowFtueOverlay && game.FtueStageKey == "first_upgrade", "the build tip follows the first coins");
-                        var index = game.Session.Kingdom.CheapestAffordableIndex(game.Session.Coins);
+                        var index = game.Session.CheapestBuildable();
                         Assert.GreaterOrEqual(index, 0, "expected an affordable landmark after the first push");
                         game.RequestUpgradeLandmark(index);
                         yield return null;

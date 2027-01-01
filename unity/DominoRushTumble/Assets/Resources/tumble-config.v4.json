@@ -1,7 +1,7 @@
 {
   "schemaVersion": 3,
-  "configVersion": "g0-tumble-v3",
-  "description": "Tumble Kingdoms release economy. v2 is frozen and historical; v3 makes raids, rival attacks and gems real, separates the three lanes, lengthens sessions, pays for Build & Topple stars, and leaves out simulated purchases, ads and the guild.",
+  "configVersion": "g0-tumble-v4",
+  "description": "Tumble Kingdoms economy. v3 is frozen; v4 lets an element combo raise the coins of its push, makes landmarks from the second world on take shields and relic dust besides coins, and raises the last two steps of the first world by a tenth to keep its pace.",
   "design": {
     "worlds": 6,
     "landmarksPerWorld": 6,
@@ -251,13 +251,25 @@
   "combo": {
     "goodWindowMs": 170,
     "perfectWindowMs": 75,
-    "goodCoins": 4,
-    "perfectCoins": 8,
-    "pairCoins": 6,
-    "tripleCoins": 30,
-    "fourCoins": 120,
-    "harmonyCoins": 40,
+    "goodCoins": 2,
+    "perfectCoins": 4,
+    "pairCoins": 3,
+    "tripleCoins": 15,
+    "fourCoins": 60,
+    "harmonyCoins": 20,
+    "goodPercent": 3,
+    "perfectPercent": 5,
+    "pairPercent": 5,
+    "triplePercent": 20,
+    "fourPercent": 60,
+    "harmonyPercent": 40,
     "stormEnergy": 20
+  },
+  "materials": {
+    "shieldStep": 2,
+    "shields": [0, 1, 1, 1, 2, 2],
+    "dustStep": 3,
+    "dust": [0, 45, 180, 260, 340, 420]
   },
   "album": {
     "sets": 7,
@@ -284,8 +296,8 @@
           "steps": [
             300,
             750,
-            1600,
-            3100
+            1750,
+            3400
           ]
         },
         {
@@ -294,8 +306,8 @@
           "steps": [
             500,
             1200,
-            2500,
-            4350
+            2750,
+            4800
           ]
         },
         {
@@ -304,8 +316,8 @@
           "steps": [
             750,
             1600,
-            3250,
-            5500
+            3600,
+            6050
           ]
         },
         {
@@ -314,8 +326,8 @@
           "steps": [
             700,
             1500,
-            2900,
-            5050
+            3200,
+            5550
           ]
         },
         {
@@ -324,8 +336,8 @@
           "steps": [
             650,
             1400,
-            2700,
-            4700
+            2950,
+            5150
           ]
         },
         {
@@ -334,8 +346,8 @@
           "steps": [
             600,
             1300,
-            2500,
-            4350
+            2750,
+            4800
           ]
         }
       ]

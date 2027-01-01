@@ -22,6 +22,8 @@ namespace DominoRush.Features.Kingdom
         public int previousStep;
         public int newStep;
         public int cost;
+        public int shields;
+        public int dust;
         public bool landmarkCompleted;
         public bool worldCompleted;
         public bool repaired;
@@ -88,8 +90,11 @@ namespace DominoRush.Features.Kingdom
             }
         }
 
+        private readonly MaterialsConfig materials;
+
         public KingdomState(TumbleConfig config)
         {
+            materials = config.materials;
             if (config.worlds == null) return;
             foreach (var world in config.worlds)
             {
@@ -133,7 +138,18 @@ namespace DominoRush.Features.Kingdom
             return landmark.step >= landmark.steps.Length ? int.MaxValue : landmark.steps[landmark.step];
         }
 
-        public int CheapestAffordableIndex(int coins)
+        // Shields and dust that the next step of a landmark takes besides its coins.
+        public int ShieldsFor(LandmarkProgress landmark)
+        {
+            return materials == null || landmark.damaged || landmark.step != materials.shieldStep ? 0 : materials.shields[WorldIndex];
+        }
+
+        public int DustFor(LandmarkProgress landmark)
+        {
+            return materials == null || landmark.damaged || landmark.step != materials.dustStep ? 0 : materials.dust[WorldIndex];
+        }
+
+        public int CheapestAffordableIndex(int coins, int shields, int dust)
         {
             var bestIndex = -1;
             var bestCost = int.MaxValue;
@@ -143,7 +159,7 @@ namespace DominoRush.Features.Kingdom
                 if (landmark.damaged) continue;
                 if (landmark.step >= landmark.steps.Length) continue;
                 var cost = landmark.steps[landmark.step];
-                if (cost <= coins && cost < bestCost)
+                if (cost <= coins && cost < bestCost && ShieldsFor(landmark) <= shields && DustFor(landmark) <= dust)
                 {
                     bestCost = cost;
                     bestIndex = i;
@@ -155,7 +171,7 @@ namespace DominoRush.Features.Kingdom
 
         public int CompletedLandmarks => Worlds.Count == 0 ? 0 : Worlds[WorldIndex].CompletedLandmarks;
 
-        public KingdomUpgradeResult TryUpgrade(int index, ref int coins, int repairCoins = 100)
+        public KingdomUpgradeResult TryUpgrade(int index, ref int coins, int shields, int dust, int repairCoins = 100)
         {
             if (index < 0 || index >= Landmarks.Count)
             {
@@ -192,6 +208,13 @@ namespace DominoRush.Features.Kingdom
                 return new KingdomUpgradeResult { ok = false, error = "NotEnoughCurrency", landmarkIndex = index, landmarkId = landmark.id, cost = cost, worldId = WorldId };
             }
 
+            var needShields = ShieldsFor(landmark);
+            var needDust = DustFor(landmark);
+            if (needShields > shields || needDust > dust)
+            {
+                return new KingdomUpgradeResult { ok = false, error = needShields > shields ? "NotEnoughShields" : "NotEnoughDust", landmarkIndex = index, landmarkId = landmark.id, cost = cost, shields = needShields, dust = needDust, worldId = WorldId };
+            }
+
             var previousStep = landmark.step;
             coins -= cost;
             landmark.step++;
@@ -204,6 +227,8 @@ namespace DominoRush.Features.Kingdom
                 previousStep = previousStep,
                 newStep = landmark.step,
                 cost = cost,
+                shields = needShields,
+                dust = needDust,
                 landmarkCompleted = landmark.step >= landmark.steps.Length,
                 worldCompleted = IsComplete,
             };

@@ -64,6 +64,7 @@ namespace DominoRush.Core.UI
         private Image pushGlow;
         private Button skipButton;
         private RectTransform comboRoot;
+        private Text comboTimes;
         private RectTransform comboMarker;
         private readonly Image[] comboDiscs = new Image[ElementCombo.Beats];
         private readonly Text[] comboHidden = new Text[ElementCombo.Beats];
@@ -107,6 +108,7 @@ namespace DominoRush.Core.UI
         private float lastChipPulse = -10f;
         private float nextTipTime;
         private float nextTextRefresh;
+        private static readonly string[] LaneGifts = { "Coins", "Cards", "Shields" };
         private static readonly string[] HudLanes = { LaneIds.Fortune, LaneIds.Relics, LaneIds.Guard };
         private int tipIndex;
         private int lastLevelSeen = 1;
@@ -148,7 +150,7 @@ namespace DominoRush.Core.UI
             if (name == "stoke") { BuildStokePanel(null); stokePreview = true; return; } // preview: marker frozen
             if (name == "confirm-reset") { ConfirmReset(); return; }
             if (name == "raid-prompt") { ReopenPrompt(); return; }
-            if (name == "error") { BuildErrorScreen("tumble-config.v3.json could not be read."); return; }
+            if (name == "error") { BuildErrorScreen("tumble-config.v4.json could not be read."); return; }
             OpenSheet(name);
         }
 
@@ -398,9 +400,9 @@ namespace DominoRush.Core.UI
             UiFactory.Anchor(lanes, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0f));
             lanes.offsetMin = new Vector2(28f, 276f);
             lanes.offsetMax = new Vector2(-28f, 398f);
-            BuildLane(lanes, 0, "Fortune", "Coins", "coin", UiTheme.Gold);
-            BuildLane(lanes, 1, "Relics", "Cards", "card", UiTheme.Violet);
-            BuildLane(lanes, 2, "Guard", "Shields", "shield", UiTheme.Blue);
+            BuildLane(lanes, 0, "Fortune", LaneGifts[0], "coin", UiTheme.Gold);
+            BuildLane(lanes, 1, "Relics", LaneGifts[1], "card", UiTheme.Violet);
+            BuildLane(lanes, 2, "Guard", LaneGifts[2], "shield", UiTheme.Blue);
 
             pushChip = UiFactory.CreateRect("Pushes", hud);
             UiFactory.Anchor(pushChip, new Vector2(0f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 0f));
@@ -805,6 +807,10 @@ namespace DominoRush.Core.UI
 
             var marker = UiFactory.AddOverlay(comboRoot, "Marker", UiFactory.Rounded(6), Color.white);
             comboMarker = marker.rectTransform;
+            var times = UiFactory.Pill(comboRoot, "Times", "x1.00", UiTheme.Sun, UiTheme.Ink, 34, 56f); // what the push pays so far
+            UiFactory.Pin(times, 0.5f, 1f, 0f, 6f, times.sizeDelta.x + 16f, 56f);
+            times.pivot = new Vector2(0.5f, 0.5f);
+            comboTimes = times.GetComponentInChildren<Text>();
             comboRoot.gameObject.SetActive(false);
         }
 
@@ -819,6 +825,14 @@ namespace DominoRush.Core.UI
             if (comboRoot.gameObject.activeSelf != (combo != null)) comboRoot.gameObject.SetActive(combo != null);
             if (combo == null) return;
             var now = game.Director.ChainTime;
+            comboTimes.transform.parent.gameObject.SetActive(combo.Percent() > 0);
+            var timesNow = "x" + (1f + (combo.Percent() / 100f)).ToString("0.00", CultureInfo.InvariantCulture);
+            if (comboTimes.text != timesNow)
+            {
+                UiFactory.SetText(comboTimes, timesNow);
+                UiMotion.Pulse(comboTimes.transform.parent, 1.2f, 0.2f);
+            }
+
             UiFactory.Anchor(comboMarker, new Vector2(ComboX(now), 0.5f), new Vector2(ComboX(now), 0.5f), new Vector2(0.5f, 0.5f));
             comboMarker.sizeDelta = new Vector2(12f, 140f);
             for (var i = 0; i < ElementCombo.Beats; i++)
@@ -891,12 +905,15 @@ namespace DominoRush.Core.UI
             UiFactory.SetButtonColors(pushButton, session.Pushes <= 0 ? UiTheme.ButtonPrimary : UiTheme.ButtonGo, session.Pushes <= 0 ? UiTheme.PrimaryText : UiTheme.AccentText);
             UiFactory.SetButtonInteractable(pushButton, !game.Busy);
 
+            var goal = session.GoalIndex();
+            var wanted = goal < 0 ? null : session.MissingShields(session.Kingdom.Landmarks[goal]) > 0 ? LaneIds.Guard : session.MissingDust(session.Kingdom.Landmarks[goal]) > 0 ? LaneIds.Relics : null;
             for (var i = 0; i < 3; i++)
             {
+                UiFactory.SetText(laneSubs[i], HudLanes[i] == wanted ? "Needed" : LaneGifts[i]);
                 var selected = game.SelectedLane == HudLanes[i];
                 UiFactory.SetButtonColors(laneButtons[i], selected ? UiTheme.Selected : UiTheme.Card, UiTheme.Text);
                 laneTitles[i].color = selected ? UiTheme.SelectedText : UiTheme.Text;
-                laneSubs[i].color = selected ? UiTheme.SelectedMuted : UiTheme.Muted;
+                laneSubs[i].color = selected ? UiTheme.SelectedMuted : HudLanes[i] == wanted ? UiTheme.Text : UiTheme.Muted;
             }
 
             var questReady = UpdateBadges(session);
@@ -986,24 +1003,16 @@ namespace DominoRush.Core.UI
         private string GoalLine(PrototypeSession session, out int cost)
         {
             cost = 0;
-            string name = null;
-            var started = false;
-            foreach (var landmark in session.Kingdom.Landmarks)
-            {
-                if (landmark.damaged)
-                {
-                    cost = game.Config.incoming.repairCoins;
-                    return "Repair " + landmark.name;
-                }
-
-                if (landmark.step >= landmark.steps.Length) continue;
-                if (name != null && landmark.steps[landmark.step] >= cost) continue;
-                cost = landmark.steps[landmark.step];
-                name = landmark.name;
-                started = landmark.step > 0;
-            }
-
-            return name == null ? session.Kingdom.WorldName + " complete" : (started ? "Upgrade " : "Build ") + name;
+            var index = session.GoalIndex();
+            if (index < 0) return session.Kingdom.WorldName + " complete";
+            var landmark = session.Kingdom.Landmarks[index];
+            cost = landmark.damaged ? game.Config.incoming.repairCoins : landmark.steps[landmark.step];
+            if (landmark.damaged) return "Repair " + landmark.name;
+            var shields = session.MissingShields(landmark);
+            if (shields > 0) return "Needs " + shields + (shields == 1 ? " more shield" : " more shields");
+            var dust = session.MissingDust(landmark);
+            if (dust > 0) return "Needs " + dust + " more relic dust";
+            return (landmark.step > 0 ? "Upgrade " : "Build ") + landmark.name;
         }
 
         private void UpdateLandmarkTags()
@@ -1017,14 +1026,7 @@ namespace DominoRush.Core.UI
             var count = Mathf.Min(landmarkTags.Count, game.World.landmarks.Count);
             var positions = new Vector2[count];
             var order = new List<int>(count);
-            var goalIndex = -1; // the cheapest thing left to build; the World map (goal card) lists the rest
-            for (var i = 0; i < count; i++)
-            {
-                var progress = game.LandmarkAt(i);
-                if (progress == null || progress.damaged || progress.step >= progress.steps.Length) continue;
-                var best = goalIndex < 0 ? null : game.LandmarkAt(goalIndex);
-                if (best == null || progress.steps[progress.step] < best.steps[best.step]) goalIndex = i;
-            }
+            var goalIndex = game.Session.GoalIndex(); // the World map (goal card) lists the rest
 
             for (var i = 0; i < count; i++)
             {
@@ -1039,10 +1041,12 @@ namespace DominoRush.Core.UI
 
                 var complete = progress.step >= progress.steps.Length;
                 var cost = progress.damaged ? game.Config.incoming.repairCoins : complete ? 0 : progress.steps[progress.step];
-                var affordable = (progress.damaged || !complete) && cost <= game.Session.Coins;
+                var shields = game.Session.MissingShields(progress);
+                var dust = game.Session.MissingDust(progress);
+                var affordable = (progress.damaged || !complete) && cost <= game.Session.Coins && shields == 0 && dust == 0;
                 UiFactory.SetText(tag.Name, progress.damaged ? "Repair " + progress.name : progress.name);
-                UiFactory.SetText(tag.Cost, complete && !progress.damaged ? "Grand" : UiText.FormatNumber(cost));
-                var icon = complete && !progress.damaged ? "star" : "coin";
+                UiFactory.SetText(tag.Cost, complete && !progress.damaged ? "Grand" : shields > 0 ? shields + " more" : dust > 0 ? dust + " more" : UiText.FormatNumber(cost));
+                var icon = complete && !progress.damaged ? "star" : shields > 0 ? "shield" : dust > 0 ? "dust" : "coin";
                 if (tag.IconKind != icon)
                 {
                     tag.IconKind = icon;

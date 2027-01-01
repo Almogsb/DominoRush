@@ -104,7 +104,8 @@ namespace DominoRush.Core.Boot
             var run = combo.LongestRun(out lastBeat);
             var plain = run < 2 && !combo.IsHarmony;
             var name = combo.IsHarmony ? "HARMONY!" : combo.IsStorm && run == 4 ? UiContent.StormName(combo.Element(0)) + "!" : run == 4 ? "FOUR IN A ROW!" : run == 3 ? "TRIPLE!" : run == 2 ? "PAIR!" : "COMBO";
-            fx.FloatingText(name + " +" + coins, AheadOfCamera(0.5f), VfxPools.TextGold, plain ? 0.85f : 1.1f);
+            var times = (1f + (combo.Percent() / 100f)).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+            fx.FloatingText(name + "\nx" + times + " +" + coins, AheadOfCamera(0.15f), VfxPools.TextGold, plain ? 0.85f : 1.1f);
             if (plain) return;
             if (gradeText != null) gradeText.Hide(); // the signs need its place
             fx.Celebrate(combo, run, lastBeat);
