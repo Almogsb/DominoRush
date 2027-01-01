@@ -71,6 +71,7 @@ namespace DominoRush.Core.Boot
         public readonly List<RivalPlotView> rivals = new List<RivalPlotView>();
         public Transform rocco;
         public Transform roccoHead;
+        public Transform roccoEyes;
         public Transform roccoBody;
         public Transform roccoEarLeft;
         public Transform roccoEarRight;
@@ -81,6 +82,7 @@ namespace DominoRush.Core.Boot
         public GameObject beacon;
         public GameObject playerShieldRing;
         public readonly Dictionary<string, GameObject> roccoOutfits = new Dictionary<string, GameObject>();
+        public readonly Dictionary<string, GameObject> roccoHats = new Dictionary<string, GameObject>(); // what an outfit wears on the head
         public string roccoOutfit = "explorer";
         public readonly List<Transform> clouds = new List<Transform>();
         public readonly List<Transform> butterflies = new List<Transform>();
@@ -1113,10 +1115,14 @@ namespace DominoRush.Core.Boot
             Part(head, PrimitiveType.Sphere, "MaskPatchR", new Vector3(0.21f, 0.08f, 0.3f), new Vector3(0.34f, 0.3f, 0.24f), furDark);
             Part(head, PrimitiveType.Sphere, "Snout", new Vector3(0f, -0.13f, 0.4f), new Vector3(0.42f, 0.32f, 0.34f), cream);
             Part(head, PrimitiveType.Sphere, "Nose", new Vector3(0f, -0.06f, 0.58f), new Vector3(0.13f, 0.1f, 0.1f), p.dark);
-            Part(head, PrimitiveType.Sphere, "EyeL", new Vector3(-0.21f, 0.13f, 0.42f), new Vector3(0.17f, 0.18f, 0.12f), p.dark);
-            Part(head, PrimitiveType.Sphere, "EyeR", new Vector3(0.21f, 0.13f, 0.42f), new Vector3(0.17f, 0.18f, 0.12f), p.dark);
-            Part(head, PrimitiveType.Sphere, "GlintL", new Vector3(-0.24f, 0.17f, 0.47f), new Vector3(0.085f, 0.085f, 0.05f), p.white);
-            Part(head, PrimitiveType.Sphere, "GlintR", new Vector3(0.18f, 0.17f, 0.47f), new Vector3(0.085f, 0.085f, 0.05f), p.white);
+            var eyes = new GameObject("Eyes").transform; // their own pivot, so a blink squeezes them in place
+            eyes.SetParent(head, false);
+            eyes.localPosition = new Vector3(0f, 0.13f, 0.42f);
+            world.roccoEyes = eyes;
+            Part(eyes, PrimitiveType.Sphere, "EyeL", new Vector3(-0.21f, 0f, 0f), new Vector3(0.18f, 0.2f, 0.12f), p.dark);
+            Part(eyes, PrimitiveType.Sphere, "EyeR", new Vector3(0.21f, 0f, 0f), new Vector3(0.18f, 0.2f, 0.12f), p.dark);
+            Part(eyes, PrimitiveType.Sphere, "GlintL", new Vector3(-0.24f, 0.04f, 0.05f), new Vector3(0.085f, 0.085f, 0.05f), p.white);
+            Part(eyes, PrimitiveType.Sphere, "GlintR", new Vector3(0.18f, 0.04f, 0.05f), new Vector3(0.085f, 0.085f, 0.05f), p.white);
             Part(head, PrimitiveType.Cube, "BrowL", new Vector3(-0.22f, 0.31f, 0.37f), new Vector3(0.18f, 0.045f, 0.05f), p.dark, new Vector3(0f, 0f, 16f));
             Part(head, PrimitiveType.Cube, "BrowR", new Vector3(0.22f, 0.31f, 0.37f), new Vector3(0.18f, 0.045f, 0.05f), p.dark, new Vector3(0f, 0f, -16f));
             Part(head, PrimitiveType.Sphere, "Smile", new Vector3(0f, -0.22f, 0.54f), new Vector3(0.24f, 0.08f, 0.06f), p.dark);
@@ -1195,7 +1201,7 @@ namespace DominoRush.Core.Boot
             var tail = new GameObject("Tail").transform;
             tail.SetParent(model, false);
             tail.localPosition = new Vector3(0f, 0.62f, -0.36f);
-            tail.localRotation = Quaternion.Euler(-38f, 0f, 0f);
+            tail.localRotation = Quaternion.Euler(-16f, 112f, 0f); // behind him and out to the side, where the stripes show
             world.roccoTail = tail;
             for (var i = 0; i < 6; i++)
             {
@@ -1208,7 +1214,7 @@ namespace DominoRush.Core.Boot
                 var arm = new GameObject(side < 0 ? "ArmLeft" : "ArmRight").transform;
                 arm.SetParent(model, false);
                 arm.localPosition = new Vector3(side * 0.48f, 1.06f, 0.08f);
-                arm.localRotation = Quaternion.Euler(0f, 0f, side * -28f);
+                arm.localRotation = Quaternion.Euler(0f, 0f, side * 24f);
                 Part(arm, PrimitiveType.Capsule, "Arm", new Vector3(0f, -0.2f, 0f), new Vector3(0.24f, 0.28f, 0.24f), fur);
                 Part(arm, PrimitiveType.Sphere, "Paw", new Vector3(0f, -0.44f, 0.04f), new Vector3(0.24f, 0.2f, 0.26f), cream);
                 if (side < 0)
@@ -1225,11 +1231,22 @@ namespace DominoRush.Core.Boot
             }
 
             // One mesh per colour and moving limb instead of forty small parts.
-            var limbs = new List<Transform> { world.roccoBody, head, earLeft, earRight, tail, world.roccoArmLeft, world.roccoArmRight };
-            foreach (var outfit in world.roccoOutfits.Values)
+            var limbs = new List<Transform> { world.roccoBody, head, eyes, earLeft, earRight, tail, world.roccoArmLeft, world.roccoArmRight };
+            foreach (var pair in world.roccoOutfits)
             {
-                outfit.SetActive(true); // only active parts are merged
-                limbs.Add(outfit.transform);
+                var outfit = pair.Value.transform;
+                outfit.gameObject.SetActive(true); // only active parts are merged
+                limbs.Add(outfit);
+                // Hats, helmets and the eye patch turn with the head; belts and vests stay on the body.
+                var hat3d = new GameObject("Hat_" + pair.Key).transform;
+                hat3d.SetParent(head, false);
+                for (var i = outfit.childCount - 1; i >= 0; i--)
+                {
+                    if (outfit.GetChild(i).localPosition.y > 1.6f) outfit.GetChild(i).SetParent(hat3d, true);
+                }
+
+                world.roccoHats[pair.Key] = hat3d.gameObject;
+                limbs.Add(hat3d);
             }
 
             foreach (var limb in limbs) MergeParts(limb, limbs);
@@ -1749,6 +1766,8 @@ namespace DominoRush.Core.Boot
             foreach (var pair in world.roccoOutfits)
             {
                 if (pair.Value != null) pair.Value.SetActive(pair.Key == outfit);
+                GameObject hat;
+                if (world.roccoHats.TryGetValue(pair.Key, out hat) && hat != null) hat.SetActive(pair.Key == outfit);
             }
         }
 
@@ -1759,12 +1778,14 @@ namespace DominoRush.Core.Boot
             for (var i = 0; i < world.dominoes.Count; i++) world.ShowStone(i, -1);
         }
 
-        private static Material plaster;
+        private static readonly Dictionary<Material, Material> undercoats = new Dictionary<Material, Material>();
 
-        private static Material Plaster()
+        // The first thin coat of the real colour: a building site already shows what it will become.
+        private static Material Undercoat(Material real)
         {
-            if (plaster == null) plaster = MakeMaterial(new Color(0.88f, 0.85f, 0.8f), 0f, 0.1f);
-            return plaster;
+            Material coat;
+            if (undercoats.TryGetValue(real, out coat) && coat != null) return coat;
+            return undercoats[real] = MakeMaterial(Color.Lerp(real.HasProperty("_BaseColor") ? real.GetColor("_BaseColor") : Color.white, new Color(0.96f, 0.92f, 0.86f), 0.55f), 0f, 0.1f);
         }
 
         public static void ApplyLandmarkState(LandmarkView view, int step, bool damaged)
@@ -1781,7 +1802,7 @@ namespace DominoRush.Core.Boot
                 if (ruin != null) ruin.gameObject.SetActive(showRuin);
             }
 
-            // The whole building stands from the first step as a plaster model, and each step brings one part of it to life.
+            // The whole building stands from the first step in a pale undercoat, and each step brings one part of it to full colour.
             for (var i = 0; i < view.blocks.Length; i++)
             {
                 if (view.blocks[i] == null) continue;
@@ -1791,7 +1812,7 @@ namespace DominoRush.Core.Boot
                 {
                     Material real;
                     if (!view.paint.TryGetValue(renderer, out real)) view.paint[renderer] = real = renderer.sharedMaterial;
-                    renderer.sharedMaterial = i < clamped ? real : Plaster();
+                    renderer.sharedMaterial = i < clamped ? real : Undercoat(real);
                 }
             }
 
@@ -1938,9 +1959,8 @@ namespace DominoRush.Core.Boot
             {
                 view.blocks[i] = MakeStep(root, i, "Step");
                 var parent = view.blocks[i].transform;
-                // Plaster behind scaffolding, then painted, then its yard moves in, then finished with a flag.
-                var building = Model(parent, main, new Vector3(0f, 0.18f, 0f), height, 180f);
-                if (i == 0) foreach (var renderer in building.GetComponentsInChildren<Renderer>()) renderer.sharedMaterial = Plaster();
+                // Low behind scaffolding, then full height, then its yard moves in, then finished with a flag.
+                Model(parent, main, new Vector3(0f, 0.18f, 0f), i == 0 ? height * 0.74f : height, 180f);
                 if (i < stepCount - 1) Model(parent, "building_scaffolding", new Vector3(outside * 1.05f, 0.18f, -0.3f), height * (i == stepCount - 2 ? 0.35f : 0.62f), 30f);
                 if (i >= stepCount - 2) Model(parent, side, new Vector3(-outside * 1.05f, 0.18f, 0.75f), side.StartsWith("building") ? 1.2f : 0.6f, 35f);
                 if (i == stepCount - 1) Model(parent, "flag_red", new Vector3(outside * 1.1f, 0.18f, -0.7f), 1.5f, 180f);

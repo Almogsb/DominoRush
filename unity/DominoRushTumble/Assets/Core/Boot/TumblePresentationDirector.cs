@@ -706,6 +706,7 @@ namespace DominoRush.Core.Boot
         private void TriggerRoccoBigMoment(TumbleResult result)
         {
             var outcome = result != null ? result.outcome : null;
+            if (game != null) game.CheerRocco(outcome == TumbleOutcomes.Jackpot ? 2.4f : result != null && result.bigMoment ? 1.7f : 1f);
             if (outcome == TumbleOutcomes.Jackpot)
             {
                 roccoHop = 0.35f;

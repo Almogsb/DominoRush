@@ -185,6 +185,7 @@ namespace DominoRush.Core.Boot
 
             if (string.IsNullOrEmpty(shotPath)) return;
             AudioDirector.Silent = true; // screenshot runs are automated: keep them silent
+            Application.runInBackground = true; // a window that never got the focus would wait for it forever
             AudioListener.volume = 0f;
             SetPersistenceEnabled(false); // and never write the player's save
             StartCoroutine(ScreenshotRoutine(shotPath, shotSheet, shotPush, delay, shotBuildSelect, shotBuildLevel, shotBuildAuto, shotBuildTopple, shotBuildCodex, shotWorld));
@@ -796,6 +797,7 @@ namespace DominoRush.Core.Boot
                 Rig.SetShot(CameraShot.Upgrade);
             }
 
+            CheerRocco(result.worldCompleted ? 3.4f : result.landmarkCompleted ? 2.2f : 1.2f);
             var upgradeVfx = Director != null ? Director.GetComponent<VfxDirector>() : null;
             if (upgradeVfx != null && World != null && result.landmarkIndex >= 0 && result.landmarkIndex < World.landmarks.Count)
             {
@@ -1285,16 +1287,56 @@ namespace DominoRush.Core.Boot
             if (!DominoRush.Core.Accessibility.AccessibilitySettings.ReducedMotion) AnimateRocco(dt);
         }
 
+        private float roccoCheer;    // 0 rest, 1 both arms up
+        private float roccoCheerUntil;
+        private float roccoWave;     // 0 rest, 1 one arm greets
+        private float roccoYaw;
+
+        public void CheerRocco(float seconds)
+        {
+            roccoCheerUntil = Mathf.Max(roccoCheerUntil, Time.time + seconds);
+        }
+
         private void AnimateRocco(float dt)
         {
+            if (World.roccoHead == null) return;
             var t = Time.time;
-            if (World.roccoHead != null) World.roccoHead.localRotation = Quaternion.Euler(Mathf.Sin(t * 1.4f) * 3f, Mathf.Sin(t * 0.7f) * 5f, 0f);
-            if (World.roccoTail != null) World.roccoTail.localRotation = Quaternion.Euler(-38f + Mathf.Sin(t * 1.7f) * 4f, Mathf.Sin(t * 2.2f) * 16f, 0f);
+            roccoCheer = Mathf.MoveTowards(roccoCheer, t < roccoCheerUntil ? 1f : 0f, dt * 6f);
+            var greets = !Busy && roccoCheer <= 0f && t % 9f > 7.2f;
+            roccoWave = Mathf.MoveTowards(roccoWave, greets ? 1f : 0f, dt * 4f);
+
+            // He follows the falling stones, and otherwise looks at the player with a glance to the line now and then.
+            var yaw = Mathf.Sin(t * 0.7f) * 5f;
+            var glance = !Busy && t % 11f > 4f && t % 11f < 5.4f;
+            if ((Busy && roccoCheer <= 0f || glance) && World.dominoes.Count > 0)
+            {
+                var front = 0;
+                for (var i = 0; i < World.dominoes.Count; i++) if (Quaternion.Angle(World.dominoes[i].pivot.rotation, World.dominoes[i].restRotation) > 20f) front = i;
+                var local = World.roccoHead.parent.InverseTransformPoint(World.dominoes[front].pivot.position);
+                yaw = Mathf.Clamp(Mathf.Atan2(local.x, local.z) * Mathf.Rad2Deg, -62f, 62f);
+            }
+
+            roccoYaw = Mathf.Lerp(roccoYaw, yaw, 1f - Mathf.Exp(-dt * 7f));
+            World.roccoHead.localRotation = Quaternion.Euler((Mathf.Sin(t * 1.4f) * 3f) - (roccoCheer * 12f), roccoYaw, (Mathf.Sin(t * 0.9f) * 3f) + (roccoWave * 8f));
+            if (World.roccoEyes != null)
+            {
+                var blink = t % 3.7f < 0.13f || t % 7.4f > 7.15f && t % 7.4f < 7.27f;
+                World.roccoEyes.localScale = new Vector3(1f, blink ? 0.12f : 1f + (roccoCheer * 0.12f), 1f);
+            }
+
+            var breath = Mathf.Sin(t * 2.1f) * 0.018f;
+            if (World.roccoBody != null) World.roccoBody.localScale = new Vector3(0.95f * (1f + breath), 1.1f * (1f - (breath * 0.5f)), 0.8f * (1f + breath));
+            var wag = 2.2f + (roccoCheer * 7f);
+            if (World.roccoTail != null) World.roccoTail.localRotation = Quaternion.Euler(-16f + Mathf.Sin(t * 1.7f) * 4f, 112f + (Mathf.Sin(t * wag) * 13f), 0f);
             if (World.roccoEarLeft != null) World.roccoEarLeft.localRotation = Quaternion.Euler(0f, 0f, Mathf.Sin(t * 2.6f) * 7f);
             if (World.roccoEarRight != null) World.roccoEarRight.localRotation = Quaternion.Euler(0f, 0f, -Mathf.Sin(t * 2.3f + 0.7f) * 7f);
-            var wave = Mathf.Sin(t * 1.8f) * 5f;
-            if (World.roccoArmLeft != null) World.roccoArmLeft.localRotation = Quaternion.Euler(wave, 0f, 28f + Mathf.Sin(t * 1.6f) * 4f);
-            if (World.roccoArmRight != null) World.roccoArmRight.localRotation = Quaternion.Euler(-wave, 0f, -28f - Mathf.Sin(t * 1.5f + 0.4f) * 4f);
+
+            var swing = Mathf.Sin(t * 1.8f) * 5f;
+            var shake = Mathf.Sin(t * 15f) * 12f;
+            var rest = Mathf.Sin(t * 1.6f) * 4f;
+            // From hanging beside the body out and up to over the head.
+            if (World.roccoArmLeft != null) World.roccoArmLeft.localRotation = Quaternion.Euler(swing, 0f, Mathf.Lerp(-24f + rest, -145f + shake, roccoCheer));
+            if (World.roccoArmRight != null) World.roccoArmRight.localRotation = Quaternion.Euler(-swing, 0f, Mathf.Lerp(24f - rest, 145f + shake, Mathf.Max(roccoCheer, roccoWave)));
         }
     }
 }
