@@ -526,7 +526,7 @@ namespace DominoRush.Core.Boot
             UiFactory.Pin((RectTransform)autoButton.transform, 0f, 0.5f, 140f, 0f, 124f, 144f);
             CaptionUnder(clearButton, "Clear");
             CaptionUnder(autoButton, "Auto");
-            toppleButton = UiFactory.ButtonPrimary(actions, "Topple", "TOPPLE", OnTopple, 58);
+            toppleButton = UiFactory.ButtonGo(actions, "Topple", "TOPPLE", OnTopple, 58, 126f);
             var topple = (RectTransform)toppleButton.transform;
             UiFactory.Stretch(topple);
             topple.offsetMin = new Vector2(280f, 0f);
@@ -1125,7 +1125,7 @@ namespace DominoRush.Core.Boot
                 var earned = i < stars;
                 var star = UiFactory.RichIcon(starRow, "Star" + i, earned ? "star" : "glyph_star", i == 1 ? 190f : 150f);
                 star.rectTransform.anchoredPosition = new Vector2((i - 1) * 190f, i == 1 ? 14f : -10f);
-                if (!earned) star.color = UiTheme.WellLip;
+                if (!earned) star.color = UiTheme.Track;
                 if (earned) UiMotion.Pop(star.rectTransform, 0.2f, 0.34f, 2.2f, 0.14f + i * 0.14f);
             }
 

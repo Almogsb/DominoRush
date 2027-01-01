@@ -271,7 +271,7 @@ namespace DominoRush.Core.UI
             Sprite cached;
             if (Cache.TryGetValue("circle", out cached) && cached != null) return cached;
             const int size = 160;
-            var texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            var texture = new Texture2D(size, size, TextureFormat.RGBA32, true);
             var pixels = new Color[size * size];
             var center = (size - 1) * 0.5f;
             for (var y = 0; y < size; y++)
@@ -287,7 +287,7 @@ namespace DominoRush.Core.UI
             }
 
             texture.SetPixels(pixels);
-            texture.Apply();
+            texture.Apply(true, true);
             var sprite = Sprite.Create(texture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f);
             Cache["circle"] = sprite;
             return sprite;

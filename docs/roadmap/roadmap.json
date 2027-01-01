@@ -1,6 +1,6 @@
 ﻿{
     "schemaVersion":  1,
-    "updatedAt":  "2027-01-01T17:00:00+09:00",
+    "updatedAt":  "2027-01-01T19:30:00+09:00",
     "product":  "Domino Rush 2.0 - Tumble Kingdoms (Unity 6 client + .NET server)",
     "currentPhase":  "phase-0",
     "phaseWeights":  {
@@ -1404,6 +1404,11 @@
                      }
                  ],
     "log":  [
+                {
+                    "at":  "2027-01-01T19:30:00+09:00",
+                    "title":  "Unity release 1: royal blue menus and golden PUSH",
+                    "detail":  "Menus and buttons move from black and grey to royal blue, after a comparison with plum and teal. PUSH and TOPPLE are now golden dominoes and the other action buttons are green instead of red. Progress tracks, the strike bar and disabled buttons have more contrast. Layout and rules are unchanged."
+                },
                 {
                     "at":  "2027-01-01T17:00:00+09:00",
                     "title":  "Unity release 1: 4K world art and UI",

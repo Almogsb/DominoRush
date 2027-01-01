@@ -1,5 +1,7 @@
 ﻿# Status
 
+**2027-01-01** - Unity release 1, royal blue menus and golden PUSH. Menus and buttons move from black and grey to royal blue, after a comparison with plum and teal. PUSH and TOPPLE are now golden dominoes and the other action buttons are green instead of red. Progress tracks, the strike bar and disabled buttons have more contrast. Layout and rules are unchanged.
+
 **2027-01-01** - Unity release 1, 4K world art and UI. World art and UI sharpened for 4K. Rounded edges on every box and cylinder, clean ivory and ebony dominoes, a drawn floor pattern per world, faceted crystals, smooth rainbow, matte buildings; landmarks of worlds 2 to 6 now face the player. Neutral tonemapping and a brighter exposure. UI corners at twice the density, icons at 256 px. The 4K capture (2160x3840) now matches the window. With phone settings a world draws 859 to 981 calls and at most 467k triangles, more than before (818 to 913 and 361k). Not run on a phone.
 
 **2027-01-01** - Unity release 1, first minutes and drawing cost. First five pushes filmed and corrected: each tip now follows what it explains, the closing dialog waits for the shield, the camera shows the building that was upgraded. The live puzzle score counts gem, gem-spot and Heavy bonuses (60 levels tested). Claim all for awards and pass, league rows show crowns, steppers and landmark tags reach 48 dp. With phone settings a world draws 818 to 913 calls and at most 361k triangles; 3D resolution is capped at 1080 wide on phones. Not run on a phone: the owner chose to make the APK later.

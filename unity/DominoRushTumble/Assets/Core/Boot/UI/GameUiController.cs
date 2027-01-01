@@ -378,7 +378,7 @@ namespace DominoRush.Core.UI
             dock.offsetMin = new Vector2(0f, -400f);
             dock.offsetMax = new Vector2(0f, 424f);
 
-            pushGlow = UiFactory.Halo(hud, "PushGlow", new Color(UiTheme.Coral.r, UiTheme.Coral.g, UiTheme.Coral.b, 0.4f));
+            pushGlow = UiFactory.Halo(hud, "PushGlow", new Color(UiTheme.Sun.r, UiTheme.Sun.g, UiTheme.Sun.b, 0.4f));
             UiFactory.Anchor(pushGlow.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0f));
             pushGlow.rectTransform.offsetMin = new Vector2(-40f, -60f);
             pushGlow.rectTransform.offsetMax = new Vector2(40f, 270f);
@@ -407,26 +407,18 @@ namespace DominoRush.Core.UI
             pushTimer.rectTransform.offsetMax = Vector2.zero;
             UiFactory.Fit(pushTimer);
 
-            chargePips = UiFactory.Pips(hud, 0, Mathf.Max(1, game.Session.ChargeMax), 30f, UiTheme.ButtonPrimary, UiTheme.Track);
+            chargePips = UiFactory.Pips(hud, 0, Mathf.Max(1, game.Session.ChargeMax), 30f, UiTheme.ButtonGo, UiTheme.ButtonQuiet);
             var pipRow = (RectTransform)chargePips[0].transform.parent;
             UiFactory.Pin(pipRow, 1f, 0f, -36f, 217f, pipRow.sizeDelta.x, 30f);
             chargeLabel = UiFactory.Label(hud, "ChargeLabel", string.Empty, UiTheme.Caption, UiTheme.Muted, TextAnchor.MiddleRight, true);
             UiFactory.Pin(chargeLabel.rectTransform, 1f, 0f, -52f - pipRow.sizeDelta.x, 200f, 210f, 64f);
             UiFactory.Fit(chargeLabel);
 
-            pushButton = UiFactory.Button(hud, "PushButton", "PUSH", UiTheme.ButtonPrimary, UiTheme.PrimaryText, () => game.RequestPush(), 68, true);
+            pushButton = UiFactory.ButtonGo(hud, "PushButton", "PUSH", () => game.RequestPush(), 76);
             var pushRect = (RectTransform)pushButton.transform;
             UiFactory.Anchor(pushRect, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0f));
             pushRect.offsetMin = new Vector2(28f, 32f);
             pushRect.offsetMax = new Vector2(-28f, 188f);
-            for (var i = 0; i < 6 && !hc; i++)
-            {
-                // The button is a domino: three pips on each half.
-                var left = i < 3;
-                var k = i % 3 - 1;
-                var pip = UiFactory.AddOverlay(pushButton.targetGraphic.transform, "Pip" + i, ProceduralTextures.Circle(), new Color(1f, 1f, 1f, 0.34f));
-                UiFactory.Pin(pip.rectTransform, left ? 0f : 1f, 0.5f, (left ? 50f : -50f) + k * 34f, left ? k * 34f : -k * 34f, 24f, 24f);
-            }
 
             skipButton = UiFactory.ButtonDark(hud, "SkipButton", "Skip", () => game.RequestSkip(), 30);
             UiFactory.Pin((RectTransform)skipButton.transform, 1f, 0f, -28f, 194f, 220f, 74f);
@@ -756,7 +748,7 @@ namespace DominoRush.Core.UI
             var bigLeft = Mathf.Max(1, config.pity.bigMomentWithinPushes - session.ResolverState.pushesSinceBigMoment);
             UiFactory.SetText(goalHint, bigLeft == 1 ? "Big win next push" : "Big win within " + bigLeft);
 
-            for (var i = 0; i < chargePips.Length; i++) chargePips[i].color = i < session.Charge ? UiTheme.ButtonPrimary : UiTheme.Track;
+            for (var i = 0; i < chargePips.Length; i++) chargePips[i].color = i < session.Charge ? UiTheme.ButtonGo : UiTheme.ButtonQuiet;
             if (charged && lastChargeSeen < session.ChargeMax)
             {
                 if (game.AudioDirector != null) game.AudioDirector.PlayChargeReady();
@@ -1183,7 +1175,7 @@ namespace DominoRush.Core.UI
             stokeTargetMs = StokeMath.TargetMs(game.Session.RaidsLaunched);
             var holder = UiFactory.CreateRect("TrackHolder", column);
             UiFactory.PreferredHeight(holder.gameObject, 116f);
-            var track = UiFactory.Panel(holder, "Track", UiTheme.ButtonDark, 28).rectTransform;
+            var track = UiFactory.Panel(holder, "Track", UiTheme.Panel, 28).rectTransform;
             track.offsetMin = new Vector2(0f, 14f);
             track.offsetMax = new Vector2(0f, -14f);
             StokeZone(track, StokeMath.HalfWindowMs(StokeMath.GoodBp, stokeWindowBp), UiTheme.Blue);

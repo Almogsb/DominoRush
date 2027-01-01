@@ -32,12 +32,12 @@ namespace DominoRush.Core.UI
         private static readonly Dictionary<string, SheetStyle> SheetStyles = new Dictionary<string, SheetStyle>
         {
             { "hub", new SheetStyle("Kingdom", "Everything beyond the board", "crown", UiTheme.Violet) },
-            { "raid", new SheetStyle("Rivals", "Computer players with real vaults", "raid", UiTheme.Coral) },
+            { "raid", new SheetStyle("Rivals", "Computer players with real vaults", "raid", UiTheme.Pink) },
             { "album", new SheetStyle("Relic album", "Finish a set for a big reward", "album", UiTheme.Violet) },
             { "quests", new SheetStyle("Quests", "Small goals, daily rewards", "quests", UiTheme.Mint) },
             { "events", new SheetStyle("Events", "Here for a limited time", "events", UiTheme.Pink) },
             { "pass", new SheetStyle("Tumble Pass", "Play, climb tiers, collect", "pass", UiTheme.Blue) },
-            { "shop", new SheetStyle("Shop", "Spend the gems you earn by playing", "shop", UiTheme.Coral) },
+            { "shop", new SheetStyle("Shop", "Spend the gems you earn by playing", "shop", UiTheme.Violet) },
             { "guild", new SheetStyle("Guild", "Preview with sample members", "guild", UiTheme.Mint) },
             { "league", new SheetStyle("League", "A weekly race against computer players", "league", UiTheme.Violet) },
             { "how", new SheetStyle("How rewards work", "The rules, in plain words", "how", UiTheme.Blue) },
@@ -678,13 +678,13 @@ namespace DominoRush.Core.UI
                 UiFactory.PreferredHeight(row.gameObject, UiFactory.Tall(118f));
                 if (tier > 1)
                 {
-                    var line = UiFactory.Solid(row, "Line", reached ? UiTheme.Selected : UiTheme.Track);
+                    var line = UiFactory.Solid(row, "Line", reached ? UiTheme.Selected : UiTheme.ButtonQuiet);
                     line.raycastTarget = false;
                     var half = (UiFactory.Tall(118f) - 84f) * 0.5f; // from the disc above to this one
                     UiFactory.Pin(line.rectTransform, 0f, 1f, 45f, half + 20f, 10f, half * 2f + 20f);
                 }
 
-                var node = UiFactory.AddOverlay(row, "Node", ProceduralTextures.Circle(), reached ? UiTheme.Selected : UiTheme.Track);
+                var node = UiFactory.AddOverlay(row, "Node", ProceduralTextures.Circle(), reached ? UiTheme.Selected : UiTheme.ButtonQuiet);
                 UiFactory.Pin(node.rectTransform, 0f, 0.5f, 8f, 0f, 84f, 84f);
                 var number = UiFactory.Label(node.transform, "Number", tier.ToString(CultureInfo.InvariantCulture), 32, reached ? UiTheme.SelectedText : UiTheme.Muted, TextAnchor.MiddleCenter, true);
                 UiFactory.Stretch(number.rectTransform);
