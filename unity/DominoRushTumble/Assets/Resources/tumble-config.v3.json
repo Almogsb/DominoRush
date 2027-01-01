@@ -248,6 +248,16 @@
     "rebuildRewardCoins": 50,
     "blockRewardCoins": 150
   },
+  "combo": {
+    "goodWindowMs": 170,
+    "perfectWindowMs": 75,
+    "goodCoins": 4,
+    "perfectCoins": 8,
+    "pairCoins": 6,
+    "tripleCoins": 30,
+    "fourCoins": 120,
+    "harmonyCoins": 40
+  },
   "album": {
     "sets": 7,
     "cardsPerSet": 9,

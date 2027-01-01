@@ -297,6 +297,14 @@ namespace DominoRush.Core.Audio
             PlaySfx("coin_tick", 0.58f, pitch, pan);
         }
 
+        // Four rising notes: the scale tells the player how far the combo is.
+        public void PlayComboNote(int beat, bool perfect)
+        {
+            PlaySfx("charge_ready", perfect ? 0.6f : 0.4f, Mathf.Pow(2f, ComboScale[beat] / 12f), 0f);
+        }
+
+        private static readonly int[] ComboScale = { 0, 4, 7, 12 };
+
         public void PlayCard()
         {
             PlaySfx("card_flip", 0.6f, 1f + UnityEngine.Random.Range(-0.03f, 0.03f), 0f);

@@ -31,6 +31,7 @@ namespace DominoRush.Core.UI
         private static readonly string[] RoccoTips =
         {
             "Fortune is for coins, Relics for cards, Guard for shields.",
+            "Every push hides new elements. Catch the same one in a row for more coins!",
             "Fill all five pips and your next push is a charged one!",
             "A big win is never more than 8 pushes away.",
             "Build the cheapest landmark first. Every upgrade levels you up.",

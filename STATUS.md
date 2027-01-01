@@ -1,5 +1,7 @@
 ﻿# Status
 
+**2027-01-01** - Unity release 1, hidden elements and combo. Course stones are smooth and blank; each push hides four random elements and shows them as the stones fall. Tapping on the beat of each big stone pays a small combo, more for the same element in a row or all four. Original element signs, effects for each element and a rising note for each hit. The push result and its odds are unchanged; 300 simulated players stay inside every economy band with half of them playing perfectly. The line now takes 2.0 s for every outcome (was 0.9 to 1.4 s). Not run on a phone.
+
 **2027-01-01** - Unity release 1, element stones. The course dominoes are now carved stone slabs of earth, air, fire and water, after a picture from the owner. Drawn in the shader, so they stay sharp in 4K and need no texture. With phone settings a world draws 692 to 813 calls and at most 354k triangles, down from 859 to 981 and 467k. Rules and puzzle stones are unchanged. Not run on a phone.
 
 **2027-01-01** - Unity release 1, royal blue menus and golden PUSH. Menus and buttons move from black and grey to royal blue, after a comparison with plum and teal. PUSH and TOPPLE are now golden dominoes and the other action buttons are green instead of red. Progress tracks, the strike bar and disabled buttons have more contrast. Layout and rules are unchanged.

@@ -21,6 +21,7 @@ namespace DominoRush.Core.Config
         public RivalsConfig rivals;
         public RaidChoiceConfig raid;
         public IncomingConfig incoming;
+        public ComboConfig combo;
         public AlbumConfig album;
         public DailiesConfig dailies;
         public WorldConfig[] worlds;
@@ -233,6 +234,19 @@ namespace DominoRush.Core.Config
         public int targetChoiceCount;
         public int revengeBonusBp;
         public int revengeHours;
+    }
+
+    [Serializable]
+    public sealed class ComboConfig
+    {
+        public int goodWindowMs;
+        public int perfectWindowMs;
+        public int goodCoins;
+        public int perfectCoins;
+        public int pairCoins;
+        public int tripleCoins;
+        public int fourCoins;
+        public int harmonyCoins;
     }
 
     [Serializable]

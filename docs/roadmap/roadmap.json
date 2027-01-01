@@ -1,6 +1,6 @@
 ﻿{
     "schemaVersion":  1,
-    "updatedAt":  "2027-01-01T21:30:00+09:00",
+    "updatedAt":  "2027-01-01T23:30:00+09:00",
     "product":  "Domino Rush 2.0 - Tumble Kingdoms (Unity 6 client + .NET server)",
     "currentPhase":  "phase-0",
     "phaseWeights":  {
@@ -1404,6 +1404,11 @@
                      }
                  ],
     "log":  [
+                {
+                    "at":  "2027-01-01T23:30:00+09:00",
+                    "title":  "Unity release 1: hidden elements and combo",
+                    "detail":  "Course stones are smooth and blank; each push hides four random elements and shows them as the stones fall. Tapping on the beat of each big stone pays a small combo, more for the same element in a row or all four. Original element signs, effects for each element and a rising note for each hit. The push result and its odds are unchanged; 300 simulated players stay inside every economy band with half of them playing perfectly. The line now takes 2.0 s for every outcome (was 0.9 to 1.4 s). Not run on a phone."
+                },
                 {
                     "at":  "2027-01-01T21:30:00+09:00",
                     "title":  "Unity release 1: element stones",

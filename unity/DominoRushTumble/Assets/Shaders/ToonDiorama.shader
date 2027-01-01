@@ -24,6 +24,7 @@ Shader "DominoRush/ToonDiorama"
         // Course stones: 11 earth, 12 air, 13 fire, 14 water; the colour is the light in the carving, its alpha varies the cracks
         _Pattern("Ground Pattern", Float) = 0
         _PatternColor("Ground Pattern Color", Color) = (1, 1, 1, 1)
+        [NoScaleOffset] _SignMap("Element Signs (distance field, one per channel)", 2D) = "black" {}
     }
 
     SubShader
@@ -61,6 +62,8 @@ Shader "DominoRush/ToonDiorama"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
+            TEXTURE2D(_SignMap);
+            SAMPLER(sampler_SignMap);
             TEXTURE2D(_BaseMap);
             SAMPLER(sampler_BaseMap);
 
@@ -214,80 +217,20 @@ Shader "DominoRush/ToonDiorama"
                 return base * (1.0 + 0.05 * stud + rim * side * 0.28 - shade * 0.22);
             }
 
-            // Distance to the carved lines of an element, in the stone's own units (0.38 wide, 0.84 high).
-            float ElementLines(float2 p)
+            // A smooth slab with one sign inlaid, sharp at any distance. Patterns 11 to 14 are earth, air, fire and water.
+            half3 SignedStone(half3 base, float3 positionOS, out half3 glow)
             {
-                const float gap = 0.066;
-                if (_Pattern < 11.5) // earth: level layers, cut in from the right edge
-                {
-                    float y = p.y - 0.06;
-                    return length(float2(max(-0.1 - p.x, 0.0), y - gap * clamp(round(y / gap), 0.0, 4.0)));
-                }
-
-                if (_Pattern < 12.5) // air: gusts bending over
-                {
-                    float y = p.y - 0.01 - 0.055 * cos((p.x - 0.03) * 8.5);
-                    return length(float2(max(-0.13 - p.x, 0.0), y - gap * clamp(round(y / gap), 0.0, 4.0)));
-                }
-
-                if (_Pattern < 13.5) // fire: tongues rising from the foot, the middle ones highest
-                {
-                    float x = p.x - 0.024 * sin(p.y * 17.0 + 1.0);
-                    float column = clamp(round(x / 0.084 - 0.5), -2.0, 1.0) + 0.5;
-                    float top = abs(column) < 1.0 ? 0.06 : -0.05;
-                    return length(float2(x - column * 0.084, max(p.y - top, 0.0)));
-                }
-
-                float wave = p.y + 0.34 - 0.017 * sin(p.x * 33.0); // water: waves running right across
-                return abs(wave - gap * clamp(round(wave / gap), 0.0, 4.0));
-            }
-
-            // A weathered slab with an element carved in it. Drawn from the shape itself, so it stays sharp up close.
-            half3 CarvedStone(half3 base, float3 positionOS, float3 positionWS, inout half3 normalWS, out half3 glow)
-            {
+                const float size = 0.35;
                 float3 s = positionOS * float3(0.38, 0.84, 0.14);
-                float2 p = s.xy;
-                float2 flat = p + s.z * float2(0.9, 0.35) + _PatternColor.a * 37.0;
-                float aa = max(length(fwidth(flat)), 0.0008);
-                float away = ElementLines(p);
-                float groove = 1.0 - smoothstep(0.011, 0.018 + aa, away);
-
-                // Cracks run along the borders of large warped cells and fade out over the carved half.
-                float2 q = flat * float2(4.2, 3.2) + 0.9 * float2(GroundNoise(flat * 9.0), GroundNoise(flat * 9.0 + 31.0)) + 0.25 * float2(GroundNoise(flat * 30.0), GroundNoise(flat * 30.0 + 17.0));
-                float2 i = floor(q);
-                float2 f = frac(q);
-                float near = 8.0;
-                float next = 8.0;
-                for (int y = -1; y <= 1; y++)
-                {
-                    for (int x = -1; x <= 1; x++)
-                    {
-                        float2 o = float2(x, y);
-                        float2 d = o + GroundHash(i + o) - f;
-                        float m = dot(d, d);
-                        if (m < near) { next = near; near = m; }
-                        else next = min(next, m);
-                    }
-                }
-
-                float carvedHalf = _Pattern < 12.5 ? p.y : -p.y;
-                float where = smoothstep(0.42, 0.6, GroundNoise(flat * 5.0 + 5.0) + 0.06 - 0.55 * carvedHalf);
-                float crack = (1.0 - smoothstep(0.008, 0.04 + aa * 4.0, sqrt(next) - sqrt(near))) * where * (1.0 - groove);
-
-                float grain = GroundNoise(flat * 60.0);
-                float blotch = GroundNoise(flat * 9.0);
-                float height = (grain * 0.1 - groove - crack * 0.6) * 0.014 * saturate(0.012 / aa);
-                float3 dx = ddx(positionWS);
-                float3 dy = ddy(positionWS);
-                float3 r1 = cross(dy, normalWS);
-                float3 r2 = cross(normalWS, dx);
-                float det = dot(dx, r1);
-                normalWS = normalize(abs(det) * normalWS - sign(det) * (ddx(height) * r1 + ddy(height) * r2));
-
-                half pulse = _Pattern > 12.5 && _Pattern < 13.5 ? 0.85 + 0.15 * sin(_Time.y * 3.0 + p.y * 20.0) : 1.0;
-                // Light from deep inside the cut: the walls stay dark.
-                glow = _PatternColor.rgb * ((1.0 - smoothstep(0.0, 0.011 + aa, away)) * pulse * 0.42);
-                return base * (0.74 + 0.28 * blotch + 0.16 * grain) * (1.0 - 0.8 * groove) * (1.0 - 0.7 * crack);
+                float2 uv = float2(s.z > 0.0 ? -s.x : s.x, s.y - 0.18) / size + 0.5; // readable from both sides
+                float4 field = SAMPLE_TEXTURE2D(_SignMap, sampler_SignMap, uv);
+                float value = _Pattern < 11.5 ? field.r : _Pattern < 12.5 ? field.g : _Pattern < 13.5 ? field.b : field.a;
+                float away = (0.5 - value) * 2.0 * 24.0 / 256.0 * size; // negative inside the sign
+                float aa = max(length(fwidth(s.xy)) * 0.5, 0.0004);
+                half sign = 1.0 - smoothstep(-aa, aa, away);
+                half rim = (1.0 - smoothstep(0.0, 0.008 + aa, away)) * (1.0 - sign); // a soft line of shade seats it in the stone
+                glow = _PatternColor.rgb * (sign * _PatternColor.a);
+                return lerp(base * (0.9 + 0.24 * s.y) * (1.0 - 0.35 * rim), _PatternColor.rgb, sign);
             }
 
             half4 ToonForwardFrag(Varyings input) : SV_Target
@@ -300,7 +243,7 @@ Shader "DominoRush/ToonDiorama"
                 half3 albedo = tex.rgb * _BaseColor.rgb;
                 half alpha = tex.a * _BaseColor.a;
                 half3 normalWS = normalize(input.normalWS);
-                if (_Pattern > 10.5) albedo = CarvedStone(albedo, input.positionOS, input.positionWS, normalWS, glow);
+                if (_Pattern > 10.5) albedo = SignedStone(albedo, input.positionOS, glow);
                 else if (_Pattern > 0.5) albedo = GroundPattern(albedo, input.positionWS.xz, glow);
 
                 half3 viewDirWS = GetWorldSpaceNormalizeViewDir(input.positionWS);

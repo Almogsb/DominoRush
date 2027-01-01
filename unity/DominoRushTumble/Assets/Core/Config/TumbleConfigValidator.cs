@@ -165,6 +165,10 @@ namespace DominoRush.Core.Config
                 if (incoming.rebuildRewardCoins < 0 || incoming.rebuildRewardCoins > incoming.repairCoins) errors.Add("incoming.rebuildRewardCoins must not exceed repairCoins");
             }
 
+            var combo = config.combo;
+            if (combo == null || combo.perfectWindowMs < 1 || combo.goodWindowMs < combo.perfectWindowMs || combo.goodWindowMs > 230) errors.Add("combo needs a perfect window inside a good window of at most 230 ms");
+            else if (combo.goodCoins < 0 || combo.perfectCoins < combo.goodCoins || combo.harmonyCoins < 0 || combo.pairCoins < 0 || combo.tripleCoins < combo.pairCoins || combo.fourCoins < combo.tripleCoins) errors.Add("combo coins must be non-negative and grow with the grade and the run");
+
             if (config.worldRewards == null || config.worldRewards.landmarkGems < 0 || config.worldRewards.worldGems < 0) errors.Add("worldRewards must be non-negative");
             if (config.build == null || config.build.coinsPerStar < 0 || config.build.gemsPerStar < 0 || config.build.autoMaxStars < 1 || config.build.autoMaxStars > 3) errors.Add("build rewards must be non-negative and autoMaxStars within 1..3");
 

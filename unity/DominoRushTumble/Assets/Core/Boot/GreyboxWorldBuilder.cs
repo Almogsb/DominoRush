@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using DominoRush.Core.Config;
+using DominoRush.Features.Tumble;
 using UnityEngine;
 
 namespace DominoRush.Core.Boot
@@ -11,8 +12,7 @@ namespace DominoRush.Core.Boot
         public Quaternion restRotation;
         public Quaternion toppleRotation;
         public int index;
-        public Material material; // its own look, restored when the golden set is not owned
-        public Material goldenMaterial;
+        public bool big; // ends the run of one element
     }
 
     public sealed class LandmarkView
@@ -54,6 +54,19 @@ namespace DominoRush.Core.Boot
         public Transform root;
         public readonly List<LandmarkView> landmarks = new List<LandmarkView>();
         public readonly List<DominoStone> dominoes = new List<DominoStone>();
+        public const int HiddenSmall = 8;
+        public const int HiddenBig = 9;
+        public readonly Material[,] stoneSkins = new Material[2, 10]; // [golden set, element | 4 + element for a big stone | hidden]
+        public bool goldenStones;
+
+        // element -1 turns the stone back to its blank side.
+        public void ShowStone(int index, int element)
+        {
+            var big = dominoes[index].big;
+            var skin = element < 0 ? (big ? HiddenBig : HiddenSmall) : big ? 4 + element : element;
+            dominoes[index].body.GetComponent<Renderer>().sharedMaterial = stoneSkins[goldenStones ? 1 : 0, skin];
+        }
+
         public readonly List<RivalPlotView> rivals = new List<RivalPlotView>();
         public Transform rocco;
         public Transform roccoHead;
@@ -166,14 +179,26 @@ namespace DominoRush.Core.Boot
             }
 
             // The course is a row of carved slabs: earth, air, fire, water, over and over. Three crack patterns each.
-            var stones = new Material[12];
-            var goldenStones = new Material[12];
-            for (var i = 0; i < stones.Length; i++)
+            // Every stone stands blank until it falls. Small ones turn up ivory with the sign in the element's colour;
+            // the big one that ends each run, the beat of the combo, is gold while hidden and then takes the colour itself.
+            var signs = Resources.Load<Texture2D>("ElementSigns");
+            var ivory = new Color(0.98f, 0.95f, 0.88f, 0.3f); // alpha: how much a sign glows
+            var gold = new Color(1f, 0.69f, 0.1f, 0.3f);
+            for (var set = 0; set < 2; set++)
             {
-                var light = ElementLight[i % 4];
-                light.a = (i / 4 + 1) * 0.3f;
-                stones[i] = Patterned(MakeMaterial(ElementStone[i % 4], 0f, 0.05f), 11 + i % 4, light);
-                goldenStones[i] = Patterned(MakeMaterial(new Color(1f, 0.69f, 0.1f), 0.5f, 0.6f), 11 + i % 4, light);
+                var plain = set == 0 ? ivory : gold;
+                for (var i = 0; i < 4; i++)
+                {
+                    var tint = ElementStone[i];
+                    tint.a = 0.25f;
+                    world.stoneSkins[set, i] = Patterned(MakeMaterial(plain, set * 0.5f, 0.35f), 11 + i, tint);
+                    world.stoneSkins[set, 4 + i] = Patterned(MakeMaterial(tint, 0f, 0.35f), 11 + i, ivory);
+                    world.stoneSkins[set, i].SetTexture("_SignMap", signs);
+                    world.stoneSkins[set, 4 + i].SetTexture("_SignMap", signs);
+                }
+
+                world.stoneSkins[set, GreyboxWorld.HiddenSmall] = MakeMaterial(plain, set * 0.5f, 0.35f);
+                world.stoneSkins[set, GreyboxWorld.HiddenBig] = MakeMaterial(set == 0 ? gold : ivory, 0.5f - (set * 0.5f), 0.6f);
             }
 
             var count = 48;
@@ -194,12 +219,12 @@ namespace DominoRush.Core.Boot
                 }
 
                 pivot.rotation = Quaternion.LookRotation(dir);
-                pivot.localScale = Vector3.one * 1.3f;
-                var body = AddPrimitive(pivot, PrimitiveType.Cube, "Body", new Vector3(0f, 0.42f, 0f), new Vector3(0.38f, 0.84f, 0.14f), stones[i % 12]);
+                var beat = i % ElementCombo.StonesPerElement == ElementCombo.StonesPerElement - 1;
+                pivot.localScale = Vector3.one * (beat ? 1.75f : 1.3f);
+                var body = AddPrimitive(pivot, PrimitiveType.Cube, "Body", new Vector3(0f, 0.42f, 0f), new Vector3(0.38f, 0.84f, 0.14f), world.stoneSkins[0, beat ? GreyboxWorld.HiddenBig : GreyboxWorld.HiddenSmall]);
                 domino.pivot = pivot;
                 domino.body = body.transform;
-                domino.material = stones[i % 12];
-                domino.goldenMaterial = goldenStones[i % 12];
+                domino.big = beat;
                 domino.restRotation = pivot.rotation;
                 domino.toppleRotation = pivot.rotation * Quaternion.Euler(82f, 0f, 0f);
                 world.dominoes.Add(domino);
@@ -225,8 +250,9 @@ namespace DominoRush.Core.Boot
 
             for (var i = 0; i < config.rivals.rivalCount; i++)
             {
-                var x = (i - ((config.rivals.rivalCount - 1) * 0.5f)) * 4.0f;
-                world.rivals.Add(BuildRival(root, i, new Vector3(x, 0f, 14.2f), palette));
+                // The middle one stands back beside the line: on it, it hid the last element.
+                var side = i - ((config.rivals.rivalCount - 1) * 0.5f);
+                world.rivals.Add(BuildRival(root, i, side == 0f ? new Vector3(-3f, 0f, 17.4f) : new Vector3(side * 4f, 0f, 14.2f), palette));
             }
 
 
@@ -968,8 +994,8 @@ namespace DominoRush.Core.Boot
         }
 
         // Earth, air, fire, water.
-        private static readonly Color[] ElementStone = { new Color(0.78f, 0.57f, 0.33f), new Color(0.86f, 0.89f, 0.9f), new Color(0.84f, 0.34f, 0.2f), new Color(0.3f, 0.55f, 0.76f) };
-        private static readonly Color[] ElementLight = { new Color(0.5f, 0.85f, 0.2f), new Color(0.55f, 0.85f, 1f), new Color(1f, 0.6f, 0.1f), new Color(0.25f, 0.9f, 1f) };
+        public static readonly Color[] ElementStone = { new Color(0.09f, 0.6f, 0.36f), new Color(0.06f, 0.6f, 0.68f), new Color(0.94f, 0.36f, 0.1f), new Color(0.18f, 0.42f, 1f) };
+        public static readonly Color[] ElementLight = { new Color(0.25f, 0.9f, 0.5f), new Color(0.2f, 0.85f, 0.95f), new Color(1f, 0.6f, 0.1f), new Color(0.3f, 0.6f, 1f) };
 
         private static Material CrystalMaterial(Color color)
         {
@@ -1873,8 +1899,9 @@ namespace DominoRush.Core.Boot
 
         public static void SetGoldenDominoes(GreyboxWorld world, bool golden)
         {
-            if (world == null) return;
-            foreach (var domino in world.dominoes) domino.body.GetComponent<Renderer>().sharedMaterial = golden ? domino.goldenMaterial : domino.material;
+            if (world == null || world.goldenStones == golden) return;
+            world.goldenStones = golden;
+            for (var i = 0; i < world.dominoes.Count; i++) world.ShowStone(i, -1);
         }
 
         public static void ApplyLandmarkState(LandmarkView view, int step, bool damaged)

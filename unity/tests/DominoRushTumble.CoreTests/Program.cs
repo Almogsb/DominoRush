@@ -385,6 +385,13 @@ internal static class Program
                         {
                             var result = session.Push(null);
                             Check(result.ok, "push ok");
+                            if (p % 2 == 0) // half the players hit every beat: the bands must hold for them too
+                            {
+                                var combo = session.DealCombo();
+                                for (var b = 0; b < ElementCombo.Beats; b++) combo.Tap(ElementCombo.BeatAt(b));
+                                session.ClaimCombo(combo);
+                            }
+
                             Check(result.timeline != null && result.timeline.Length > 0, "timeline present");
                             for (var e = 1; e < result.timeline.Length; e++) Check(result.timeline[e].t >= result.timeline[e - 1].t, "timeline ordered");
                             Check(result.timeline[result.timeline.Length - 1].kind == "settled", "timeline settled");
@@ -630,16 +637,68 @@ internal static class Program
                 var chain = Array.Find(timeline, e => e.kind == "chain");
                 Check(chain != null && Math.Abs(chain.t - 0.12f) < 0.0001f, outcome + " chain at 0.12");
                 Check(chain.stones == TumbleTimelineBuilder.CourseStones, outcome + " topples the whole line");
-                Check(chain.duration >= 0.9f && chain.duration <= 1.4f, outcome + " chain duration in 0.9..1.4");
+                Check(Math.Abs(chain.duration - 2f) < 0.0001f, outcome + " same chain length for every outcome");
                 var banner = Array.Find(timeline, e => e.kind == "outcome_banner");
-                Check(banner != null && Math.Abs(banner.t - 1.55f) < 0.0001f, outcome + " banner at 1.55");
+                Check(banner != null && banner.t > chain.t + chain.duration, outcome + " banner after the last stone");
                 var settled = timeline[timeline.Length - 1];
-                Check(settled.kind == "settled" && Math.Abs(settled.t - 2.25f) < 0.0001f, outcome + " settled at 2.25");
+                Check(settled.kind == "settled" && Math.Abs(settled.t - 2.85f) < 0.0001f, outcome + " settled at 2.85");
                 for (var i = 1; i < timeline.Length; i++) Check(timeline[i].t >= timeline[i - 1].t, outcome + " ordered");
                 Check(Array.Exists(timeline, e => e.kind == "charge") == result.charged, outcome + " charge event matches charged flag");
                 var prompt = Array.Find(timeline, e => e.kind == "raid_prompt");
                 if (outcome == TumbleOutcomes.Raid) Check(prompt != null && prompt.sparring, "raid prompt labeled sparring");
             }
+        });
+
+        Test("COMBO-UNITY-01 hidden elements are dealt at random, a tap is judged once, and runs pay more", () =>
+        {
+            var config = LoadConfig(configPath);
+            var rules = config.combo;
+            Func<int[], float[], ElementCombo> play = (elements, offsets) =>
+            {
+                var c = new ElementCombo(rules, elements);
+                for (var b = 0; b < offsets.Length; b++) c.Tap(ElementCombo.BeatAt(b) + offsets[b]);
+                c.Expire(TumbleTimelineBuilder.ChainSeconds + 1f);
+                return c;
+            };
+            var onTime = new float[4];
+            var taps = 4 * rules.perfectCoins;
+            Check(ElementCombo.BeatAt(3) < TumbleTimelineBuilder.ChainSeconds && ElementCombo.BeatAt(0) > 0.3f, "all beats fall inside the chain");
+            Check(play(new[] { 2, 0, 3, 1 }, onTime).IsHarmony && play(new[] { 2, 0, 3, 1 }, onTime).Coins() == taps + rules.harmonyCoins, "four different make a harmony");
+            Check(play(new[] { 1, 0, 1, 0 }, onTime).Coins() == taps, "no run, no bonus");
+            Check(play(new[] { 1, 1, 0, 2 }, onTime).Coins() == taps + rules.pairCoins, "pair");
+            Check(play(new[] { 1, 1, 0, 0 }, onTime).Coins() == taps + 2 * rules.pairCoins, "two pairs");
+            Check(play(new[] { 2, 3, 3, 3 }, onTime).Coins() == taps + rules.tripleCoins, "three in a row");
+            var four = play(new[] { 3, 3, 3, 3 }, new[] { 0f, 0.07f, -0.07f, 0f });
+            int last;
+            Check(four.Coins() == taps + rules.fourCoins && four.LongestRun(out last) == 4 && last == 3, "four in a row");
+            var good = play(new[] { 1, 0, 1, 0 }, new[] { 0.16f, -0.16f, 0.1f, 0.1f });
+            Check(good.Grade(0) == ComboGrade.Good && good.Coins() == 4 * rules.goodCoins, "good taps");
+            var late = play(new[] { 3, 3, 3, 3 }, new[] { 0f, 0.2f, 0f, 0f });
+            Check(late.Grade(1) == ComboGrade.Miss && late.Coins() == 3 * rules.perfectCoins + rules.pairCoins, "a miss breaks the run");
+            Check(play(new[] { 3, 3, 3, 3 }, new float[0]).Coins() == 0, "no taps pay nothing");
+            var mash = new ElementCombo(rules, new[] { 3, 3, 3, 3 });
+            for (var t = 0f; t < TumbleTimelineBuilder.ChainSeconds; t += 0.05f) mash.Tap(t);
+            Check(mash.Coins() == 0, "hammering pays nothing");
+            Check(new ElementCombo(rules, new int[4]).Tap(0.05f) == -1, "a double tap on PUSH does not spend the first beat");
+
+            var counts = new int[5];
+            var harmonies = 0;
+            for (var push = 1; push <= 4000; push++)
+            {
+                var c = play(ElementCombo.Deal(77u, push), onTime);
+                counts[c.LongestRun(out last)]++;
+                if (c.IsHarmony) harmonies++;
+            }
+
+            Console.WriteLine("  combo of 4000 pushes: no run " + counts[1] + ", pair " + counts[2] + ", three " + counts[3] + ", four " + counts[4] + ", harmony " + harmonies);
+            Check(Math.Abs(counts[1] - 1687) < 200 && Math.Abs(counts[2] - 1875) < 200 && Math.Abs(counts[3] - 375) < 90 && Math.Abs(counts[4] - 63) < 40 && Math.Abs(harmonies - 375) < 90, "runs come as often as chance says");
+
+            var session = new PrototypeSession(config, 5u);
+            Check(session.ClaimCombo(four) == 0, "no push, no combo");
+            session.Push(LaneIds.Fortune);
+            var before = session.Coins;
+            Check(session.ClaimCombo(four) == four.Coins() && session.Coins == before + four.Coins(), "combo pays");
+            Check(session.ClaimCombo(four) == 0 && session.Reconcile() == 0, "combo pays once and coins reconcile");
         });
 
         Test("REGEN-UNITY-01 push regeneration and daily gift use the injected clock", () =>

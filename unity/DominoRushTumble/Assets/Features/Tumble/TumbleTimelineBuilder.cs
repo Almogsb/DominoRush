@@ -7,8 +7,9 @@ namespace DominoRush.Features.Tumble
     {
         public const int CourseStones = 48; // every push topples the whole line: a run that stops half-way reads as a failure
         public const float ChainStart = 0.12f;
-        public const float OutcomeBannerAt = 1.55f;
-        public const float SettledAt = 2.25f;
+        public const float ChainSeconds = 2f; // the same for every outcome: the combo is a rhythm the player can learn, and the speed gives nothing away
+        public const float OutcomeBannerAt = 2.15f;
+        public const float SettledAt = 2.85f;
 
         public static TumbleTimelineEvent[] Build(TumbleConfig config, string lane, TumbleResult result)
         {
@@ -17,7 +18,7 @@ namespace DominoRush.Features.Tumble
             var material = lane == LaneIds.Relics ? "candy" : (lane == LaneIds.Guard ? "stone" : "wood");
             if (result.charged) material = "gold";
             var stones = CourseStones;
-            var chainDuration = ChainDuration(outcome);
+            var chainDuration = ChainSeconds;
 
             events.Add(new TumbleTimelineEvent { t = 0f, kind = "lineup" });
             if (result.charged)
@@ -35,7 +36,7 @@ namespace DominoRush.Features.Tumble
 
             if (TumbleOutcomes.IsBigMoment(outcome))
             {
-                events.Add(new TumbleTimelineEvent { t = 1.58f, kind = "big_moment", outcome = outcome });
+                events.Add(new TumbleTimelineEvent { t = 2.18f, kind = "big_moment", outcome = outcome });
             }
 
             switch (outcome)
@@ -43,19 +44,19 @@ namespace DominoRush.Features.Tumble
                 case TumbleOutcomes.CoinsSmall:
                 case TumbleOutcomes.CoinsMedium:
                 case TumbleOutcomes.CoinsLarge:
-                    events.Add(new TumbleTimelineEvent { t = 1.70f, kind = "coins_fly", amount = result.rewards.coins, outcome = outcome });
+                    events.Add(new TumbleTimelineEvent { t = 2.30f, kind = "coins_fly", amount = result.rewards.coins, outcome = outcome });
                     break;
                 case TumbleOutcomes.Jackpot:
-                    events.Add(new TumbleTimelineEvent { t = 1.70f, kind = "coins_fly", amount = result.rewards.coins, outcome = outcome });
-                    events.Add(new TumbleTimelineEvent { t = 1.88f, kind = "card_flip", amount = result.rewards.relicCards, outcome = outcome });
+                    events.Add(new TumbleTimelineEvent { t = 2.30f, kind = "coins_fly", amount = result.rewards.coins, outcome = outcome });
+                    events.Add(new TumbleTimelineEvent { t = 2.48f, kind = "card_flip", amount = result.rewards.relicCards, outcome = outcome });
                     break;
                 case TumbleOutcomes.Relic:
-                    events.Add(new TumbleTimelineEvent { t = 1.70f, kind = "card_flip", amount = result.rewards.relicCards, outcome = outcome });
+                    events.Add(new TumbleTimelineEvent { t = 2.30f, kind = "card_flip", amount = result.rewards.relicCards, outcome = outcome });
                     break;
                 case TumbleOutcomes.Shield:
                     events.Add(new TumbleTimelineEvent
                     {
-                        t = 1.70f,
+                        t = 2.30f,
                         kind = result.rewards.shieldOverflow ? "coins_fly" : "shield_glow",
                         amount = result.rewards.shieldOverflow ? result.rewards.coins : 1,
                         outcome = outcome,
@@ -64,7 +65,7 @@ namespace DominoRush.Features.Tumble
                 case TumbleOutcomes.Raid:
                     events.Add(new TumbleTimelineEvent
                     {
-                        t = 1.70f,
+                        t = 2.30f,
                         kind = "raid_prompt",
                         amount = result.rewards.raidStolen,
                         targetId = result.rewards.raidTargetId,
@@ -75,7 +76,7 @@ namespace DominoRush.Features.Tumble
                 case TumbleOutcomes.Wreck:
                     events.Add(new TumbleTimelineEvent
                     {
-                        t = 1.70f,
+                        t = 2.30f,
                         kind = "wreck_prompt",
                         targetId = result.rewards.wreckTargetId,
                         sparring = true,
@@ -86,27 +87,12 @@ namespace DominoRush.Features.Tumble
 
             if (result.rewards != null && result.rewards.setCompletionCoins > 0)
             {
-                events.Add(new TumbleTimelineEvent { t = 2.02f, kind = "set_complete", amount = result.rewards.setCompletionCoins, outcome = outcome });
+                events.Add(new TumbleTimelineEvent { t = 2.62f, kind = "set_complete", amount = result.rewards.setCompletionCoins, outcome = outcome });
             }
 
             events.Add(new TumbleTimelineEvent { t = SettledAt, kind = "settled", outcome = outcome });
             events.Sort((a, b) => a.t.CompareTo(b.t));
             return events.ToArray();
-        }
-
-        public static float ChainDuration(string outcome)
-        {
-            switch (outcome)
-            {
-                case TumbleOutcomes.Jackpot: return 1.4f;
-                case TumbleOutcomes.CoinsLarge: return 1.3f;
-                case TumbleOutcomes.Raid:
-                case TumbleOutcomes.Wreck: return 1.2f;
-                case TumbleOutcomes.Relic: return 1.1f;
-                case TumbleOutcomes.Shield: return 1.0f;
-                case TumbleOutcomes.CoinsMedium: return 0.95f;
-                default: return 0.9f;
-            }
         }
     }
 }

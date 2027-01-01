@@ -44,6 +44,11 @@ namespace DominoRush.Core.Boot
         private static Material flashMaterial;
         private static bool initialized;
 
+        public static Material SignMaterial(string sign)
+        {
+            return MakeSpriteMaterial(Resources.Load<Texture2D>("UiIcons/sign_" + sign));
+        }
+
         public static Material CircleMaterial
         {
             get { EnsureInitialized(); return circleMaterial; }

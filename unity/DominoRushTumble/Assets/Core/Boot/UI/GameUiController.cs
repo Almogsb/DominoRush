@@ -7,6 +7,7 @@ using DominoRush.Core.State;
 using DominoRush.Features.Raid;
 using DominoRush.Features.Tumble;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using Text = DominoRush.Core.UI.UiLabel;
 
@@ -62,6 +63,11 @@ namespace DominoRush.Core.UI
         private Button pushButton;
         private Image pushGlow;
         private Button skipButton;
+        private RectTransform comboRoot;
+        private RectTransform comboMarker;
+        private readonly Image[] comboDiscs = new Image[ElementCombo.Beats];
+        private readonly Text[] comboHidden = new Text[ElementCombo.Beats];
+        private readonly Image[] comboSigns = new Image[ElementCombo.Beats];
         private readonly Button[] laneButtons = new Button[3];
         private readonly Text[] laneTitles = new Text[3];
         private readonly Text[] laneSubs = new Text[3];
@@ -420,6 +426,8 @@ namespace DominoRush.Core.UI
             pushRect.offsetMin = new Vector2(28f, 32f);
             pushRect.offsetMax = new Vector2(-28f, 188f);
 
+            BuildComboTrack(hud, pushRect);
+
             skipButton = UiFactory.ButtonDark(hud, "SkipButton", "Skip", () => game.RequestSkip(), 30);
             UiFactory.Pin((RectTransform)skipButton.transform, 1f, 0f, -28f, 194f, 220f, 74f);
             skipButton.gameObject.SetActive(false);
@@ -701,6 +709,7 @@ namespace DominoRush.Core.UI
                 RefreshHud(session, charged);
             }
 
+            UpdateComboTrack();
             var guidePush = !game.Busy && session.Pushes > 0 && (charged || session.TotalPushes == 0 || (game.ShowFtueOverlay && session.FtueProgress() <= 1));
             if (pushGlow.gameObject.activeSelf != guidePush) pushGlow.gameObject.SetActive(guidePush);
             if (guidePush && !AccessibilitySettings.ReducedMotion)
@@ -713,6 +722,66 @@ namespace DominoRush.Core.UI
             var showToast = Time.unscaledTime < bannerUntil;
             if (toastRoot.gameObject.activeSelf != showToast) toastRoot.gameObject.SetActive(showToast);
             if (showToast) toastGroup.alpha = Mathf.Clamp01((bannerUntil - Time.unscaledTime) * 4f);
+        }
+
+        // Takes the place of PUSH while the line falls: a light crosses the four signs in step with the wave.
+        private void BuildComboTrack(Transform hud, RectTransform push)
+        {
+            var face = UiFactory.Panel(hud, "ComboTrack", UiTheme.Card, 44);
+            comboRoot = face.rectTransform;
+            UiFactory.Anchor(comboRoot, push.anchorMin, push.anchorMax, push.pivot);
+            comboRoot.offsetMin = push.offsetMin;
+            comboRoot.offsetMax = push.offsetMax;
+            face.raycastTarget = true;
+            var press = new EventTrigger.Entry { eventID = EventTriggerType.PointerDown }; // on touch, not on release: timing counts
+            press.callback.AddListener(_ => game.Director.TapCombo());
+            face.gameObject.AddComponent<EventTrigger>().triggers.Add(press);
+
+            var rail = UiFactory.AddOverlay(comboRoot, "Rail", UiFactory.Rounded(6), UiTheme.Navy);
+            UiFactory.Anchor(rail.rectTransform, new Vector2(ComboX(0f), 0.5f), new Vector2(ComboX(TumbleTimelineBuilder.ChainSeconds), 0.5f), new Vector2(0.5f, 0.5f));
+            rail.rectTransform.sizeDelta = new Vector2(0f, 12f);
+            for (var i = 0; i < ElementCombo.Beats; i++)
+            {
+                var x = ComboX(ElementCombo.BeatAt(i));
+                comboDiscs[i] = UiFactory.AddOverlay(comboRoot, "Disc" + i, ProceduralTextures.Circle(), GreyboxWorldBuilder.ElementStone[i]);
+                UiFactory.Pin(comboDiscs[i].rectTransform, x, 0.5f, 0f, 0f, 116f, 116f);
+                comboDiscs[i].rectTransform.pivot = new Vector2(0.5f, 0.5f);
+                comboHidden[i] = UiFactory.Label(comboDiscs[i].transform, "Hidden", "?", 56, UiTheme.Ink, TextAnchor.MiddleCenter, true);
+                UiFactory.Stretch(comboHidden[i].rectTransform);
+                comboSigns[i] = UiFactory.RichIcon(comboDiscs[i].transform, "Sign", "sign_earth", 78f);
+            }
+
+            var marker = UiFactory.AddOverlay(comboRoot, "Marker", UiFactory.Rounded(6), Color.white);
+            comboMarker = marker.rectTransform;
+            comboRoot.gameObject.SetActive(false);
+        }
+
+        private static float ComboX(float chainTime)
+        {
+            return 0.03f + (0.9f * Mathf.Clamp01(chainTime / TumbleTimelineBuilder.ChainSeconds));
+        }
+
+        private void UpdateComboTrack()
+        {
+            var combo = game.Director != null ? game.Director.ActiveCombo : null;
+            if (comboRoot.gameObject.activeSelf != (combo != null)) comboRoot.gameObject.SetActive(combo != null);
+            if (combo == null) return;
+            var now = game.Director.ChainTime;
+            UiFactory.Anchor(comboMarker, new Vector2(ComboX(now), 0.5f), new Vector2(ComboX(now), 0.5f), new Vector2(0.5f, 0.5f));
+            comboMarker.sizeDelta = new Vector2(12f, 140f);
+            for (var i = 0; i < ElementCombo.Beats; i++)
+            {
+                var grade = combo.Grade(i);
+                var hit = grade >= ComboGrade.Good;
+                var shown = now >= ElementCombo.RevealAt(i);
+                comboHidden[i].gameObject.SetActive(!shown);
+                comboSigns[i].gameObject.SetActive(shown);
+                comboSigns[i].sprite = UiFactory.IconSprite("sign_" + ElementCombo.Signs[combo.Element(i)]);
+                comboDiscs[i].color = !shown ? UiTheme.Muted : grade == ComboGrade.Perfect ? UiTheme.Sun : grade == ComboGrade.Good ? Color.white : grade == ComboGrade.Miss ? UiTheme.Inset : GreyboxWorldBuilder.ElementStone[combo.Element(i)];
+                comboSigns[i].color = hit ? UiTheme.Ink : grade == ComboGrade.Miss ? new Color(1f, 1f, 1f, 0.35f) : Color.white;
+                var near = Mathf.Clamp01(1f - (Mathf.Abs(now - ElementCombo.BeatAt(i)) * 4f));
+                comboDiscs[i].transform.localScale = Vector3.one * (1f + ((AccessibilitySettings.ReducedMotion ? 0f : near) * 0.16f));
+            }
         }
 
         private void RefreshHud(PrototypeSession session, bool charged)
@@ -788,6 +857,7 @@ namespace DominoRush.Core.UI
             }
 
             var line = UiContent.RoccoLineForState(session.TotalPushes == 0, charged, session.Pushes <= 0, landmarkAffordable, questReady > 0, session.HasPendingToken);
+            if (game.Director != null && game.Director.ActiveCombo != null) line = "Tap as the light crosses each circle!";
             if (string.IsNullOrEmpty(line))
             {
                 if (Time.unscaledTime >= nextTipTime)

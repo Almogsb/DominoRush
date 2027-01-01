@@ -401,6 +401,24 @@ namespace DominoRush.Core.State
             return result;
         }
 
+        private int comboPush;
+
+        public ElementCombo DealCombo()
+        {
+            return new ElementCombo(Config.combo, ElementCombo.Deal(SeedValue, TotalPushes));
+        }
+
+        // Pays the combo of the push that just ran, once.
+        public int ClaimCombo(ElementCombo combo)
+        {
+            if (combo == null || comboPush == TotalPushes) return 0;
+            comboPush = TotalPushes;
+            var coins = combo.Coins();
+            AddCoins(coins, Faucet.Tumble);
+            Revision++;
+            return coins;
+        }
+
         public List<RaidTargetView> RaidTargets()
         {
             var kind = RaidSvc.PendingTokenKind ?? "raid";
