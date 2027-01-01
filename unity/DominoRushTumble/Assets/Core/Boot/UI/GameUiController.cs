@@ -1218,13 +1218,19 @@ namespace DominoRush.Core.UI
             PanelButton(column, UiFactory.ButtonQuiet(column, "No", no, () => { Click(); Drop(ref dialogRoot); }), 104f);
         }
 
+        // The bright button keeps the progress; deleting is the quiet one.
         private void ConfirmReset()
         {
-            ShowConfirm(null, "Delete all progress?", "Your coins, landmarks, cards and stars are erased and the game starts from the beginning. This cannot be undone.", "Delete everything", "Keep my progress", () =>
+            Drop(ref dialogRoot);
+            var column = UiFactory.Dialog(modalLayer, "ConfirmDialog", null, "Delete all progress?", "Your coins, landmarks, cards and stars are erased and the game starts from the beginning. This cannot be undone.", out dialogRoot);
+            PanelButton(column, UiFactory.ButtonPrimary(column, "No", "Keep my progress", () => { Click(); Drop(ref dialogRoot); }));
+            PanelButton(column, UiFactory.ButtonQuiet(column, "Yes", "Delete everything", () =>
             {
+                Click();
+                Drop(ref dialogRoot);
                 game.RequestReset();
                 CloseSheet();
-            });
+            }), 104f);
         }
 
         private RectTransform stokeMarker;

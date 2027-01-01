@@ -81,7 +81,22 @@ namespace DominoRush.Core.Boot
                 yield return null;
             }
 
-            if (shotPart == 1) { Application.Quit(0); yield break; }
+            if (shotPart == 1)
+            {
+                Session.AddGems(300);
+                Session.PurchaseSku("golden-dominoes");
+                RefreshWorld();
+                yield return new WaitForSecondsRealtime(0.5f);
+                yield return Shot("golden-hidden");
+                yield return ComboPush(true);
+                yield return new WaitForSecondsRealtime(2.2f);
+                yield return Shot("golden-rising");
+                yield return new WaitForSecondsRealtime(1.5f);
+                yield return Shot("golden-home");
+                Application.Quit(0);
+                yield break;
+            }
+
             tourIndex = 40;
             foreach (var name in new[] { "away", "invite", "stoke", "confirm-reset", "error" })
             {

@@ -1204,6 +1204,8 @@ namespace DominoRush.Core.Boot
                 if (butterfly == null) continue;
                 var home = butterflyHomes[i];
                 butterfly.localPosition = home + new Vector3(Mathf.Sin(t * 1.4f + i * 1.9f) * 0.95f, Mathf.Sin(t * 2.2f + i * 0.7f) * 0.32f, Mathf.Cos(t * 1.1f + i * 1.3f) * 0.75f);
+                // One that drifts right up to the camera would cover the line in the middle of a combo.
+                if (MainCamera != null) butterfly.localScale = Vector3.one * Mathf.Clamp01((Vector3.Distance(MainCamera.transform.position, butterfly.position) - 3.5f) / 1.5f);
                 butterfly.localRotation = Quaternion.Euler(0f, t * 160f + i * 40f, Mathf.Sin(t * 9f + i) * 18f);
             }
         }

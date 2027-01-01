@@ -14,6 +14,7 @@ namespace DominoRush.Core.Boot
         private TextMesh textMesh;
         private TextMesh shadowMesh;
         private Vector3 origin;
+        private Transform rider; // set: the origin is in this transform's space, so the text keeps its place on the screen
         private Color color = Color.white;
         private float age;
         private float life = Lifetime;
@@ -54,10 +55,11 @@ namespace DominoRush.Core.Boot
             gameObject.SetActive(false);
         }
 
-        public void Show(string value, Vector3 position, Color tint, float scale, float duration)
+        public void Show(string value, Vector3 position, Color tint, float scale, float duration, Transform rideOn)
         {
             if (gameObject == null || textMesh == null || transform == null) return;
-            origin = position;
+            rider = rideOn;
+            origin = rider != null ? rider.InverseTransformPoint(position) : position;
             color = tint;
             age = 0f;
             life = duration > 0.05f ? duration : Lifetime;
@@ -70,7 +72,7 @@ namespace DominoRush.Core.Boot
                 shadowMesh.color = new Color(0.12f, 0.06f, 0.25f, color.a);
             }
 
-            transform.position = origin;
+            transform.position = position;
             transform.localScale = Vector3.one * baseScale;
             active = true;
             if (!gameObject.activeSelf) gameObject.SetActive(true);
@@ -88,7 +90,7 @@ namespace DominoRush.Core.Boot
 
             var reduced = AccessibilitySettings.ReducedMotion;
             var t = Mathf.Clamp01(age / life);
-            var position = origin;
+            var position = rider != null ? rider.TransformPoint(origin) : origin;
             if (!reduced)
             {
                 var inv = 1f - t;
