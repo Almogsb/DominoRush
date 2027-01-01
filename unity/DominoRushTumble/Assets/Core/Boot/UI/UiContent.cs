@@ -77,13 +77,14 @@ namespace DominoRush.Core.UI
             "Pickle", "Olive", "Rusty", "Cinnamon", "Teddy", "Ginger", "Mochi", "Fern", "Ziggy", "Truffle",
         };
 
-        public static string LeagueName(int place)
+        public static string LeagueName(int index)
         {
-            return LeagueNames[(place - 1) % LeagueNames.Length];
+            return LeagueNames[index % LeagueNames.Length];
         }
 
-        public static string RoccoLineForState(bool charged, bool noPushes, bool landmarkAffordable, bool questReady, bool hasToken)
+        public static string RoccoLineForState(bool firstPush, bool charged, bool noPushes, bool landmarkAffordable, bool questReady, bool hasToken)
         {
+            if (firstPush) return "Tap PUSH and watch the dominoes fall!";
             if (hasToken) return "Raid ready! Pick a rival, or push and I'll choose.";
             if (charged) return "Fully charged! This push is a big one.";
             if (noPushes) return "Out of pushes. A new one arrives every 20 minutes.";

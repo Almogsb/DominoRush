@@ -358,6 +358,10 @@ namespace DominoRush.Core.Boot
                 RequestPush();
                 yield return new WaitForSecondsRealtime(shotPushWait);
             }
+            else
+            {
+                yield return LogRenderCost("world " + worldOverride);
+            }
 
             if (!string.IsNullOrEmpty(sheet) && Hud != null && Hud.Controller != null)
             {

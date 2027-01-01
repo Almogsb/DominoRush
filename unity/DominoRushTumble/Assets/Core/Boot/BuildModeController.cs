@@ -832,6 +832,15 @@ namespace DominoRush.Core.Boot
             return "wood";
         }
 
+        private int scoreTextSide = 1;
+
+        // Left of the stone, then right of it, so two scores in a row never cover each other.
+        private void ScoreText(VfxDirector vfx, string text, Vector3 stone, Color color)
+        {
+            scoreTextSide = -scoreTextSide;
+            vfx.FloatingText(text, stone + new Vector3(1.25f * scoreTextSide, 1f, 0f), color, 0.5f);
+        }
+
         private IEnumerator ToppleRoutine(BuildToppleResult result)
         {
             var vfx = ActiveVfx();
@@ -867,6 +876,8 @@ namespace DominoRush.Core.Boot
                 var edge = currentLevel.FindEdge(ev.Slot);
                 var pos = edge != null ? BuildStage.SlotWorld(currentLevel, edge) : new Vector3(0f, 0.5f, 1f);
                 var effect = ev.Effect ?? string.Empty;
+                int gainScore, gainGems;
+                BuildSolver.LiveGain(currentLevel, ev, out gainScore, out gainGems);
                 if (effect.StartsWith("ability:", StringComparison.Ordinal))
                 {
                     var stoneId = effect.Substring("ability:".Length);
@@ -902,28 +913,15 @@ namespace DominoRush.Core.Boot
                     if (vfx != null && !skipReplay)
                     {
                         vfx.DominoDust(pos, ClackMaterial(stoneId));
-                        if (stoneId == BuildStones.Gold && ev.ScoreDelta > 0) vfx.FloatingText("+" + ev.ScoreDelta, pos + Vector3.up * 1.3f, VfxPools.Gold, 0.5f);
-                    }
-
-                    if (vfx != null && !skipReplay && stoneId != BuildStones.Gold)
-                    {
-                        vfx.SparkleBurst(pos + Vector3.up * 0.8f, VfxColor(stoneId), 8, 1.6f);
-                        if (stoneId == BuildStones.Gem || stoneId == BuildStones.Mystery || stoneId == BuildStones.Wild)
-                        {
-                            vfx.FloatingText(stoneId == BuildStones.Gem ? "GEM +15" : BuildStage.ShortName(stoneId) + "!", pos + new Vector3(0.9f, 1.2f, 0f), VfxColor(stoneId), 0.5f);
-                        }
+                        if (stoneId != BuildStones.Gold) vfx.SparkleBurst(pos + Vector3.up * 0.8f, VfxColor(stoneId), 8, 1.6f);
+                        ScoreText(vfx, (gainGems > 0 ? "GEM +" : "+") + gainScore, pos, gainGems > 0 ? VfxPools.Cyan : VfxPools.Gold);
                     }
 
                     if (slotEdge != null && currentLevel.IsGemSlot(ev.Slot) && stage.HasGem(ev.Slot))
                     {
                         stage.GemCollect(ev.Slot);
-                        runningGems++;
                         if (audio != null) audio.PlayCoin();
-                        if (vfx != null && !skipReplay) vfx.FloatingText("+20 GEM", pos + new Vector3(-0.9f, 1.8f, 0f), VfxPools.Cyan, 0.5f);
                     }
-
-                    if (stoneId == BuildStones.Gem) runningGems++;
-                    if (stoneId == BuildStones.Mystery) runningGems++;
                 }
                 else if (effect == BuildSolver.FireEffect)
                 {
@@ -931,7 +929,7 @@ namespace DominoRush.Core.Boot
                     if (vfx != null && !skipReplay)
                     {
                         vfx.ImpactBurst(pos + Vector3.up * 0.4f, new Color(1f, 0.55f, 0.2f, 1f), false);
-                        vfx.FloatingText("+8", pos + Vector3.up * 1.2f, VfxPools.Gold, 0.5f);
+                        ScoreText(vfx, "FIRE +" + gainScore, pos, VfxPools.Gold);
                     }
                 }
                 else if (effect == "fire-burst")
@@ -945,7 +943,7 @@ namespace DominoRush.Core.Boot
                     if (vfx != null && !skipReplay)
                     {
                         vfx.ChargeSparkles(pos + Vector3.up * 0.7f);
-                        vfx.FloatingText("+6", pos + Vector3.up * 1.3f, VfxPools.Cyan, 0.5f);
+                        ScoreText(vfx, "CHAIN +" + gainScore, pos, VfxPools.Cyan);
                     }
                 }
                 else if (effect == BuildSolver.BridgeEffect)
@@ -954,7 +952,7 @@ namespace DominoRush.Core.Boot
                     if (vfx != null && !skipReplay)
                     {
                         vfx.ImpactBurst(pos + Vector3.up * 0.3f, VfxPools.Cyan, true);
-                        vfx.FloatingText("BRIDGE +5", pos + Vector3.up * 1.3f, VfxPools.Cyan, 0.5f);
+                        ScoreText(vfx, "BRIDGE +" + gainScore, pos, VfxPools.Cyan);
                     }
                 }
                 else if (effect == BuildSolver.KeyEffect)
@@ -963,7 +961,7 @@ namespace DominoRush.Core.Boot
                     if (vfx != null && !skipReplay)
                     {
                         vfx.ImpactBurst(pos + Vector3.up * 0.4f, VfxPools.Gold, false);
-                        vfx.FloatingText("UNLOCK +2", pos + Vector3.up * 1.3f, VfxPools.Gold, 0.5f);
+                        ScoreText(vfx, "UNLOCK +" + gainScore, pos, VfxPools.Gold);
                     }
                 }
                 else if (effect == BuildSolver.ShieldEffect)
@@ -977,15 +975,14 @@ namespace DominoRush.Core.Boot
                     if (vfx != null && !skipReplay)
                     {
                         vfx.SparkleBurst(pos + Vector3.up * 0.7f, VfxPools.Pink, 12, 2.0f);
-                        vfx.FloatingText("MYSTERY +" + ev.ScoreDelta, pos + Vector3.up * 1.5f, VfxPools.Pink, 0.5f);
+                        ScoreText(vfx, "MYSTERY +" + gainScore, pos, VfxPools.Pink);
                     }
-
-                    if (effect == BuildSolver.MysteryGemEffect) runningGems++;
                 }
 
-                if (ev.ScoreDelta > 0)
+                runningGems += gainGems;
+                if (gainScore > 0)
                 {
-                    runningScore += ev.ScoreDelta;
+                    runningScore += gainScore;
                     scoreEvents++;
                     if (statusText != null) UiFactory.SetText(statusText, "Score " + runningScore + ", gems " + runningGems);
                 }

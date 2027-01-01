@@ -3,6 +3,7 @@ using System.Collections;
 using System.IO;
 using DominoRush.Core.State;
 using DominoRush.Core.UI;
+using Unity.Profiling;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -26,6 +27,7 @@ namespace DominoRush.Core.Boot
             RefreshWorld();
             yield return new WaitForSecondsRealtime(2.5f);
             yield return Shot("home-first");
+            yield return LogRenderCost("home-first");
             RequestPush();
             yield return new WaitForSecondsRealtime(1.2f);
             yield return Shot("home-pushing");
@@ -128,6 +130,23 @@ namespace DominoRush.Core.Boot
             yield return Shot("build-lost");
             Debug.Log("GameLauncher: tour done, " + tourIndex + " shots");
             Application.Quit(0);
+        }
+
+        // What one frame costs to draw. Counts do not depend on the computer, so they also say something about phones.
+        private IEnumerator LogRenderCost(string name)
+        {
+            var names = new[] { "SetPass Calls Count", "Draw Calls Count", "Triangles Count", "Shadow Casters Count" };
+            var recorders = Array.ConvertAll(names, counter => ProfilerRecorder.StartNew(ProfilerCategory.Render, counter));
+            var start = Time.realtimeSinceStartup;
+            for (var i = 0; i < 60; i++) yield return null;
+            var line = "PERF " + name + ": " + ((Time.realtimeSinceStartup - start) * 1000f / 60f).ToString("0.0") + " ms a frame";
+            for (var i = 0; i < names.Length; i++)
+            {
+                line += ", " + names[i] + " " + (recorders[i].Valid ? recorders[i].LastValue.ToString() : "n/a");
+                recorders[i].Dispose();
+            }
+
+            Debug.Log(line);
         }
 
         private static ScrollRect TopScroll()

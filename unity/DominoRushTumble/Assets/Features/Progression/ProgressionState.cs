@@ -764,14 +764,18 @@ namespace DominoRush.Features.Progression
             get
             {
                 var ahead = 0;
-                var bots = Math.Max(0, config.league.size - 1);
-                for (var i = 0; i < bots; i++)
-                {
-                    if ((int)(BotCrowns(weekKey, i) * weekShare) > crowns) ahead++;
-                }
-
+                foreach (var other in Others()) if (other.crowns > crowns) ahead++;
                 return ahead + 1;
             }
+        }
+
+        // The computer players of this week with the crowns they have so far, best first.
+        public List<(int index, int crowns)> Others()
+        {
+            var others = new List<(int index, int crowns)>();
+            for (var i = 0; i < config.league.size - 1; i++) others.Add((i, (int)(BotCrowns(weekKey, i) * weekShare)));
+            others.Sort((a, b) => a.crowns != b.crowns ? b.crowns.CompareTo(a.crowns) : a.index.CompareTo(b.index));
+            return others;
         }
 
         private static int BotCrowns(string week, int index)

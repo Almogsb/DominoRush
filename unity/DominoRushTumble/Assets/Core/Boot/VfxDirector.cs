@@ -411,9 +411,10 @@ namespace DominoRush.Core.Boot
             EnsureCamera();
             if (cam != null)
             {
-                // Words are wide: keep their middle away from the screen edges, or the first letters are cut off.
+                // Keep the middle of a word away from the screen edges, the wider the word the further, or letters are cut off.
+                var margin = Mathf.Clamp(0.027f * text.Length * scale, 0.06f, 0.42f);
                 var view = cam.WorldToViewportPoint(position);
-                if (view.z > 0f) position = cam.ViewportToWorldPoint(new Vector3(Mathf.Clamp(view.x, 0.36f, 0.64f), view.y, view.z));
+                if (view.z > 0f) position = cam.ViewportToWorldPoint(new Vector3(Mathf.Clamp(view.x, margin, 1f - margin), view.y, view.z));
             }
 
             var index = textCursor;

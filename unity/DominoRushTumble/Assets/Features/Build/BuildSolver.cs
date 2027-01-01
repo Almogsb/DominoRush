@@ -157,6 +157,18 @@ namespace DominoRush.Features.Build
             return run.Result(runId);
         }
 
+        // What one replay event adds to the score and gem counters. The event itself carries only the base score
+        // (shared with the server); gem spots, Gem and Heavy stones add their bonus here, so the live counters end at the result.
+        public static void LiveGain(BuildLevel level, BuildTimelineEvent ev, out int score, out int gems)
+        {
+            score = ev.ScoreDelta;
+            gems = ev.Effect == MysteryGemEffect ? 1 : 0;
+            if (ev.Effect == null || !ev.Effect.StartsWith("ability:", StringComparison.Ordinal)) return;
+            if (level.IsGemSlot(ev.Slot)) { score += 20; gems++; }
+            if (ev.Effect == "ability:" + BuildStones.Gem) { score += 15; gems++; }
+            if (ev.Effect == "ability:" + BuildStones.Heavy) score += 10;
+        }
+
         public static string Hash(BuildLevel level, IList<BuildPlacement> placements, string seed, int score, int stars, string status)
         {
             var ordered = new List<BuildPlacement>();

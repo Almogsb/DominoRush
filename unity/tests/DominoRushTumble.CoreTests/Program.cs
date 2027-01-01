@@ -1369,6 +1369,17 @@ internal static class Program
                 else notToppled.Add(level.LevelId + ":" + (result.Validation.IsValid ? (result.Stalls.Count > 0 ? result.Stalls[0].Reason : result.Status) : result.Validation.Errors[0].Code));
                 if (result.Stars >= 1) totalStars += result.Stars;
                 else noStar.Add(level.LevelId);
+
+                int liveScore = 0, liveGems = 0;
+                foreach (var ev in result.Events)
+                {
+                    int score, gems;
+                    BuildSolver.LiveGain(level, ev, out score, out gems);
+                    liveScore += score;
+                    liveGems += gems;
+                }
+
+                Check(liveScore == result.Score && liveGems == result.Gems, level.LevelId + ": the live counters end at the result, " + liveScore + "/" + result.Score + " and " + liveGems + "/" + result.Gems);
             }
 
             Console.WriteLine("  build planner: " + toppled + "/60 toppled, avg stars " + (totalStars / 60.0).ToString("0.00", CultureInfo.InvariantCulture) + (notToppled.Count > 0 ? ", failed: " + string.Join(",", notToppled.ToArray()) : string.Empty));

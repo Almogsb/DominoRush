@@ -653,6 +653,24 @@ namespace DominoRush.Core.UI
             Hero(content, "pass", "Tier " + pass.Tier + " of " + config.tiers, atTop ? "Every tier is open. Well played!" : config.xpPerTier - pass.Xp % config.xpPerTier + " XP to the next tier", atTop ? 1f : pass.Xp % config.xpPerTier / (float)config.xpPerTier);
             Note(content, "Pushes, quests, landmarks and raids earn XP. A new season starts in " + FormatSeconds((int)(pass.SeasonEndsUtc(session.Clock()) - session.Clock()).TotalSeconds) + "; rewards you forget are paid out then.");
 
+            var ready = 0;
+            for (var tier = 1; tier <= pass.Tier; tier++) if (!pass.IsFreeClaimed(tier)) ready++;
+            if (ready > 1) ClaimAllButton(content, ready, () =>
+            {
+                int coins = 0, cards = 0, gems = 0;
+                for (var tier = 1; tier <= pass.Tier; tier++)
+                {
+                    if (pass.IsFreeClaimed(tier)) continue;
+                    var claim = session.ClaimPassTier(tier, false);
+                    if (!claim.ok) continue;
+                    coins += claim.coins;
+                    cards += claim.cards;
+                    gems += claim.gems;
+                }
+
+                ShowRewardDialog("Pass rewards claimed!", coins, cards, 0, 0, gems);
+            });
+
             for (var tier = 1; tier <= config.tiers; tier++)
             {
                 var reached = tier <= pass.Tier;
@@ -671,7 +689,7 @@ namespace DominoRush.Core.UI
                 var number = UiFactory.Label(node.transform, "Number", tier.ToString(CultureInfo.InvariantCulture), 32, reached ? UiTheme.SelectedText : UiTheme.Muted, TextAnchor.MiddleCenter, true);
                 UiFactory.Stretch(number.rectTransform);
                 PassCell(row, tier, pass.FreeCoins(tier), pass.FreeGems(tier), reached, pass.IsFreeClaimed(tier));
-                if (tier == Mathf.Max(1, pass.Tier) && pass.Tier > 3) scrollTarget = row;
+                if (tier == Mathf.Max(1, pass.Tier) && pass.Tier > 3 && ready < 2) scrollTarget = row;
             }
         }
 
@@ -906,14 +924,18 @@ namespace DominoRush.Core.UI
             }
 
             Section(content, "This week");
-            for (var i = 1; i <= 10; i++) LeagueRow(content, i, rank == i);
-            if (rank > 10) LeagueRow(content, rank, true);
+            var others = league.Others();
+            for (var i = 1; i <= 10; i++) LeagueRow(content, i, rank, others);
+            if (rank > 11) LeagueRow(content, rank - 1, rank, others); // the one to overtake next
+            if (rank > 10) LeagueRow(content, rank, rank, others);
             Note(content, "Earn crowns by upgrading landmarks, winning raids and reaching event milestones.");
         }
 
-        private void LeagueRow(RectTransform content, int place, bool you)
+        private void LeagueRow(RectTransform content, int place, int rank, List<(int index, int crowns)> others)
         {
-            PersonRow(content, you ? "You" : UiContent.LeagueName(place), null, place.ToString(CultureInfo.InvariantCulture), place, you, you ? game.Session.League.Crowns + " crowns" : null);
+            var you = place == rank;
+            var other = you ? (index: 0, crowns: game.Session.League.Crowns) : others[place < rank ? place - 1 : place - 2];
+            PersonRow(content, you ? "You" : UiContent.LeagueName(other.index), null, place.ToString(CultureInfo.InvariantCulture), place, you, other.crowns + " crowns");
         }
 
         // ---------- How rewards work ----------
@@ -1042,10 +1064,10 @@ namespace DominoRush.Core.UI
 
         private void StepperRow(RectTransform content, string label, float current, Action<float> set, string valueText = null)
         {
-            var row = Row(content, null, UiTheme.Ink, label, null, 400f, 112f);
-            StepperButton(row, "minus", -288f, current > 0.01f && (valueText == null || AccessibilitySettings.TextSizeStep > 0), () => set(Mathf.Clamp01(current - (valueText == null ? 0.2f : 0.34f))));
+            var row = Row(content, null, UiTheme.Ink, label, null, 432f, 128f);
+            StepperButton(row, "minus", -304f, current > 0.01f && (valueText == null || AccessibilitySettings.TextSizeStep > 0), () => set(Mathf.Clamp01(current - (valueText == null ? 0.2f : 0.34f))));
             var value = UiFactory.Label(row, "Value", valueText ?? Mathf.RoundToInt(current * 100f) + "%", 32, UiTheme.Text, TextAnchor.MiddleCenter, true);
-            UiFactory.Pin(value.rectTransform, 1f, 0.5f, -124f, 0f, 156f, 72f);
+            UiFactory.Pin(value.rectTransform, 1f, 0.5f, -136f, 0f, 160f, 72f);
             UiFactory.Fit(value);
             StepperButton(row, "plus", -24f, current < 0.99f, () => set(Mathf.Clamp01(current + (valueText == null ? 0.2f : 0.34f))));
         }
@@ -1056,8 +1078,8 @@ namespace DominoRush.Core.UI
             {
                 Click();
                 SheetAction(apply);
-            }, 88f);
-            UiFactory.Pin((RectTransform)button.transform, 1f, 0.5f, x, 0f, 88f, 88f);
+            }, 104f);
+            UiFactory.Pin((RectTransform)button.transform, 1f, 0.5f, x, 0f, 104f, 104f);
             button.interactable = enabled;
             if (!enabled) button.gameObject.AddComponent<CanvasGroup>().alpha = 0.45f;
         }
@@ -1093,10 +1115,37 @@ namespace DominoRush.Core.UI
             var claimed = session.Achievements.ClaimedCount;
             var ready = session.ReadyAchievementCount();
             Hero(content, "trophy", claimed + " of " + views.Count + " awards", ready > 0 ? ready + " ready to claim" : "Keep playing to earn the next one", claimed / (float)Mathf.Max(1, views.Count));
+            if (ready > 1) ClaimAllButton(content, ready, () =>
+            {
+                int coins = 0, cards = 0, shields = 0, pushes = 0;
+                foreach (var view in views)
+                {
+                    if (!view.ready) continue;
+                    var claim = session.ClaimAchievement(view.id);
+                    if (!claim.ok) continue;
+                    coins += claim.coins;
+                    cards += claim.cards;
+                    shields += claim.shields;
+                    pushes += claim.pushes;
+                }
+
+                ShowRewardDialog("Awards claimed!", coins, cards, shields, pushes);
+            });
+
             // Ready first, then in progress, then done.
             foreach (var view in views) if (view.ready) AwardRow(content, view);
             foreach (var view in views) if (!view.ready && !view.claimed) AwardRow(content, view);
             foreach (var view in views) if (view.claimed) AwardRow(content, view);
+        }
+
+        private void ClaimAllButton(RectTransform content, int count, Action claim)
+        {
+            PanelButton(content, UiFactory.ButtonPrimary(content, "ClaimAll", "Claim all " + count, () => SheetAction(() =>
+            {
+                Click();
+                if (game.AudioDirector != null) game.AudioDirector.PlayRedeem(true);
+                claim();
+            })));
         }
 
         private void AwardRow(RectTransform content, DominoRush.Features.Progression.AchievementView view)

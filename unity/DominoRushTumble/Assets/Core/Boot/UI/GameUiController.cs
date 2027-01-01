@@ -585,18 +585,18 @@ namespace DominoRush.Core.UI
                 var tag = new LandmarkTag();
                 tag.Button = UiFactory.Button(worldLayer, "Landmark" + i, string.Empty, UiTheme.Card, UiTheme.Text, () => game.RequestUpgradeLandmark(index), 27);
                 tag.Rect = (RectTransform)tag.Button.transform;
-                tag.Rect.sizeDelta = new Vector2(196f, 92f);
+                tag.Rect.sizeDelta = new Vector2(204f, 104f); // with the touch margin this is 48 dp tall on a phone
                 tag.Name = tag.Button.GetComponentInChildren<Text>();
-                tag.Name.rectTransform.offsetMin = new Vector2(12f, 40f);
+                tag.Name.rectTransform.offsetMin = new Vector2(12f, 48f);
                 tag.Name.rectTransform.offsetMax = new Vector2(-12f, -4f);
                 var face = tag.Button.targetGraphic.transform;
                 tag.Icon = UiFactory.RichIcon(face, "Icon", "coin", 36f);
-                UiFactory.Pin(tag.Icon.rectTransform, 0.5f, 0f, -34f, 7f, 36f, 36f);
+                UiFactory.Pin(tag.Icon.rectTransform, 0.5f, 0f, -34f, 10f, 36f, 36f);
                 tag.IconKind = "coin";
                 tag.Cost = UiFactory.Label(face, "Cost", string.Empty, 27, UiTheme.Text, TextAnchor.MiddleLeft, true);
                 UiFactory.Anchor(tag.Cost.rectTransform, new Vector2(0.5f, 0f), new Vector2(1f, 0f), new Vector2(0f, 0f));
-                tag.Cost.rectTransform.offsetMin = new Vector2(-8f, 6f);
-                tag.Cost.rectTransform.offsetMax = new Vector2(-6f, 44f);
+                tag.Cost.rectTransform.offsetMin = new Vector2(-8f, 9f);
+                tag.Cost.rectTransform.offsetMax = new Vector2(-6f, 47f);
                 UiFactory.Fit(tag.Cost);
                 landmarkTags.Add(tag);
             }
@@ -795,7 +795,7 @@ namespace DominoRush.Core.UI
                 if (landmarkAffordable) break;
             }
 
-            var line = UiContent.RoccoLineForState(charged, session.Pushes <= 0, landmarkAffordable, questReady > 0, session.HasPendingToken);
+            var line = UiContent.RoccoLineForState(session.TotalPushes == 0, charged, session.Pushes <= 0, landmarkAffordable, questReady > 0, session.HasPendingToken);
             if (string.IsNullOrEmpty(line))
             {
                 if (Time.unscaledTime >= nextTipTime)
@@ -963,8 +963,8 @@ namespace DominoRush.Core.UI
                 {
                     var other = positions[order[b]];
                     var mine = positions[order[a]];
-                    if (Mathf.Abs(mine.x - other.x) >= 204f || Mathf.Abs(mine.y - other.y) >= 102f) continue;
-                    positions[order[a]].y = other.y - 102f;
+                    if (Mathf.Abs(mine.x - other.x) >= 212f || Mathf.Abs(mine.y - other.y) >= 114f) continue;
+                    positions[order[a]].y = other.y - 114f;
                     b = -1; // moved: check again against every tag above (only ever moves down, so this ends)
                 }
             }
