@@ -38,18 +38,18 @@ namespace DominoRush.Tests.EditMode
         public void ConfigLoadsFromResourcesAndValidates()
         {
             Assert.IsNotNull(config);
-            Assert.AreEqual("g0-tumble-v4", config.configVersion);
+            Assert.AreEqual("g0-tumble-v5", config.configVersion);
             CollectionAssert.IsEmpty(TumbleConfigValidator.Validate(config));
             Assert.AreEqual(3, config.lanes.Length);
             Assert.AreEqual(6, config.worlds[0].landmarks.Length);
             Assert.AreEqual(6, config.worlds.Length);
             Assert.AreEqual(6, config.worlds[5].landmarks.Length);
             Assert.AreEqual(6, config.worlds[1].landmarks.Length);
-            Assert.AreEqual(10, config.pushes.capacity);
+            Assert.AreEqual(20, config.pushes.capacity);
             Assert.AreEqual(2, config.shields.cap);
             Assert.AreEqual(5, config.charge.max);
             Assert.AreEqual(3, config.raid.targetChoiceCount);
-            Assert.AreEqual(2, config.album.liveSets);
+            Assert.AreEqual(6, config.album.liveSets);
             Assert.AreEqual(30, config.pass.tiers);
             Assert.IsFalse(config.ads.interstitials);
         }
@@ -58,9 +58,9 @@ namespace DominoRush.Tests.EditMode
         public void UnityResourcesCopyMatchesRepoConfig()
         {
             var repoRoot = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", ".."));
-            var repoConfig = Path.Combine(repoRoot, "config", "g0", "tumble-config.v4.json");
-            var resourcesConfig = Path.Combine(Application.dataPath, "Resources", "tumble-config.v4.json");
-            var streamingConfig = Path.Combine(Application.dataPath, "StreamingAssets", "tumble-config.v4.json");
+            var repoConfig = Path.Combine(repoRoot, "config", "g0", "tumble-config.v5.json");
+            var resourcesConfig = Path.Combine(Application.dataPath, "Resources", "tumble-config.v5.json");
+            var streamingConfig = Path.Combine(Application.dataPath, "StreamingAssets", "tumble-config.v5.json");
             Assert.AreEqual(File.ReadAllText(repoConfig), File.ReadAllText(streamingConfig));
             Assert.IsTrue(File.Exists(repoConfig), "repo config missing at " + repoConfig);
             Assert.AreEqual(File.ReadAllText(repoConfig), File.ReadAllText(resourcesConfig));

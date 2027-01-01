@@ -48,8 +48,8 @@ namespace DominoRush.Features.Progression
         private bool weeklyClaimed;
         private bool doubleNextDailyQuest;
 
-        // A metric that can no longer move (every landmark is finished) is never rolled as a daily quest.
-        public string ImpossibleMetric;
+        // Finished but not collected when their day or week ended. The session pays them.
+        public readonly List<QuestSlot> Unpaid = new List<QuestSlot>();
 
         public string DayKey => dayKey;
         public string WeekKey => weekKey;
@@ -68,6 +68,7 @@ namespace DominoRush.Features.Progression
             var newWeek = IsoWeekKey(utc);
             if (newDay != dayKey)
             {
+                foreach (var slot in DailySlots()) if (slot.ready) Unpaid.Add(slot);
                 dayKey = newDay;
                 Array.Clear(counters, 0, counters.Length);
                 Array.Clear(claimed, 0, claimed.Length);
@@ -77,6 +78,8 @@ namespace DominoRush.Features.Progression
 
             if (newWeek != weekKey)
             {
+                var weekly = WeeklySlot();
+                if (weekly != null && weekly.ready) Unpaid.Add(weekly);
                 weekKey = newWeek;
                 weeklyProgress = 0;
                 weeklyClaimed = false;
@@ -86,7 +89,7 @@ namespace DominoRush.Features.Progression
         private void RollDailySlots(DateTime utc)
         {
             slots.Clear();
-            var pool = Array.FindAll(config.quests.dailyPool ?? new QuestDef[0], def => def.metric != ImpossibleMetric);
+            var pool = config.quests.dailyPool ?? new QuestDef[0];
             if (pool.Length == 0) return;
             var offset = (int)((long)utc.Year * 372L + utc.DayOfYear) % pool.Length;
             for (var i = 0; i < config.quests.dailySlots && i < pool.Length; i++)
@@ -364,6 +367,9 @@ namespace DominoRush.Features.Progression
         private readonly int[] claimedMask;
         private readonly long[] windowStartTicks;
 
+        // Milestones reached but not collected when the event ended. The session pays them.
+        public readonly List<EventClaim> Unpaid = new List<EventClaim>();
+
         public EventBoard(TumbleConfig config, DateTime nowUtc)
         {
             this.config = config;
@@ -388,6 +394,7 @@ namespace DominoRush.Features.Progression
                 var ticks = Math.Max(0, starts.Ticks);
                 if (windowStartTicks[i] != ticks)
                 {
+                    for (var m = 0; def.milestones != null && m < def.milestones.Length; m++) if (points[i] >= def.milestones[m] && (claimedMask[i] & (1 << m)) == 0) Unpaid.Add(Reward(def, m));
                     windowStartTicks[i] = ticks;
                     points[i] = 0;
                     claimedMask[i] = 0;
@@ -513,13 +520,12 @@ namespace DominoRush.Features.Progression
             if ((claimedMask[eventIndex] & (1 << milestoneIndex)) != 0) return new EventClaim { ok = false, error = "AlreadyClaimed" };
             if (points[eventIndex] < slot.milestones[milestoneIndex]) return new EventClaim { ok = false, error = "NotReady" };
             claimedMask[eventIndex] |= 1 << milestoneIndex;
-            return new EventClaim
-            {
-                ok = true,
-                coins = def.milestoneCoins[milestoneIndex],
-                cards = def.milestoneCards[milestoneIndex],
-                shields = def.milestoneShields[milestoneIndex],
-            };
+            return Reward(def, milestoneIndex);
+        }
+
+        private static EventClaim Reward(EventDef def, int milestone)
+        {
+            return new EventClaim { ok = true, coins = def.milestoneCoins[milestone], cards = def.milestoneCards[milestone], shields = def.milestoneShields[milestone] };
         }
 
         public bool VaultRaidDoubles(DateTime nowUtc, int raidsToday)
@@ -612,7 +618,7 @@ namespace DominoRush.Features.Progression
         public bool SeasonEnded(DateTime nowUtc)
         {
             var current = SeasonAt(nowUtc);
-            if (season < 0) season = current;
+            if (season < 0 || season > current) season = current; // or the device clock was set back
             return current > season;
         }
 
@@ -724,6 +730,7 @@ namespace DominoRush.Features.Progression
         private readonly TumbleConfig config;
         private string weekKey = string.Empty;
         private int crowns;
+        public int Unpaid; // coins of a prize that was still waiting when the next week ended
         private int pendingRank; // final rank of the last finished week; 0 = nothing to claim
         private double weekShare; // how much of the week has passed: the other players earn crowns over time too
 
@@ -745,7 +752,13 @@ namespace DominoRush.Features.Progression
             if (key != weekKey)
             {
                 // The reward belongs to the finished week, and only to a player who took part in it.
-                if (crowns > 0) { weekShare = 1; pendingRank = Rank; }
+                if (crowns > 0)
+                {
+                    if (pendingRank > 0) Unpaid += config.league.tierCoins[TierIndex(pendingRank)];
+                    weekShare = 1;
+                    pendingRank = Rank;
+                }
+
                 weekKey = key;
                 crowns = 0;
             }

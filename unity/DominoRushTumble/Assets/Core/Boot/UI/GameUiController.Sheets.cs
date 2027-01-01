@@ -386,9 +386,9 @@ namespace DominoRush.Core.UI
             }
 
             Section(content, "How raids work");
-            Explain(content, "raid", UiTheme.Coral, "Pick your risk", "A rich rival pays more but is harder to hit. A perfect strike doubles the coins.");
+            Explain(content, "raid", UiTheme.Coral, "Pick your risk", "A hard rival leaves you a narrow window, but a perfect strike there triples the coins. A miss leaves less than a third. An easy one never pays less than it says.");
             Explain(content, "shield", UiTheme.Blue, "They raid too", "While you are away rivals may damage a landmark. A shield stops one attack and pays " + config.incoming.blockRewardCoins + " coins.");
-            Note(content, "One raid takes at most " + UiText.FormatNumber(config.rivals.stealCapCoins) + " coins before the strike bonus. A shield halves it. If a rival hits you, raiding them back within " + config.raid.revengeHours + " hours pays " + config.raid.revengeBonusBp / 100 + "% more.");
+            Note(content, "One raid takes at most " + UiText.FormatNumber(config.rivals.stealCapCoins) + " coins from a vault. Later worlds, your combo and your strike pay more on top. A shield halves it. If a rival hits you, raiding them back within " + config.raid.revengeHours + " hours pays " + config.raid.revengeBonusBp / 100 + "% more.");
         }
 
         // ---------- Album ----------
@@ -433,7 +433,7 @@ namespace DominoRush.Core.UI
                 }
             }
 
-            Note(content, "A finished set also pays " + config.setCompletionGems + " gems. Duplicates turn into " + config.duplicateDust + " dust each, and into " + config.completeCardCoins + " coins once every relic is yours.");
+            Note(content, "A finished set also pays " + config.setCompletionGems + " gems. Duplicates turn into " + config.duplicateDust + " dust each, and into " + config.completeCardCoins + " coins once every open relic is yours." + (album.LiveSets < config.liveSets ? " Your next world opens the next set." : string.Empty));
         }
 
         private static void AlbumCard(Transform line, int index, bool owned)
@@ -528,8 +528,7 @@ namespace DominoRush.Core.UI
                 var claim = game.Session.ClaimStreak();
                 if (game.AudioDirector != null) game.AudioDirector.PlayRedeem(claim.ok);
                 if (!claim.ok) { ShowBanner("Come back tomorrow for the next day."); return; }
-                var day = days[Mathf.Clamp(claim.day - 1, 0, days.Length - 1)];
-                ShowRewardDialog("Day " + claim.day + " reward", day.coins, day.card, day.shield, day.push, day.gem);
+                ShowRewardDialog("Day " + claim.day + " reward", claim.coins, claim.card, claim.shield, claim.push, claim.gems);
             }));
             PanelButton(root, button, 108f);
             UiFactory.SetButtonInteractable(button, ready);
@@ -651,7 +650,7 @@ namespace DominoRush.Core.UI
             var config = game.Config.pass;
             var atTop = pass.Tier >= config.tiers;
             Hero(content, "pass", "Tier " + pass.Tier + " of " + config.tiers, atTop ? "Every tier is open. Well played!" : config.xpPerTier - pass.Xp % config.xpPerTier + " XP to the next tier", atTop ? 1f : pass.Xp % config.xpPerTier / (float)config.xpPerTier);
-            Note(content, "Pushes, quests, landmarks and raids earn XP. A new season starts in " + FormatSeconds((int)(pass.SeasonEndsUtc(session.Clock()) - session.Clock()).TotalSeconds) + "; rewards you forget are paid out then.");
+            Note(content, "Quests, puzzles, landmarks, raids and event rewards earn XP. A new season starts in " + FormatSeconds((int)(pass.SeasonEndsUtc(session.Clock()) - session.Clock()).TotalSeconds) + "; rewards you forget are paid out then.");
 
             var ready = 0;
             for (var tier = 1; tier <= pass.Tier; tier++) if (!pass.IsFreeClaimed(tier)) ready++;
@@ -726,11 +725,11 @@ namespace DominoRush.Core.UI
             switch (sku.id)
             {
                 case "shield-pair": return "shield";
-                case "coins-600": return "pouch";
-                case "coins-1800": return "bag";
+                case "coins-pouch": return "pouch";
+                case "coins-bag": return "bag";
                 case "push-refill": return "refill";
                 case "rocco-skin": return "skin";
-                case "golden-dominoes": return "push";
+                case "golden-dominoes": return "goldstone";
                 default: return "shop";
             }
         }
@@ -945,12 +944,13 @@ namespace DominoRush.Core.UI
         {
             var config = game.Config;
             Explain(content, "push", UiTheme.Coral, "Every push", "The lane you pick changes the odds: Fortune pays coins, Guard brings shields, Relics bring cards and dust. From the second world on, the third step of a landmark also takes shields and the last one relic dust, so the next building tells you which lane you need. The result is decided before the dominoes start to fall, so skipping never changes it.");
-            Explain(content, "sign_fire", UiTheme.Coral, "Element combo", "Every push hides four random elements. Tap as the wave reaches each big stone: a good tap adds " + config.combo.goodPercent + "% to the coins of the push, a perfect one " + config.combo.perfectPercent + "%. The same element in a row adds " + config.combo.pairPercent + "%, " + config.combo.triplePercent + "% or " + config.combo.fourPercent + "%. All four different add " + config.combo.harmonyPercent + "%. Every tap pays a few coins on top, so a combo is worth it after any push. Skip ends it.");
-            Explain(content, "sign_air", UiTheme.Blue, "Element storms", "A good tap adds 1 energy to its element, a perfect one 2. At " + config.combo.stormEnergy + " your next push is a storm: all four big stones carry that element. Catch them all for the full " + config.combo.fourPercent + "%.");
+            Explain(content, "sign_fire", UiTheme.Coral, "Element combo", "Every push hides four random elements. Tap as the wave reaches each big stone: a good tap adds " + config.combo.goodPercent + "% to the coins of the push, a perfect one " + config.combo.perfectPercent + "%. The same element in a row adds " + config.combo.pairPercent + "%, " + config.combo.triplePercent + "% or " + config.combo.fourPercent + "%. All four different add " + config.combo.harmonyPercent + "%. Every push pays some coins, so a combo is always worth it. All four different or four the same also give a card on Relics and a shield on Guard. Skip ends it.");
+            Explain(content, "sign_air", UiTheme.Blue, "Element storms", "A good tap adds 1 energy to its element, a perfect one 2. At " + config.combo.stormEnergy + " your next push is a storm, or tap the four signs on the home screen to save it for a charged push: all four big stones carry that element. Catch them all for the full " + config.combo.fourPercent + "%.");
             Explain(content, "star", UiTheme.Violet, "Big wins are guaranteed", "A big win comes within " + config.pity.bigMomentWithinPushes + " pushes, and something useful within " + config.pity.meaningfulWithinPushes + ". The countdown is always on the home screen.");
             Explain(content, "flame", UiTheme.Pink, "Charged pushes", "Every " + game.Session.ChargeMax + " pushes you get a stronger one. More than 60% of them are big wins.");
             Explain(content, "raid", UiTheme.Coral, "Raids", "Rivals are computer players, never real people. A raid takes " + (config.rivals.stealShareBp / 100f).ToString("0.#", CultureInfo.InvariantCulture) + "% of a vault, up to " + UiText.FormatNumber(config.rivals.stealCapCoins) + " coins. Revenge within " + config.raid.revengeHours + " hours adds " + config.raid.revengeBonusBp / 100 + "%.");
-            Explain(content, "shield", UiTheme.Blue, "Shields", "You can hold " + config.shields.cap + ". Rivals may attack while you are away; each shield blocks one attack and pays " + config.incoming.blockRewardCoins + " coins.");
+            Explain(content, "shield", UiTheme.Blue, "Shields", "You can hold " + config.shields.cap + ". Rivals may attack while you are away; each shield blocks one attack and pays " + config.incoming.blockRewardCoins + " coins. A shield that does not fit pays " + config.rewards.shieldOverflowCoins + ".");
+            Explain(content, "world", UiTheme.Mint, "Tours", "After the last world a new tour begins. Landmarks cost more each time, and pushes and raids pay more too.");
             Explain(content, "shop", UiTheme.Mint, "Fair play", "No real-money purchases and no ads. Gems come from playing: quests, puzzles, landmarks, levels and the pass. Everything in the shop shows exactly what you get.");
         }
 
@@ -967,7 +967,7 @@ namespace DominoRush.Core.UI
         {
             var session = game.Session;
             var kingdom = session.Kingdom;
-            Hero(content, "world" + kingdom.WorldIndex, kingdom.WorldName, kingdom.CompletedLandmarks + " of " + kingdom.Landmarks.Count + " landmarks finished", kingdom.CompletedLandmarks / (float)Mathf.Max(1, kingdom.Landmarks.Count));
+            Hero(content, "world" + kingdom.WorldIndex, kingdom.WorldName + (kingdom.Tour > 0 ? ", tour " + (kingdom.Tour + 1) : string.Empty), kingdom.CompletedLandmarks + " of " + kingdom.Landmarks.Count + " landmarks finished", kingdom.CompletedLandmarks / (float)Mathf.Max(1, kingdom.Landmarks.Count));
             for (var i = 0; i < kingdom.Landmarks.Count; i++)
             {
                 var landmark = kingdom.Landmarks[i];

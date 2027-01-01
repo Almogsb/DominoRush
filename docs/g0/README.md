@@ -8,7 +8,7 @@ Gate: G0 (product plan §6)
 
 ### Release 1 rules - 2027-01-01
 
-Active config: `config/g0/tumble-config.v4.json`. See `unity/README.md` and the release 1 addendum in `economy-model.md`.
+Active config: `config/g0/tumble-config.v5.json`. See `unity/README.md` and the release 1 addendum in `economy-model.md`.
 
 ### v2 vertical slice (P0-P5) - 2026-12-25
 

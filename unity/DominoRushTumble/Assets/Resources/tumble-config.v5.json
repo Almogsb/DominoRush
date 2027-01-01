@@ -1,17 +1,18 @@
 {
   "schemaVersion": 3,
-  "configVersion": "g0-tumble-v4",
-  "description": "Tumble Kingdoms economy. v3 is frozen; v4 lets an element combo raise the coins of its push, makes landmarks from the second world on take shields and relic dust besides coins, and raises the last two steps of the first world by a tenth to keep its pace.",
+  "configVersion": "g0-tumble-v5",
+  "description": "Tumble Kingdoms economy. v3 and v4 are frozen; v5 pays some coins for every push, lets a full combo pay in the kind of its lane, opens an album set with each world, starts a new and dearer tour after the last world, and rewards a strike on a hard rival more.",
   "design": {
     "worlds": 6,
     "landmarksPerWorld": 6,
     "upgradeStepsPerLandmark": 4
   },
   "pushes": {
-    "start": 10,
-    "capacity": 10,
+    "start": 20,
+    "capacity": 20,
     "regenMinutes": 20,
-    "ftuePushes": 5
+    "ftuePushes": 5,
+    "ropesGift": 10
   },
   "shields": {
     "cap": 2
@@ -119,6 +120,10 @@
       "max": 3300
     },
     "shieldOverflowCoins": 100,
+    "pocketCoins": {
+      "min": 30,
+      "max": 60
+    },
     "relicCards": 1,
     "jackpotRelicCards": 2,
     "wreckShieldCoins": 120,
@@ -169,7 +174,7 @@
       {
         "key": "first_upgrade",
         "title": "Build the kingdom",
-        "bubble": "Tap the glowing landmark to spend your coins and rebuild it.",
+        "bubble": "Tap the gold price tag to spend your coins and rebuild it.",
         "highlight": "landmark"
       },
       {
@@ -199,7 +204,7 @@
   "rivals": {
     "label": "Sparring partner",
     "rivalCount": 3,
-    "stealShareBp": 1500,
+    "stealShareBp": 1800,
     "stealCapCoins": 1000,
     "minVaultForRaid": 150,
     "shieldedStealBp": 5000,
@@ -212,7 +217,9 @@
         "vaultIncomePerDayCoins": 620,
         "vaultCapCoins": 7000,
         "shieldChanceBp": 4500,
-        "strikeWindowBp": 5500
+        "strikeWindowBp": 5500,
+        "strikeBonusBp": 20000,
+        "strikeMissBp": 3000
       },
       {
         "id": "sparring-2",
@@ -221,7 +228,9 @@
         "vaultIncomePerDayCoins": 400,
         "vaultCapCoins": 5000,
         "shieldChanceBp": 2500,
-        "strikeWindowBp": 10000
+        "strikeWindowBp": 10000,
+        "strikeBonusBp": 10000,
+        "strikeMissBp": 6000
       },
       {
         "id": "sparring-3",
@@ -230,7 +239,9 @@
         "vaultIncomePerDayCoins": 260,
         "vaultCapCoins": 3000,
         "shieldChanceBp": 1000,
-        "strikeWindowBp": 15000
+        "strikeWindowBp": 15000,
+        "strikeBonusBp": 5000,
+        "strikeMissBp": 10000
       }
     ]
   },
@@ -263,18 +274,24 @@
     "triplePercent": 20,
     "fourPercent": 60,
     "harmonyPercent": 40,
-    "stormEnergy": 20
+    "stormEnergy": 20,
+    "laneGift": 1
   },
   "materials": {
     "shieldStep": 2,
     "shields": [0, 1, 1, 1, 2, 2],
     "dustStep": 3,
-    "dust": [0, 45, 180, 260, 340, 420]
+    "dust": [0, 45, 300, 440, 580, 720]
+  },
+  "tour": {
+    "growthPercent": 12,
+    "coinBonusPercent": 20,
+    "worldBonusPercent": 20
   },
   "album": {
     "sets": 7,
     "cardsPerSet": 9,
-    "liveSets": 2,
+    "liveSets": 6,
     "duplicateDust": 15,
     "craftCostDust": 60,
     "setCompletionCoins": 400,
@@ -295,9 +312,9 @@
           "name": "Farm",
           "steps": [
             300,
-            750,
-            1750,
-            3400
+            1090,
+            2540,
+            4930
           ]
         },
         {
@@ -305,9 +322,9 @@
           "name": "Windmill",
           "steps": [
             500,
-            1200,
-            2750,
-            4800
+            1740,
+            3990,
+            6960
           ]
         },
         {
@@ -315,9 +332,9 @@
           "name": "Mill",
           "steps": [
             750,
-            1600,
-            3600,
-            6050
+            2320,
+            5220,
+            8770
           ]
         },
         {
@@ -325,9 +342,9 @@
           "name": "Town Gate",
           "steps": [
             700,
-            1500,
-            3200,
-            5550
+            2180,
+            4640,
+            8050
           ]
         },
         {
@@ -335,9 +352,9 @@
           "name": "Orchard",
           "steps": [
             650,
-            1400,
-            2950,
-            5150
+            2030,
+            4280,
+            7470
           ]
         },
         {
@@ -345,9 +362,9 @@
           "name": "Cottage",
           "steps": [
             600,
-            1300,
-            2750,
-            4800
+            1880,
+            3990,
+            6960
           ]
         }
       ]
@@ -360,60 +377,60 @@
           "id": "lighthouse",
           "name": "Lighthouse",
           "steps": [
-            480,
-            1200,
-            2560,
-            4960
+            860,
+            2160,
+            4610,
+            8930
           ]
         },
         {
           "id": "candy-shop",
           "name": "Candy Shop",
           "steps": [
-            800,
-            1920,
-            4000,
-            6960
+            1440,
+            3460,
+            7200,
+            12530
           ]
         },
         {
           "id": "pier",
           "name": "Pier",
           "steps": [
-            1200,
-            2560,
-            5200,
-            8800
+            2160,
+            4610,
+            9360,
+            15840
           ]
         },
         {
           "id": "carousel",
           "name": "Carousel",
           "steps": [
-            1120,
-            2400,
-            4640,
-            8080
+            2020,
+            4320,
+            8350,
+            14540
           ]
         },
         {
           "id": "balloon-dock",
           "name": "Balloon Dock",
           "steps": [
-            1040,
-            2240,
-            4320,
-            7520
+            1870,
+            4030,
+            7780,
+            13540
           ]
         },
         {
           "id": "harbor-bell",
           "name": "Harbor Bell",
           "steps": [
-            960,
-            2080,
-            4000,
-            6960
+            1730,
+            3740,
+            7200,
+            12530
           ]
         }
       ]
@@ -426,60 +443,60 @@
           "id": "glow-grotto",
           "name": "Glow Grotto",
           "steps": [
-            720,
-            1800,
-            3840,
-            7440
+            1510,
+            3780,
+            8060,
+            15620
           ]
         },
         {
           "id": "echo-tunnel",
           "name": "Echo Tunnel",
           "steps": [
-            1200,
-            2880,
-            6000,
-            10440
+            2520,
+            6050,
+            12600,
+            21920
           ]
         },
         {
           "id": "crystal-gate",
           "name": "Crystal Gate",
           "steps": [
-            1800,
-            3840,
-            7800,
-            13200
+            3780,
+            8060,
+            16380,
+            27720
           ]
         },
         {
           "id": "prism-hall",
           "name": "Prism Hall",
           "steps": [
-            1680,
-            3600,
-            6960,
-            12120
+            3530,
+            7560,
+            14620,
+            25450
           ]
         },
         {
           "id": "stalactite-walk",
           "name": "Stalactite Walk",
           "steps": [
-            1560,
-            3360,
-            6480,
-            11280
+            3280,
+            7060,
+            13610,
+            23690
           ]
         },
         {
           "id": "geode-mine",
           "name": "Geode Mine",
           "steps": [
-            1440,
-            3120,
-            6000,
-            10440
+            3020,
+            6550,
+            12600,
+            21920
           ]
         }
       ]
@@ -492,60 +509,60 @@
           "id": "cloud-steps",
           "name": "Cloud Steps",
           "steps": [
-            1050,
-            2630,
-            5600,
-            10850
+            2520,
+            6310,
+            13440,
+            26040
           ]
         },
         {
           "id": "petal-arbor",
           "name": "Petal Arbor",
           "steps": [
-            1750,
             4200,
-            8750,
-            15230
+            10080,
+            21000,
+            36550
           ]
         },
         {
           "id": "trellis-gate",
           "name": "Trellis Gate",
           "steps": [
-            2630,
-            5600,
-            11380,
-            19250
+            6310,
+            13440,
+            27310,
+            46200
           ]
         },
         {
           "id": "breeze-terrace",
           "name": "Breeze Terrace",
           "steps": [
-            2450,
-            5250,
-            10150,
-            17680
+            5880,
+            12600,
+            24360,
+            42430
           ]
         },
         {
           "id": "waterfall-span",
           "name": "Waterfall Span",
           "steps": [
-            2280,
-            4900,
-            9450,
-            16450
+            5470,
+            11760,
+            22680,
+            39480
           ]
         },
         {
           "id": "sunflower-rise",
           "name": "Sunflower Rise",
           "steps": [
-            2100,
-            4550,
-            8750,
-            15230
+            5040,
+            10920,
+            21000,
+            36550
           ]
         }
       ]
@@ -558,60 +575,60 @@
           "id": "gear-floor",
           "name": "Gear Floor",
           "steps": [
-            1470,
-            3680,
-            7840,
-            15190
+            3970,
+            9940,
+            21170,
+            41010
           ]
         },
         {
           "id": "conveyor-turn",
           "name": "Conveyor Turn",
           "steps": [
-            2450,
-            5880,
-            12250,
-            21320
+            6620,
+            15880,
+            33080,
+            57560
           ]
         },
         {
           "id": "bolt-gate",
           "name": "Bolt Gate",
           "steps": [
-            3680,
-            7840,
-            15930,
-            26950
+            9940,
+            21170,
+            43010,
+            72760
           ]
         },
         {
           "id": "block-line",
           "name": "Block Line",
           "steps": [
-            3430,
-            7350,
-            14210,
-            24750
+            9260,
+            19840,
+            38370,
+            66820
           ]
         },
         {
           "id": "spring-bridge",
           "name": "Spring Bridge",
           "steps": [
-            3190,
-            6860,
-            13230,
-            23030
+            8610,
+            18520,
+            35720,
+            62180
           ]
         },
         {
           "id": "windup-lock",
           "name": "Wind-Up Lock",
           "steps": [
-            2940,
-            6370,
-            12250,
-            21320
+            7940,
+            17200,
+            33080,
+            57560
           ]
         }
       ]
@@ -624,60 +641,60 @@
           "id": "lantern-path",
           "name": "Lantern Path",
           "steps": [
-            1980,
-            4950,
-            10560,
-            20460
+            5940,
+            14850,
+            31680,
+            61380
           ]
         },
         {
           "id": "market-branch",
           "name": "Market Branch",
           "steps": [
-            3300,
-            7920,
-            16500,
-            28710
+            9900,
+            23760,
+            49500,
+            86130
           ]
         },
         {
           "id": "moon-gate",
           "name": "Moon Gate",
           "steps": [
-            4950,
-            10560,
-            21450,
-            36300
+            14850,
+            31680,
+            64350,
+            108900
           ]
         },
         {
           "id": "star-terrace",
           "name": "Star Terrace",
           "steps": [
-            4620,
-            9900,
-            19140,
-            33330
+            13860,
+            29700,
+            57420,
+            99990
           ]
         },
         {
           "id": "night-bridge",
           "name": "Night Bridge",
           "steps": [
-            4290,
-            9240,
-            17820,
-            31020
+            12870,
+            27720,
+            53460,
+            93060
           ]
         },
         {
           "id": "firefly-gems",
           "name": "Firefly Gems",
           "steps": [
-            3960,
-            8580,
-            16500,
-            28710
+            11880,
+            25740,
+            49500,
+            86130
           ]
         }
       ]
@@ -693,8 +710,8 @@
         "gem": 0,
         "id": "push8",
         "metric": "pushes",
-        "target": 8,
-        "coins": 150
+        "target": 15,
+        "coins": 320
       },
       {
         "card": 1,
@@ -723,8 +740,8 @@
         "gem": 0,
         "id": "raidwreck2",
         "metric": "raidsOrWrecks",
-        "target": 2,
-        "coins": 200
+        "target": 3,
+        "coins": 420
       },
       {
         "card": 0,
@@ -743,16 +760,16 @@
         "gem": 0,
         "id": "big3",
         "metric": "bigMoments",
-        "target": 3,
-        "coins": 180
+        "target": 6,
+        "coins": 380
       }
     ],
     "weekly": [
       {
         "id": "weekly60",
         "metric": "pushes",
-        "target": 60,
-        "coins": 800,
+        "target": 120,
+        "coins": 2000,
         "card": 1,
         "shield": 0,
         "push": 0,
@@ -762,11 +779,11 @@
   },
   "streaks": {
     "missFallbackDays": 1,
-    "minHoursBetween": 20,
+    "minHoursBetween": 0,
     "days": [
       {
         "day": 1,
-        "coins": 200,
+        "coins": 500,
         "push": 0,
         "card": 0,
         "shield": 0,
@@ -790,7 +807,7 @@
       },
       {
         "day": 4,
-        "coins": 300,
+        "coins": 600,
         "push": 0,
         "card": 0,
         "shield": 0,
@@ -806,7 +823,7 @@
       },
       {
         "day": 6,
-        "coins": 500,
+        "coins": 800,
         "push": 0,
         "card": 0,
         "shield": 0,
@@ -814,7 +831,7 @@
       },
       {
         "day": 7,
-        "coins": 1000,
+        "coins": 1500,
         "push": 0,
         "card": 1,
         "shield": 0,
@@ -836,18 +853,18 @@
       "pointsPerRaidOrWreck": 40,
       "pointsPerChargedPush": 60,
       "milestones": [
-        50,
-        120,
-        220,
-        350,
-        500
+        80,
+        200,
+        380,
+        600,
+        850
       ],
       "milestoneCoins": [
-        60,
-        100,
-        160,
-        240,
-        360
+        120,
+        200,
+        320,
+        480,
+        720
       ],
       "milestoneCards": [
         0,
@@ -882,12 +899,12 @@
       "pointsPerRaidOrWreck": 40,
       "pointsPerChargedPush": 60,
       "milestones": [
-        40,
-        100
+        60,
+        160
       ],
       "milestoneCoins": [
-        60,
-        140
+        120,
+        300
       ],
       "milestoneCards": [
         0,
@@ -944,7 +961,7 @@
         "gems": 15
       },
       {
-        "coins": 600,
+        "coins": 8000,
         "cards": 0,
         "shields": 0,
         "pushes": 0,
@@ -952,12 +969,12 @@
         "priceLabel": "25 gems",
         "oneTime": false,
         "requiresFirstSocialWin": false,
-        "id": "coins-600",
+        "id": "coins-pouch",
         "name": "Pouch of Coins",
         "gems": 25
       },
       {
-        "coins": 1800,
+        "coins": 24000,
         "cards": 0,
         "shields": 0,
         "pushes": 0,
@@ -965,7 +982,7 @@
         "priceLabel": "65 gems",
         "oneTime": false,
         "requiresFirstSocialWin": false,
-        "id": "coins-1800",
+        "id": "coins-bag",
         "name": "Bag of Coins",
         "gems": 65
       },
@@ -1038,7 +1055,7 @@
       333000
     ],
     "levelUpPushes": 1,
-    "levelUpCoins": 60,
+    "levelUpCoins": 120,
     "levelUpGems": 3
   },
   "league": {

@@ -6,7 +6,7 @@ namespace DominoRush.Core.Boot
 {
     public static class TumbleConfigLoader
     {
-        public const string ResourceName = "tumble-config.v4";
+        public const string ResourceName = "tumble-config.v5";
 
         public static TumbleConfig Load()
         {

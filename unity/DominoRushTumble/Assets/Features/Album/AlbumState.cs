@@ -25,7 +25,8 @@ namespace DominoRush.Features.Album
         private readonly bool[] cards;
         private readonly int sets;
         private readonly int cardsPerSet;
-        private readonly int liveSets;
+        private int liveSets;
+        private readonly int lastSet;
 
         public int Dust { get; private set; }
         public int UniqueCards { get; private set; }
@@ -57,8 +58,18 @@ namespace DominoRush.Features.Album
             cardsPerSet = config.album.cardsPerSet;
             liveSets = config.album.liveSets > 0 ? config.album.liveSets : sets;
             if (liveSets > sets) liveSets = sets;
+            lastSet = liveSets;
+            liveSets = System.Math.Min(2, lastSet); // one more opens with each world
             TotalCards = sets * cardsPerSet;
             cards = new bool[TotalCards];
+        }
+
+        // The first two sets are open from the start, and every new world opens its own.
+        public void OpenFor(int world)
+        {
+            liveSets = System.Math.Min(lastSet, System.Math.Max(2, world + 1));
+            UniqueCards = 0;
+            for (var i = 0; i < LiveCards; i++) if (cards[i]) UniqueCards++;
         }
 
         public bool HasCard(int setId, int cardId)

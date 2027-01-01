@@ -13,6 +13,7 @@ namespace DominoRush.Features.Raid
         public int damagedLandmarks;
         public bool sparring = true;
         public RivalProfile profile;
+        public int coinPercent = 100; // later worlds pay more for the same raid
     }
 
     public sealed class RaidTargetView
@@ -27,6 +28,8 @@ namespace DominoRush.Features.Raid
         public bool revenge;
         public int previewSteal;
         public int strikeWindowBp;
+        public int strikeBonusBp;
+        public int strikeMissBp;
     }
 
     public sealed class RaidLaunchResult
@@ -79,6 +82,17 @@ namespace DominoRush.Features.Raid
             }
         }
 
+        public void SetCoinPercent(int percent)
+        {
+            foreach (var rival in Rivals) rival.coinPercent = percent;
+        }
+
+        // Half of the strike bonus, times the chance the window gives: what a fair player can expect there.
+        private static long Expected(TumbleConfig config, RivalState rival)
+        {
+            return PreviewSteal(config, rival) * (20000L + ((long)rival.profile.strikeBonusBp * rival.profile.strikeWindowBp / 10000L));
+        }
+
         // The best raid is the one that pays most, which a shield can change.
         public int BestRaidIndex(TumbleConfig config)
         {
@@ -86,7 +100,7 @@ namespace DominoRush.Features.Raid
             var best = 0;
             for (var i = 1; i < Rivals.Count; i++)
             {
-                if (PreviewSteal(config, Rivals[i]) > PreviewSteal(config, Rivals[best])) best = i;
+                if (Expected(config, Rivals[i]) > Expected(config, Rivals[best])) best = i;
             }
 
             return best;
@@ -104,14 +118,15 @@ namespace DominoRush.Features.Raid
             return best;
         }
 
-        public int ShieldedOrRichestIndex()
+        public int BestWreckIndex(TumbleConfig config)
         {
-            for (var i = 0; i < Rivals.Count; i++)
+            var best = Rivals.Count - 1;
+            for (var i = best - 1; i >= 0; i--)
             {
-                if (Rivals[i].shield > 0) return i;
+                if (WreckCoins(config, Rivals[i]) >= WreckCoins(config, Rivals[best])) best = i;
             }
 
-            return RichestIndex();
+            return best;
         }
 
         public int FindIndex(string targetId)
@@ -126,7 +141,7 @@ namespace DominoRush.Features.Raid
 
         public int RecommendedIndex(TumbleConfig config, string kind)
         {
-            return kind == "wreck" ? ShieldedOrRichestIndex() : BestRaidIndex(config);
+            return kind == "wreck" ? BestWreckIndex(config) : BestRaidIndex(config);
         }
 
         public List<RaidTargetView> Targets(TumbleConfig config, string kind, int maxCount, string revengeTargetId)
@@ -149,6 +164,8 @@ namespace DominoRush.Features.Raid
                     revenge = revengeTargetId != null && rival.id == revengeTargetId,
                     previewSteal = kind == "wreck" ? WreckCoins(config, rival) : PreviewSteal(config, rival),
                     strikeWindowBp = rival.profile.strikeWindowBp,
+                    strikeBonusBp = rival.profile.strikeBonusBp,
+                    strikeMissBp = rival.profile.strikeMissBp,
                 });
             }
 
@@ -158,6 +175,16 @@ namespace DominoRush.Features.Raid
         // What a raid takes before any bonus; the target list shows this number and ResolveRaid pays it.
         public static int PreviewSteal(TumbleConfig config, RivalState target)
         {
+            return Scaled(FromVault(config, target), target);
+        }
+
+        private static int Scaled(int coins, RivalState target)
+        {
+            return (int)((long)coins * target.coinPercent / 100L);
+        }
+
+        private static int FromVault(TumbleConfig config, RivalState target)
+        {
             var steal = (int)System.Math.Min(config.rivals.stealCapCoins, (long)target.vault * config.rivals.stealShareBp / 10000L);
             if (target.shield > 0) steal = (int)((long)steal * config.rivals.shieldedStealBp / 10000L);
             return System.Math.Max(config.rivals.minVaultForRaid, steal);
@@ -165,7 +192,7 @@ namespace DominoRush.Features.Raid
 
         public static int WreckCoins(TumbleConfig config, RivalState target)
         {
-            return target.shield > 0 ? config.rewards.wreckShieldCoins : config.rewards.wreckDamageCoins;
+            return Scaled(target.shield > 0 ? config.rewards.wreckShieldCoins : config.rewards.wreckDamageCoins, target);
         }
 
         public RaidLaunchResult RaidRichest(TumbleConfig config)
@@ -174,25 +201,21 @@ namespace DominoRush.Features.Raid
             return ResolveRaid(config, Rivals[BestRaidIndex(config)].id, 0, false);
         }
 
-        public RaidLaunchResult ResolveRaid(TumbleConfig config, string targetId, int bonusBp, bool revenge)
+        public RaidLaunchResult ResolveRaid(TumbleConfig config, string targetId, int bonusBp, bool revenge, bool missed = false)
         {
             var index = FindIndex(targetId);
             if (index < 0) return new RaidLaunchResult { ok = false, error = "UnknownRival" };
             var target = Rivals[index];
             var vaultBefore = target.vault;
-            var baseSteal = PreviewSteal(config, target);
-            var capped = baseSteal >= config.rivals.stealCapCoins;
+            var taken = FromVault(config, target);
+            var capped = taken >= config.rivals.stealCapCoins;
+            if (missed) taken = (int)((long)taken * target.profile.strikeMissBp / 10000L);
+            var baseSteal = Scaled(taken, target);
             var shieldBroken = target.shield > 0;
             if (shieldBroken) target.shield--;
-            target.vault -= System.Math.Min(target.vault, baseSteal);
+            target.vault -= System.Math.Min(target.vault, taken);
 
-            var bonus = 0;
-            if (bonusBp > 0 && baseSteal > 0)
-            {
-                bonus = (int)((long)baseSteal * bonusBp / 10000L);
-                var room = config.rivals.stealCapCoins - baseSteal;
-                if (bonus > room) bonus = System.Math.Max(0, room);
-            }
+            var bonus = (int)((long)baseSteal * System.Math.Max(0, bonusBp) / 10000L); // the cap limits the vault's share, never the strike
 
             return new RaidLaunchResult
             {
@@ -214,7 +237,7 @@ namespace DominoRush.Features.Raid
         public WreckResult WreckBest(TumbleConfig config)
         {
             if (Rivals.Count == 0) return new WreckResult { ok = false, error = "NoRival" };
-            return ResolveWreck(config, Rivals[ShieldedOrRichestIndex()].id);
+            return ResolveWreck(config, Rivals[BestWreckIndex(config)].id);
         }
 
         public WreckResult ResolveWreck(TumbleConfig config, string targetId)

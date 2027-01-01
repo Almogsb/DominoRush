@@ -75,12 +75,14 @@ namespace DominoRush.Features.Kingdom
         public string WorldName => Worlds.Count == 0 ? string.Empty : Worlds[WorldIndex].name;
         public List<LandmarkProgress> Landmarks => Worlds.Count == 0 ? new List<LandmarkProgress>() : Worlds[WorldIndex].Landmarks;
         public bool IsComplete => Worlds.Count > 0 && Worlds[WorldIndex].IsComplete;
-        public bool HasNextWorld => WorldIndex + 1 < Worlds.Count;
+        // Full journeys through every world so far.
+        public int Tour { get; private set; }
+
         public int CompletedWorlds
         {
             get
             {
-                var count = 0;
+                var count = Tour * Worlds.Count;
                 foreach (var world in Worlds)
                 {
                     if (world.IsComplete) count++;
@@ -91,9 +93,11 @@ namespace DominoRush.Features.Kingdom
         }
 
         private readonly MaterialsConfig materials;
+        private readonly TumbleConfig config;
 
         public KingdomState(TumbleConfig config)
         {
+            this.config = config;
             materials = config.materials;
             if (config.worlds == null) return;
             foreach (var world in config.worlds)
@@ -126,10 +130,43 @@ namespace DominoRush.Features.Kingdom
 
         public bool AdvanceWorld()
         {
-            if (!IsComplete || !HasNextWorld) return false;
-            WorldIndex++;
+            if (!IsComplete) return false;
+            if (WorldIndex + 1 < Worlds.Count)
+            {
+                WorldIndex++;
+                return true;
+            }
+
+            SetTour(Tour + 1);
+            WorldIndex = 0;
+            foreach (var world in Worlds)
+            {
+                foreach (var landmark in world.Landmarks)
+                {
+                    landmark.step = 0;
+                    landmark.damaged = false;
+                }
+            }
+
             return true;
         }
+
+        // On a later tour every world costs what the last one did, and a little more each time.
+        public void SetTour(int tour)
+        {
+            Tour = System.Math.Max(0, tour);
+            var last = config.worlds[config.worlds.Length - 1];
+            for (var w = 0; w < Worlds.Count; w++)
+            {
+                for (var i = 0; i < Worlds[w].Landmarks.Count; i++)
+                {
+                    var percent = 100L + ((((Tour - 1L) * Worlds.Count) + w + 1) * config.tour.growthPercent);
+                    Worlds[w].Landmarks[i].steps = Tour == 0 ? config.worlds[w].landmarks[i].steps : System.Array.ConvertAll(last.landmarks[i].steps, s => (int)System.Math.Min(1000000000L, s * percent / 1000 * 10));
+                }
+            }
+        }
+
+        private int MaterialWorld => Tour > 0 ? Worlds.Count - 1 : WorldIndex;
 
         public int NextStepCost(int index)
         {
@@ -141,12 +178,12 @@ namespace DominoRush.Features.Kingdom
         // Shields and dust that the next step of a landmark takes besides its coins.
         public int ShieldsFor(LandmarkProgress landmark)
         {
-            return materials == null || landmark.damaged || landmark.step != materials.shieldStep ? 0 : materials.shields[WorldIndex];
+            return materials == null || landmark.damaged || landmark.step != materials.shieldStep ? 0 : materials.shields[MaterialWorld];
         }
 
         public int DustFor(LandmarkProgress landmark)
         {
-            return materials == null || landmark.damaged || landmark.step != materials.dustStep ? 0 : materials.dust[WorldIndex];
+            return materials == null || landmark.damaged || landmark.step != materials.dustStep ? 0 : materials.dust[MaterialWorld];
         }
 
         public int CheapestAffordableIndex(int coins, int shields, int dust)

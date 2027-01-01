@@ -4,18 +4,31 @@ namespace DominoRush.Core.UI
 {
     public static class UiContent
     {
+        public static string TourLine(DominoRush.Core.State.PrototypeSession session, DominoRush.Core.Config.TumbleConfig config)
+        {
+            return "All " + config.worlds.Length + " worlds rebuilt! Tour " + (session.Kingdom.Tour + 1) + " begins, with bigger prizes.";
+        }
+
         public static readonly string[] CardNames =
         {
             "Sunflower Badge", "Millstone", "Windmill Sail", "Golden Wheat", "Farm Bell",
             "Orchard Apple", "Cottage Key", "Town Crest", "Rocco's Compass",
             "Lighthouse Lens", "Saltwater Taffy", "Pier Lantern", "Carousel Pony", "Balloon Reel",
             "Harbor Bell", "Candy Cane", "Sugar Sail", "Rocco's Map",
+            "Miner's Lamp", "Pickaxe", "Amethyst", "Prism", "Geode", "Mine Cart", "Glow Mushroom", "Cave Bat", "Rocco's Helmet",
+            "Watering Can", "Bluebird Feather", "Rainbow", "Cloud Charm", "Sky Tulip", "Butterfly", "Marble Column", "Paper Kite", "Rocco's Spyglass",
+            "Brass Gear", "Toy Block", "Wind-up Key", "Spinning Top", "Tin Robot", "Rubber Duck", "Train Engine", "Tin Drum", "Rocco's Hammer",
+            "Paper Lantern", "Golden Moon", "Torii Charm", "Folding Fan", "Moon Cake", "Firework", "Koi", "Lucky Cat", "Star Rocket",
         };
 
         public static readonly string[] SetNames =
         {
             "Sunny Valley Relics",
             "Candy Harbor Relics",
+            "Crystal Cavern Relics",
+            "Sky Garden Relics",
+            "Toy Factory Relics",
+            "Moon Festival Relics",
         };
 
         private static readonly string[] WorldLoreLines =
@@ -38,7 +51,9 @@ namespace DominoRush.Core.UI
             "Duplicate cards become dust, and dust makes missing cards.",
             "Rivals may attack while you are away. A shield stops one and pays you.",
             "Every new puzzle star pays coins and gems.",
-            "Rich rivals have bigger vaults, but they are harder to hit.",
+            "A hard strike on a rich rival can triple the coins.",
+            "All four elements on Relics give an extra card, on Guard an extra shield.",
+            "Every new world opens another set of relics.",
             "When you find a raid, you choose which rival to visit.",
             "Got hit? Raid them back within 12 hours for 20% more.",
             "New quests arrive every day at midnight UTC.",
@@ -88,14 +103,13 @@ namespace DominoRush.Core.UI
             return DominoRush.Features.Tumble.ElementCombo.Signs[element].ToUpperInvariant() + " STORM";
         }
 
-        public static string RoccoLineForState(bool firstPush, bool charged, bool noPushes, bool landmarkAffordable, bool questReady, bool hasToken)
+        public static string RoccoLineForState(bool firstPush, bool charged, bool landmarkAffordable, bool questReady, bool hasToken)
         {
             if (firstPush) return "Tap PUSH, then tap again on every sign the light crosses!";
-            if (hasToken) return "Raid ready! Pick a rival, or push and I'll choose.";
+            if (hasToken) return "Raid ready! Tap here, or push and I'll raid for you.";
             if (charged) return "Fully charged! This push is a big one.";
-            if (noPushes) return "Out of pushes? Win stars in a puzzle while they refill.";
+            if (landmarkAffordable) return "You can build! Tap the gold price tag.";
             if (questReady) return "A reward is waiting! Tap Quests to collect.";
-            if (landmarkAffordable) return "You can build! Tap a landmark with a coin price.";
             return string.Empty;
         }
     }

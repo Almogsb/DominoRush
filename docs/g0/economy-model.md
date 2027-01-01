@@ -175,7 +175,7 @@ Any tuning change ships as a new config version (`tumble-config.v2.json`, ...). 
 
 ## Release 1 addendum (2027-01-01)
 
-`config/g0/tumble-config.v3.json` (`g0-tumble-v3`, schema 3) was the first release config; v1 to v3 are frozen and v4 (next section) is active. Changes: push capacity and start 10; the first push pays for the first landmark; relics and guard lanes pay fewer coins than fortune but more cards and shields; three rival profiles (rich and hard to hit, or poorer and easy); attacks while the player is away (one 60% chance per 8 hours, two at most per return, none in the first 10 pushes); gems from quests, puzzles, landmarks, levels, streak and pass; shop prices only in gems; no money, ads or guild.
+`config/g0/tumble-config.v3.json` (`g0-tumble-v3`, schema 3) was the first release config; v1 to v4 are frozen and v5 (last section) is active. Changes: push capacity and start 10; the first push pays for the first landmark; relics and guard lanes pay fewer coins than fortune but more cards and shields; three rival profiles (rich and hard to hit, or poorer and easy); attacks while the player is away (one 60% chance per 8 hours, two at most per return, none in the first 10 pushes); gems from quests, puzzles, landmarks, levels, streak and pass; shop prices only in gems; no money, ads or guild.
 
 Checked by the core test REL economy run (300 players, 14 days): world 1 complete for all, median day 4.3; coins from tumble 68.6%, raids 17.0%, quests and events 12.0%, gifts 2.5%. The v2 simulator does not model v3.
 
@@ -183,7 +183,7 @@ Element combo (`combo` in v3): every push hides four random elements, derived fr
 
 ## Skill and lanes addendum (v4, 2027-01-01)
 
-`config/g0/tumble-config.v4.json` (`g0-tumble-v4`) is the active config. The owner asked for a combo that multiplies and for lanes that are a choice.
+`config/g0/tumble-config.v4.json` (`g0-tumble-v4`) is frozen; v5 follows below. The owner asked for a combo that multiplies and for lanes that are a choice.
 
 - **Combo.** Each tap adds a share of the coins of its push: good 3%, perfect 5%; a run of two, three or four adds 5, 20 or 60%; all four elements 40%. A perfect harmony pays x1.6, a perfect storm x1.8. The flat coins on top are smaller than in v3 (2, 4, 3, 15, 60, 20), so a combo still pays after a push without coins. The result of a push and its odds do not change.
 - **Materials.** From world 2 on, the third step of a landmark also takes shields (1, 1, 1, 2, 2 by world) and the last one relic dust (45, 180, 260, 340, 420). Duplicate cards give dust also when the album is full. World 2 asks for less than the 60 dust at which a missing card is crafted, so an open album never blocks it. Every lane still gives some of everything: a player who never changes lanes is slower, not stuck. World 1 costs coins only.
@@ -202,3 +202,27 @@ Element combo (`combo` in v3): every push hides four random elements, derived fr
 | Expert, Guard only | 51 | 56 | 20% to 33% |
 
 In v4 the first three kinds choose the lane that the next building needs, except "never taps", which stays on Fortune.
+
+## Tours and bolder raids addendum (v5, 2027-01-01)
+
+`config/g0/tumble-config.v5.json` (`g0-tumble-v5`) is the active config. The owner asked for gameplay, the first ten minutes and the rules to be lifted together.
+
+- **Tours.** World 6 is no longer the end. A new tour starts again at world 1 with the prices 12% higher and the coins of a push 10% higher for every tour.
+- **Raids.** A rival who is hard to hit pays more for a good strike: a perfect one pays x3 against Baron Brick, x2 against Captain Pip and x1.5 against Granny Acorn. At most 1,000 coins leave a vault; the strike bonus comes on top.
+- **Lanes.** A combo in Relics or Guard can also pay its own gift, a card or a shield. A push without coins pays a few pocket coins (30 to 60).
+- **Album.** Six sets of nine cards, one more with every world.
+- **First minutes.** The end of the lesson gives ten pushes. The streak chest pays 300, 400, 500 and 1,000 coins on days 1, 4, 6 and 7.
+
+`dotnet run -c Release -- --robot`, 40 players of each kind, 90 days:
+
+| Player | World 6 finished on day | Worlds built by day 90 | Album full on day |
+|---|---|---|---|
+| Never taps | not in 90 | 5.2 | 66 |
+| Casual | 86 | 6.0 | 59 |
+| Regular | 43 | 8.6 | 30 |
+| Expert, the lane the next building needs | 29 | 11.0 | 20 |
+| Expert, Fortune only | 43 | 9.2 | 30 |
+| Expert, Relics only | 42 | 9.0 | 28 |
+| Expert, Guard only | 62 | 7.0 | 42 |
+
+Economy test, 300 players, 14 days: world 1 median 4.0 days; coins from tumble 72.8%, raids 13.6%, quests and events 11.4%, gifts 2.1%, all inside their bands.

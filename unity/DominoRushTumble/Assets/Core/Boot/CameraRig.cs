@@ -12,6 +12,7 @@ namespace DominoRush.Core.Boot
         Raid,
         Upgrade,
         WorldComplete,
+        Strike,
     }
 
     public sealed class CameraRig : MonoBehaviour
@@ -152,6 +153,7 @@ namespace DominoRush.Core.Boot
                 case CameraShot.BigMoment: return focusPosition + new Vector3(0f, 1.0f, 1.3f);
                 case CameraShot.Raid: return focusPosition + new Vector3(4.4f, 1.5f, 1.0f);
                 case CameraShot.Upgrade: return landmark + new Vector3(-0.25f * landmark.x, 8.2f, -7.2f) + (landmark.z < 2f && landmark.x < 0f ? new Vector3(0.9f, 1.8f, 2.6f) : Vector3.zero); // Rocco stands in front of the near left plot: look over him
+                case CameraShot.Strike: return landmark + new Vector3(-0.3f * landmark.x, 4.6f, -7.4f);
                 case CameraShot.WorldComplete: return homePosition + new Vector3(0f, 2.4f, -2.0f);
                 case CameraShot.PushIn: return focusPosition;
                 default: return homePosition;
@@ -164,6 +166,7 @@ namespace DominoRush.Core.Boot
             {
                 case CameraShot.Raid: return Quaternion.LookRotation(focusLookPoint + new Vector3(2.4f, 0.2f, 0f) - positionNow);
                 case CameraShot.Upgrade: return Quaternion.LookRotation(landmark + new Vector3(0f, -0.6f, 0f) - positionNow); // a little low: the bottom panel covers the lower third
+                case CameraShot.Strike: return Quaternion.LookRotation(landmark + new Vector3(0f, 0.2f, 0f) - positionNow);
                 case CameraShot.WorldComplete: return Quaternion.LookRotation(homeLookPoint + new Vector3(0f, 0.5f, 0f) - positionNow);
                 case CameraShot.BigMoment:
                 case CameraShot.PushIn: return Quaternion.LookRotation(focusLookPoint - positionNow);

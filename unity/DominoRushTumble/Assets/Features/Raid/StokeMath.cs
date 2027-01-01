@@ -36,12 +36,16 @@ namespace DominoRush.Features.Raid
             return half * windowBp / 10000;
         }
 
-        public static string Grade(int bonusBp)
+        // strikeBonusBp: a rival who is hard to hit pays a larger bonus.
+        public static string Times(int bonusBp, int strikeBonusBp)
         {
-            if (bonusBp >= PerfectBp) return "PERFECT x2";
-            if (bonusBp >= GreatBp) return "GREAT x1.5";
-            if (bonusBp >= GoodBp) return "GOOD x1.2";
-            return "MISS";
+            return "x" + (1.0 + (bonusBp / 10000.0 * strikeBonusBp / 10000.0)).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        public static string Grade(int bonusBp, int strikeBonusBp)
+        {
+            if (bonusBp <= 0) return "MISS";
+            return (bonusBp >= PerfectBp ? "PERFECT " : bonusBp >= GreatBp ? "GREAT " : "GOOD ") + Times(bonusBp, strikeBonusBp);
         }
     }
 }

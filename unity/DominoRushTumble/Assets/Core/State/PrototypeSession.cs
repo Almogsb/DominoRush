@@ -17,7 +17,7 @@ namespace DominoRush.Core.State
     public interface ILocalGameApi
     {
         TumbleResult Push(string lane);
-        RaidLaunchResult ResolveRaid(string targetId, int stokeBonusBp = 0);
+        RaidLaunchResult ResolveRaid(string targetId, int stokeBonusBp = -1);
         WreckResult ResolveWreck(string targetId);
         KingdomUpgradeResult TryUpgradeLandmark(int index);
         IncomingWreckResult SimulateIncomingWreck();
@@ -150,7 +150,9 @@ namespace DominoRush.Core.State
         {
             var result = new BuildRewardResult { countedStars = Math.Min(stars, StarsWithHints(hints)) };
             if (string.IsNullOrEmpty(levelId) || stars <= 0) return result;
-            EnsureDay(Clock());
+            var now = Clock();
+            EnsureDay(now);
+            Quests.EnsurePeriod(now);
             Quests.Record("buildWins");
             var best = BuildCampaign.ParseStars(BuildStars);
             result.newStars = Math.Max(0, result.countedStars - BuildCampaign.GetStars(best, levelId));
@@ -177,9 +179,14 @@ namespace DominoRush.Core.State
             }
         }
 
-        public void MarkFtueFinished()
+        // Returns the pushes that the end of the lessons pays, once.
+        public int MarkFtueFinished()
         {
+            if (FtueFinished) return 0;
             FtueFinished = true;
+            Pushes += Config.pushes.ropesGift;
+            Revision++;
+            return Config.pushes.ropesGift;
         }
 
         public bool FtueConsumed()
@@ -298,20 +305,20 @@ namespace DominoRush.Core.State
             switch (outcome)
             {
                 case TumbleOutcomes.CoinsSmall:
-                    rewards.coins = RandomCoins(Config.rewards.coinsSmall);
+                    rewards.coins = PushCoins(Config.rewards.coinsSmall);
                     AddCoins(rewards.coins, Faucet.Tumble);
                     break;
                 case TumbleOutcomes.CoinsMedium:
-                    rewards.coins = RandomCoins(Config.rewards.coinsMedium);
+                    rewards.coins = PushCoins(Config.rewards.coinsMedium);
                     AddCoins(rewards.coins, Faucet.Tumble);
                     break;
                 case TumbleOutcomes.CoinsLarge:
-                    rewards.coins = RandomCoins(Config.rewards.coinsLarge);
+                    rewards.coins = PushCoins(Config.rewards.coinsLarge);
                     AddCoins(rewards.coins, Faucet.Tumble);
                     break;
                 case TumbleOutcomes.Jackpot:
                     Jackpots++;
-                    rewards.coins = RandomCoins(Config.rewards.jackpot);
+                    rewards.coins = PushCoins(Config.rewards.jackpot);
                     AddCoins(rewards.coins, Faucet.Tumble);
                     gainedCards = Config.rewards.jackpotRelicCards;
                     break;
@@ -343,6 +350,13 @@ namespace DominoRush.Core.State
                     rewards.wreckTargetId = RaidSvc.RecommendedTargetId("wreck");
                     RaidSvc.GrantToken("wreck");
                     break;
+            }
+
+            // Every push pays some coins, so the combo always has something to multiply.
+            if (rewards.coins == 0)
+            {
+                rewards.coins = PushCoins(Config.rewards.pocketCoins);
+                AddCoins(rewards.coins, Faucet.Tumble);
             }
 
             GrantCards(gainedCards, rewards);
@@ -414,10 +428,15 @@ namespace DominoRush.Core.State
 
         public int StormElement => Array.FindIndex(ElementEnergy, e => e >= Config.combo.stormEnergy);
 
+        // The player keeps a ready storm for a better push, such as a charged one.
+        public bool StormSaved;
+
+        public bool StormNext => StormElement >= 0 && !StormSaved;
+
         public ElementCombo DealCombo()
         {
             var storm = StormElement;
-            return storm >= 0
+            return StormNext
                 ? new ElementCombo(Config.combo, new[] { storm, storm, storm, storm }, true)
                 : new ElementCombo(Config.combo, ElementCombo.Deal(SeedValue, TotalPushes));
         }
@@ -439,10 +458,26 @@ namespace DominoRush.Core.State
             }
             else if (combo.Percent() > 0) ElementEnergy[combo.Element(0)] = 0; // a skipped storm waits for the next push
 
+            RaidComboPercent = LastResult != null && LastResult.rewards.raidToken ? combo.Percent() : 0;
             AddCoins(coins, Faucet.Tumble);
+            ComboCards = ComboShields = 0;
+            int lastBeat;
+            if (combo.IsHarmony || combo.LongestRun(out lastBeat) == ElementCombo.Beats)
+            {
+                if (LastLane == LaneIds.Relics) ComboCards = Config.combo.laneGift;
+                if (LastLane == LaneIds.Guard) ComboShields = Config.combo.laneGift;
+                var spare = 0;
+                ApplyRewards(ref spare, ComboCards, ref ComboShields, 0, Faucet.Tumble);
+                coins += spare;
+            }
+
             Revision++;
             return coins;
         }
+
+        // What the last combo gave besides coins: a full one pays in the kind of its lane.
+        public int ComboCards;
+        public int ComboShields;
 
         public List<RaidTargetView> RaidTargets()
         {
@@ -450,14 +485,16 @@ namespace DominoRush.Core.State
             return RaidSvc.Targets(kind, Clock());
         }
 
-        public RaidLaunchResult ResolveRaid(string targetId, int stokeBonusBp = 0)
+        // stokeBonusBp: 0 is a strike that missed, -1 a raid without a strike.
+        public RaidLaunchResult ResolveRaid(string targetId, int stokeBonusBp = -1)
         {
             var now = Clock();
             EnsureDay(now);
             Events.Refresh(now);
-            var extraBonusBp = Math.Max(Events.VaultRaidDoubles(now, RaidsToday) ? 10000 : 0, stokeBonusBp); // bonuses do not stack
-            var launch = RaidSvc.ResolveRaid(targetId, now, extraBonusBp);
+            var extraBonusBp = (RaidsDouble ? 10000 : 0) + StrikeBonus(targetId, Math.Max(0, stokeBonusBp)) + (RaidComboPercent * 100);
+            var launch = RaidSvc.ResolveRaid(targetId, now, extraBonusBp, stokeBonusBp == 0);
             if (!launch.ok) return launch;
+            RaidComboPercent = 0;
             RaidsLaunched++;
             RaidsOrWrecksToday++;
             RaidsToday++;
@@ -467,16 +504,29 @@ namespace DominoRush.Core.State
             League.AddCrowns(Config.league.raidCrowns, now);
             LastRaidResolution = launch;
             AddCoins(launch.stolen, Faucet.Raid);
-            if (launch.stolen > MaxRaidSteal) MaxRaidSteal = launch.stolen;
+            MaxRaidSteal = Math.Max(MaxRaidSteal, launch.vaultBefore - launch.vaultAfter);
             if (Coins < MinCoinsBalance) MinCoinsBalance = Coins;
             Revision++;
             return launch;
+        }
+
+        // The combo of a push that found a raid pays when the raid does.
+        public int RaidComboPercent { get; private set; }
+
+        public bool RaidsDouble => Events.VaultRaidDoubles(Clock(), RaidsToday);
+
+        private int StrikeBonus(string targetId, int bonusBp)
+        {
+            var rival = Raids.Rivals.Find(r => r.id == targetId);
+            return rival == null ? bonusBp : (int)((long)bonusBp * rival.profile.strikeBonusBp / 10000L);
         }
 
         public WreckResult ResolveWreck(string targetId)
         {
             var wreck = RaidSvc.ResolveWreck(targetId);
             if (!wreck.ok) return wreck;
+            wreck.coins += wreck.coins * RaidComboPercent / 100;
+            RaidComboPercent = 0;
             var now = Clock();
             EnsureDay(now);
             RaidsOrWrecksToday++;
@@ -572,7 +622,14 @@ namespace DominoRush.Core.State
 
         public void AdvanceWorldIfComplete()
         {
-            Kingdom.AdvanceWorld();
+            if (!Kingdom.AdvanceWorld()) return;
+            OpenAlbum();
+            Raids.SetCoinPercent(CoinPercent);
+        }
+
+        private void OpenAlbum()
+        {
+            Album.OpenFor(Kingdom.Tour > 0 ? Kingdom.Worlds.Count : Kingdom.WorldIndex);
         }
 
         // One rival strikes: a shield stops it and pays, otherwise a built landmark needs repair.
@@ -658,13 +715,37 @@ namespace DominoRush.Core.State
             EnsureSeason(now);
             if (LastGiftUtc > now) LastGiftUtc = now; // the device clock was set back
             Streak.ClockSetBack(now);
-            Quests.ImpossibleMetric = Kingdom.CompletedWorlds >= Kingdom.Worlds.Count ? "upgrades" : null;
+            AdvanceWorldIfComplete(); // a save from before the tours may rest on the finished last world
             Quests.EnsurePeriod(now);
             Events.Refresh(now);
             League.EnsureWeek(now);
             Guild.EnsureDay(now);
             Shop.EnsureDay(now);
             Ads.EnsureDay(now);
+            PayLate();
+        }
+
+        // What the game paid by itself because its day, event or week was over. The screen shows it once.
+        public TumbleRewardSummary LatePay = new TumbleRewardSummary();
+
+        private void PayLate()
+        {
+            foreach (var quest in Quests.Unpaid) PayLate(quest.coins, quest.cards, quest.shields, quest.gems);
+            foreach (var prize in Events.Unpaid) PayLate(prize.coins, prize.cards, prize.shields, 0);
+            if (League.Unpaid > 0) PayLate(League.Unpaid, 0, 0, 0);
+            Quests.Unpaid.Clear();
+            Events.Unpaid.Clear();
+            League.Unpaid = 0;
+        }
+
+        private void PayLate(int coins, int cards, int shields, int gems)
+        {
+            ApplyRewards(ref coins, cards, ref shields, 0, Faucet.QuestsEvents, gems);
+            LatePay.coins += coins;
+            LatePay.relicCards += cards;
+            LatePay.shieldDelta += shields;
+            LatePay.setCompletionGems += gems;
+            Revision++;
         }
 
         private void EnsureDay(DateTime nowUtc)
@@ -717,15 +798,19 @@ namespace DominoRush.Core.State
             AddGems(summary.setCompletionGems);
         }
 
-        private void ApplyRewards(int coins, int cards, int shields, int pushes, Faucet faucet, int gems = 0)
+        // A shield that does not fit pays coins, and the claim then says so.
+        private void ApplyRewards(ref int coins, int cards, ref int shields, int pushes, Faucet faucet, int gems = 0)
         {
+            var spare = Math.Max(0, Shields + shields - Config.shields.cap);
+            shields -= spare;
+            coins += spare * Config.rewards.shieldOverflowCoins;
             if (coins > 0) AddCoins(coins, faucet);
             if (cards > 0) GrantCards(cards, new TumbleRewardSummary());
             AddGems(gems);
 
             if (shields > 0)
             {
-                Shields = Math.Min(Config.shields.cap, Shields + shields);
+                Shields += shields;
                 if (Shields > MaxShieldsHeld) MaxShieldsHeld = Shields;
             }
 
@@ -737,7 +822,7 @@ namespace DominoRush.Core.State
         {
             var claim = Quests.ClaimDaily(slot, Clock());
             if (!claim.ok) return claim;
-            ApplyRewards(claim.coins, claim.cards, claim.shields, claim.pushes, Faucet.QuestsEvents, claim.gems);
+            ApplyRewards(ref claim.coins, claim.cards, ref claim.shields, claim.pushes, Faucet.QuestsEvents, claim.gems);
             QuestsClaimed++;
             Pass.AddXp(10);
             Revision++;
@@ -748,7 +833,7 @@ namespace DominoRush.Core.State
         {
             var claim = Quests.ClaimWeekly(Clock());
             if (!claim.ok) return claim;
-            ApplyRewards(claim.coins, claim.cards, claim.shields, claim.pushes, Faucet.QuestsEvents, claim.gems);
+            ApplyRewards(ref claim.coins, claim.cards, ref claim.shields, claim.pushes, Faucet.QuestsEvents, claim.gems);
             QuestsClaimed++;
             Pass.AddXp(25);
             Revision++;
@@ -759,7 +844,7 @@ namespace DominoRush.Core.State
         {
             var claim = Streak.TryClaim(Clock());
             if (!claim.ok) return claim;
-            ApplyRewards(claim.coins, claim.card, claim.shield, claim.push, Faucet.GiftsAds, claim.gems);
+            ApplyRewards(ref claim.coins, claim.card, ref claim.shield, claim.push, Faucet.GiftsAds, claim.gems);
             StreakClaims++;
             Revision++;
             return claim;
@@ -770,7 +855,7 @@ namespace DominoRush.Core.State
             var now = Clock();
             var claim = Events.Claim(eventIndex, milestoneIndex, now);
             if (!claim.ok) return claim;
-            ApplyRewards(claim.coins, claim.cards, claim.shields, 0, Faucet.QuestsEvents);
+            ApplyRewards(ref claim.coins, claim.cards, ref claim.shields, 0, Faucet.QuestsEvents);
             EventMilestonesClaimed++;
             League.AddCrowns(Config.league.milestoneCrowns, now);
             Pass.AddXp(10);
@@ -782,7 +867,8 @@ namespace DominoRush.Core.State
         {
             var claim = Pass.Claim(tier, premium);
             if (!claim.ok) return claim;
-            ApplyRewards(claim.coins, claim.cards, 0, 0, Faucet.QuestsEvents, claim.gems);
+            var none = 0;
+            ApplyRewards(ref claim.coins, claim.cards, ref none, 0, Faucet.QuestsEvents, claim.gems);
             PassTiersClaimed++;
             Revision++;
             return claim;
@@ -792,7 +878,7 @@ namespace DominoRush.Core.State
         {
             var claim = League.Claim(Clock());
             if (!claim.ok) return claim;
-            ApplyRewards(claim.coins, 0, 0, 0, Faucet.QuestsEvents);
+            AddCoins(claim.coins, Faucet.QuestsEvents);
             Revision++;
             return claim;
         }
@@ -818,7 +904,7 @@ namespace DominoRush.Core.State
             var purchase = Shop.Purchase(id, FirstSocialWin, Gems, now, Pushes >= Config.pushes.capacity, Config.shields.cap - Shields);
             if (!purchase.ok) return purchase;
             if (purchase.gemsCost > 0) Gems -= purchase.gemsCost;
-            ApplyRewards(purchase.coins, purchase.cards, purchase.shields, purchase.pushes, Faucet.GiftsAds);
+            ApplyRewards(ref purchase.coins, purchase.cards, ref purchase.shields, purchase.pushes, Faucet.GiftsAds);
             if (purchase.unlocksPass) Pass.UnlockPremium();
             ShopPurchases++;
             Revision++;
@@ -830,7 +916,7 @@ namespace DominoRush.Core.State
             if (!Config.guild.enabled) return new GuildAction { ok = false, error = "GuildDisabled" };
             var action = Guild.RequestCard(Clock());
             if (!action.ok) return action;
-            ApplyRewards(0, action.cards, 0, 0, Faucet.QuestsEvents);
+            GrantCards(action.cards, new TumbleRewardSummary());
             Revision++;
             return action;
         }
@@ -850,7 +936,7 @@ namespace DominoRush.Core.State
             get
             {
                 var count = 0;
-                foreach (var world in Kingdom.Worlds) count += world.CompletedLandmarks;
+                foreach (var world in Kingdom.Worlds) count += world.CompletedLandmarks + (Kingdom.Tour * world.Landmarks.Count);
                 return count;
             }
         }
@@ -927,10 +1013,11 @@ namespace DominoRush.Core.State
             if (Achievements.IsClaimed(id)) return new AchievementClaim { ok = false, error = "AlreadyClaimed", id = id, name = def.name };
             if (AchievementProgress(def) < def.target) return new AchievementClaim { ok = false, error = "NotReady", id = id, name = def.name };
             Achievements.MarkClaimed(id);
-            ApplyRewards(def.coins, def.cards, def.shields, def.pushes, Faucet.QuestsEvents);
+            var claim = new AchievementClaim { ok = true, id = id, name = def.name, coins = def.coins, cards = def.cards, shields = def.shields, pushes = def.pushes };
+            ApplyRewards(ref claim.coins, claim.cards, ref claim.shields, claim.pushes, Faucet.QuestsEvents);
             Pass.AddXp(20);
             Revision++;
-            return new AchievementClaim { ok = true, id = id, name = def.name, coins = def.coins, cards = def.cards, shields = def.shields, pushes = def.pushes };
+            return claim;
         }
 
         public void ApplyRegen()
@@ -1003,6 +1090,7 @@ namespace DominoRush.Core.State
 
         public SaveData CaptureState()
         {
+            PayLate(); // the boards do not save what they still owe
             var data = new SaveData();
             data.SetLong("seed", SeedValue);
             data.SetLong("rngState", Rng.State);
@@ -1030,6 +1118,9 @@ namespace DominoRush.Core.State
             data.SetInt("charge", Run.Charge);
             for (var i = 0; i < ElementEnergy.Length; i++) data.SetInt("energy_" + ElementCombo.Signs[i], ElementEnergy[i]);
             data.SetInt("kingdomWorld", Kingdom.WorldIndex);
+            data.SetInt("kingdomTour", Kingdom.Tour);
+            data.SetBool("stormSaved", StormSaved);
+            data.SetInt("raidComboPercent", RaidComboPercent);
             data.SetString("kingdomWorlds", EncodeKingdom());
             data.SetString("rivals", EncodeRivals());
             data.SetString("albumMask", Album.ExportCardMask());
@@ -1143,9 +1234,14 @@ namespace DominoRush.Core.State
             LastLane = data.GetString("lastLane", LaneIds.Fortune);
             Run.SetCharge(data.GetInt("charge"));
             for (var i = 0; i < ElementEnergy.Length; i++) ElementEnergy[i] = Math.Max(0, Math.Min(Config.combo.stormEnergy, data.GetInt("energy_" + ElementCombo.Signs[i])));
+            Kingdom.SetTour(data.GetInt("kingdomTour"));
             DecodeKingdom(data.GetString("kingdomWorlds", string.Empty), data.GetInt("kingdomWorld", 0));
             DecodeRivals(data.GetString("rivals", string.Empty));
             Album.RestoreState(data.GetString("albumMask", string.Empty), data.GetInt("albumDust"), data.GetInt("albumDuplicates"), data.GetInt("albumCrafted"), data.GetInt("albumCompletedMask"));
+            OpenAlbum();
+            Raids.SetCoinPercent(CoinPercent);
+            StormSaved = data.GetBool("stormSaved");
+            RaidComboPercent = Math.Max(0, data.GetInt("raidComboPercent"));
             RaidSvc.SetPendingToken(data.GetString("tokenKind"), data.GetString("tokenId"));
             RaidSvc.SetTokenSequence(data.GetInt("tokenSequence"));
             var revengeTarget = data.GetString("revengeTarget");
@@ -1329,10 +1425,13 @@ namespace DominoRush.Core.State
             }
         }
 
-        private int RandomCoins(CoinRange range)
+        private int PushCoins(CoinRange range)
         {
-            return Rng.Range(range.min, range.max);
+            return Rng.Range(range.min, range.max) * CoinPercent / 100;
         }
+
+        // Prices grow with the worlds, so the coins do too.
+        public int CoinPercent => 100 + ((Kingdom.Tour > 0 ? Kingdom.Worlds.Count - 1 : Kingdom.WorldIndex) * Config.tour.worldBonusPercent) + (Kingdom.Tour * Config.tour.coinBonusPercent);
 
         private static bool ArrayContains(string[] values, string value)
         {
