@@ -168,6 +168,7 @@ namespace DominoRush.Core.Config
             var combo = config.combo;
             if (combo == null || combo.perfectWindowMs < 1 || combo.goodWindowMs < combo.perfectWindowMs || combo.goodWindowMs > 230) errors.Add("combo needs a perfect window inside a good window of at most 230 ms");
             else if (combo.goodCoins < 0 || combo.perfectCoins < combo.goodCoins || combo.harmonyCoins < 0 || combo.pairCoins < 0 || combo.tripleCoins < combo.pairCoins || combo.fourCoins < combo.tripleCoins) errors.Add("combo coins must be non-negative and grow with the grade and the run");
+            else if (combo.goodPercent < 0 || combo.perfectPercent < combo.goodPercent || combo.harmonyPercent < 0 || combo.pairPercent < 0 || combo.triplePercent < combo.pairPercent || combo.fourPercent < combo.triplePercent) errors.Add("combo percents must be non-negative and grow with the grade and the run");
             else if (combo.stormEnergy < 1) errors.Add("combo.stormEnergy must be at least 1");
 
             if (config.worldRewards == null || config.worldRewards.landmarkGems < 0 || config.worldRewards.worldGems < 0) errors.Add("worldRewards must be non-negative");
@@ -192,6 +193,15 @@ namespace DominoRush.Core.Config
             var worlds = config.worlds ?? new WorldConfig[0];
             if (worlds.Length < 2) errors.Add("at least two worlds are required");
             if (config.design != null && worlds.Length != config.design.worlds) errors.Add("worlds must match design.worlds");
+            var materials = config.materials;
+            if (materials == null || materials.shields == null || materials.dust == null || materials.shields.Length != worlds.Length || materials.dust.Length != worlds.Length) errors.Add("materials need one number of shields and dust for each world");
+            else
+            {
+                foreach (var shields in materials.shields) if (shields < 0 || config.shields != null && shields > config.shields.cap) errors.Add("materials.shields must fit in the wallet");
+                foreach (var dust in materials.dust) if (dust < 0) errors.Add("materials.dust must be non-negative");
+                if (materials.shields[0] != 0 || materials.dust[0] != 0) errors.Add("the first world costs coins only");
+            }
+
             var expectedLandmarks = config.design == null ? 6 : config.design.landmarksPerWorld;
             var expectedSteps = config.design == null ? 4 : config.design.upgradeStepsPerLandmark;
             var worldIds = new HashSet<string>();

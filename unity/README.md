@@ -24,7 +24,7 @@ Status: **licensed (Unity Personal), imported and compiled in the real Editor; E
 
 This is the runnable greybox prototype from `docs/g0/unity-greybox-prototype.md`, built code-first so it needs no hand-authored scene assets:
 
-- **Runtime bootstrap:** `Assets/Core/Boot/GreyboxGame.cs` uses `[RuntimeInitializeOnLoadMethod]` to build the whole greybox scene at runtime from `SampleScene.unity` (or any loaded scene), loads `Resources/tumble-config.v3.json`, and creates camera, lights, island, 48-stone domino course, six landmarks, Rocco stand-in, three Sparring rival plots, coin pool and HUD.
+- **Runtime bootstrap:** `Assets/Core/Boot/GreyboxGame.cs` uses `[RuntimeInitializeOnLoadMethod]` to build the whole greybox scene at runtime from `SampleScene.unity` (or any loaded scene), loads `Resources/tumble-config.v4.json`, and creates camera, lights, island, 48-stone domino course, six landmarks, Rocco stand-in, three Sparring rival plots, coin pool and HUD.
 - **Tumble:** three lanes (Fortune / Relics / Guard), one-tap Push, server-style committed result + ordered timeline (`TumbleResult`, `TumbleTimelineBuilder`, `TumbleOutcomeResolver`), scripted five-push FTUE, pity (meaningful ג‰₪3 pushes, big moment ג‰₪10, early raid/shield), capped raids, labeled Sparring rivals, shields, relic cards, chain bonanza.
 - **Kingdom:** Sunny Valley, six landmarks ֳ— four steps, ruin ג†’ repaired ג†’ grand visual states via primitive stacks plus shape emblem and state text, one-tap upgrade cost chips anchored to each landmark, damage and discounted repair, world completion banner.
 - **Raid/Wreck:** labeled **Sparring** rivals only, capped 15% / 1,000-coin vault steal (never a wallet), vault stack, rival shields, wreck breaks a shield first else damages a landmark, Raid/Wreck action cards after a Tumble result.
@@ -38,12 +38,14 @@ This is the runnable greybox prototype from `docs/g0/unity-greybox-prototype.md`
 | Path | Contents |
 |
 
-## Release 1 rules (config v3, 2027-01-01)
+## Release 1 rules (config v4, 2027-01-01)
 
-- The game loads `tumble-config.v3.json`. `config/g0/tumble-config.v2.json` is frozen history.
+- The game loads `tumble-config.v4.json`. v1 to v3 in `config/g0` are frozen history.
 - Rivals have their own vault, income, shield chance and strike difficulty. While the player is away they may damage a landmark; a shield stops one attack and pays coins.
 - Gems are earned in play (quests, puzzles, landmarks, levels, streak, pass) and buy only fixed items. There is no money, no ads and no guild (`guild.enabled` is false).
-- A new puzzle star pays coins and gems. A board laid by AUTO counts for one star.
+- A new puzzle star pays coins and gems. HINT puts one stone of a three-star board in place: the first is free, each further one costs a star, down to one.
+- The puzzles are in `config/g0/build-levels.v2.json` with a byte-identical copy in `Assets/Resources/build-levels.json`. `dotnet run -c Release -- --puzzles` in `unity/tests/DominoRushTumble.CoreTests` writes both from the 60 levels in `config/build/levels` (shared with the server, never changed). It tries every board of every puzzle, replaces copies and puzzles that cannot be lost, and sets goals and order by what the boards score.
+- A combo raises the coins of its push. From world 2 on landmarks also take shields and relic dust (`materials` in the config).
 - The camera looks over the kingdom between pushes, runs beside the stones during a push and rises for the finale.
 - Every world has its own scenery, sky, light and water (`GreyboxWorldBuilder.BuildScenery`, `GreyboxGame.ApplyAtmosphere`).
 
@@ -81,9 +83,9 @@ External gates still open: physical-device performance/thermal measurements, hum
 | `Assets/Features/Album` | cards, duplicates, dust, crafting (pure C#) |
 | `Assets/Features/Progression` | quests, streak, events, pass, league, achievements (pure C#) |
 | `Assets/Features/Guild`, `Assets/Features/Shop` | guild sample (switched off in config v3); shop items and gem spend cap (pure C#) |
-| `Assets/Features/Build` | Build & Topple levels, solver, campaign and auto planner (pure C#) |
-| `Assets/Resources/tumble-config.v3.json` | runtime copy of `config/g0/tumble-config.v3.json`, the only config the game loads (must stay byte-identical; a test enforces it) |
-| `Assets/StreamingAssets/tumble-config.v3.json` | same config, not loaded at runtime; also test-locked |
+| `Assets/Features/Build` | Build & Topple levels, solver and campaign (pure C#) |
+| `Assets/Resources/tumble-config.v4.json` | runtime copy of `config/g0/tumble-config.v4.json`, the only config the game loads (must stay byte-identical; a test enforces it) |
+| `Assets/StreamingAssets/tumble-config.v4.json` | same config, not loaded at runtime; also test-locked |
 | `Assets/Scenes/SampleScene.unity` | URP template scene; code bootstrap builds the greybox on load |
 | `Assets/Tests/EditMode` | NUnit EditMode tests (`DominoRush.Tests.EditMode`, 8 tests): JsonUtility config load, repo/Resources parity, FTUE, determinism, Raid/Wreck/Sparring, timeline ordering, accessibility, 80-player ֳ— 14-day economy |
 | `Assets/Tests/PlayMode` | PlayMode test (`DominoRush.Tests.PlayMode`, 1 test): real runtime bootstrap, world/camera/HUD creation, scripted 5-push FTUE, upgrade, Raid prompt, shield, ledger reconcile, incoming wreck, reset |
@@ -154,7 +156,7 @@ No physical Android/iOS device or cloud device farm is attached (`adb devices` s
 ## Known G0 limitations (by design)
 
 - No real server, accounts, IAP, ads, live events, guilds, trading, leagues or final art/audio; outcomes are committed by the mock `PrototypeSession` inside the client.
-- `JsonUtility` loads the config from `Resources`; the config DTO uses only fields/arrays (no dictionaries) to stay `JsonUtility`-compatible. The Resources/StreamingAssets copies are test-locked to `config/g0/tumble-config.v3.json`.
+- `JsonUtility` loads the config from `Resources`; the config DTO uses only fields/arrays (no dictionaries) to stay `JsonUtility`-compatible. The Resources/StreamingAssets copies are test-locked to `config/g0/tumble-config.v4.json`.
 - Greybox UI strings use the legacy built-in font; final UI uses TextMeshPro with localization at G1.
 - Haptics is a Settings flag only in G0; final haptics wiring lands with G1 polish.
 - The Sparring rival plots exist in the world and in the Raid panel/prompt, but are mostly outside the startup camera frame in the current Windows window; the Raid panel and prompt carry the Sparring flow.

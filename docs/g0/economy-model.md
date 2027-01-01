@@ -175,8 +175,30 @@ Any tuning change ships as a new config version (`tumble-config.v2.json`, ...). 
 
 ## Release 1 addendum (2027-01-01)
 
-`config/g0/tumble-config.v3.json` (`g0-tumble-v3`, schema 3) is the active config; v1 and v2 stay frozen. Changes: push capacity and start 10; the first push pays for the first landmark; relics and guard lanes pay fewer coins than fortune but more cards and shields; three rival profiles (rich and hard to hit, or poorer and easy); attacks while the player is away (one 60% chance per 8 hours, two at most per return, none in the first 10 pushes); gems from quests, puzzles, landmarks, levels, streak and pass; shop prices only in gems; no money, ads or guild.
+`config/g0/tumble-config.v3.json` (`g0-tumble-v3`, schema 3) was the first release config; v1 to v3 are frozen and v4 (next section) is active. Changes: push capacity and start 10; the first push pays for the first landmark; relics and guard lanes pay fewer coins than fortune but more cards and shields; three rival profiles (rich and hard to hit, or poorer and easy); attacks while the player is away (one 60% chance per 8 hours, two at most per return, none in the first 10 pushes); gems from quests, puzzles, landmarks, levels, streak and pass; shop prices only in gems; no money, ads or guild.
 
 Checked by the core test REL economy run (300 players, 14 days): world 1 complete for all, median day 4.3; coins from tumble 68.6%, raids 17.0%, quests and events 12.0%, gifts 2.5%. The v2 simulator does not model v3.
 
 Element combo (`combo` in v3): every push hides four random elements, derived from the seed and the push number, so the push result and its odds do not change. A tap within 170 ms of the beat pays 4 coins, within 75 ms 8. The same element caught in a row adds 6, 30 or 120 for two, three or four; all four different add 40. By chance 42% of pushes have no run, 47% a pair, 9% three and 2% four. With half of the simulated players catching every beat perfectly: median world 1 completion day 4.0, coins from tumble 69.8%, raids 16.4%, quests and events 11.5%, gifts 2.4%, all inside their bands. Element storms: a good tap adds 1 energy to its element and a perfect one 2; at `stormEnergy` (20) the next push deals that element four times, then the meter empties. A storm nobody tapped is kept. It pays only the normal four-in-a-row reward. In the 300-player, 14-day simulation, where half the players hit every beat, world 1 still takes a median of 4.0 days.
+
+## Skill and lanes addendum (v4, 2027-01-01)
+
+`config/g0/tumble-config.v4.json` (`g0-tumble-v4`) is the active config. The owner asked for a combo that multiplies and for lanes that are a choice.
+
+- **Combo.** Each tap adds a share of the coins of its push: good 3%, perfect 5%; a run of two, three or four adds 5, 20 or 60%; all four elements 40%. A perfect harmony pays x1.6, a perfect storm x1.8. The flat coins on top are smaller than in v3 (2, 4, 3, 15, 60, 20), so a combo still pays after a push without coins. The result of a push and its odds do not change.
+- **Materials.** From world 2 on, the third step of a landmark also takes shields (1, 1, 1, 2, 2 by world) and the last one relic dust (45, 180, 260, 340, 420). Duplicate cards give dust also when the album is full. World 2 asks for less than the 60 dust at which a missing card is crafted, so an open album never blocks it. Every lane still gives some of everything: a player who never changes lanes is slower, not stuck. World 1 costs coins only.
+- **World 1.** The last two steps of each landmark cost a tenth more, to keep the median of four days.
+
+`dotnet run -c Release -- --robot`, 40 players of each kind, 90 days, day world 6 is finished:
+
+| Player | v3 | v4 | Combo share of coins, v3 to v4 |
+|---|---|---|---|
+| Never taps | 89 | 89 | 0% to 0% |
+| Casual | 86 | 85 | 3% to 11% |
+| Regular | 46 | 44 | 7% to 21% |
+| Expert, the lane the next building needs | - | 32 | 32% |
+| Expert, Fortune only | 34 | 38 | 13% to 32% |
+| Expert, Relics only | 53 | 46 | 21% to 33% |
+| Expert, Guard only | 51 | 56 | 20% to 33% |
+
+In v4 the first three kinds choose the lane that the next building needs, except "never taps", which stays on Fortune.

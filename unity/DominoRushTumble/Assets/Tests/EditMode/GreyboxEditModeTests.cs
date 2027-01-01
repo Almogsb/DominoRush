@@ -38,7 +38,7 @@ namespace DominoRush.Tests.EditMode
         public void ConfigLoadsFromResourcesAndValidates()
         {
             Assert.IsNotNull(config);
-            Assert.AreEqual("g0-tumble-v3", config.configVersion);
+            Assert.AreEqual("g0-tumble-v4", config.configVersion);
             CollectionAssert.IsEmpty(TumbleConfigValidator.Validate(config));
             Assert.AreEqual(3, config.lanes.Length);
             Assert.AreEqual(6, config.worlds[0].landmarks.Length);
@@ -58,9 +58,9 @@ namespace DominoRush.Tests.EditMode
         public void UnityResourcesCopyMatchesRepoConfig()
         {
             var repoRoot = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", ".."));
-            var repoConfig = Path.Combine(repoRoot, "config", "g0", "tumble-config.v3.json");
-            var resourcesConfig = Path.Combine(Application.dataPath, "Resources", "tumble-config.v3.json");
-            var streamingConfig = Path.Combine(Application.dataPath, "StreamingAssets", "tumble-config.v3.json");
+            var repoConfig = Path.Combine(repoRoot, "config", "g0", "tumble-config.v4.json");
+            var resourcesConfig = Path.Combine(Application.dataPath, "Resources", "tumble-config.v4.json");
+            var streamingConfig = Path.Combine(Application.dataPath, "StreamingAssets", "tumble-config.v4.json");
             Assert.AreEqual(File.ReadAllText(repoConfig), File.ReadAllText(streamingConfig));
             Assert.IsTrue(File.Exists(repoConfig), "repo config missing at " + repoConfig);
             Assert.AreEqual(File.ReadAllText(repoConfig), File.ReadAllText(resourcesConfig));
@@ -78,7 +78,7 @@ namespace DominoRush.Tests.EditMode
                 Assert.IsTrue(result.ok);
                 outcomes.Add(result.outcome);
                 Assert.AreEqual("settled", result.timeline[result.timeline.Length - 1].kind);
-                var index = session.Kingdom.CheapestAffordableIndex(session.Coins);
+                var index = session.CheapestBuildable();
                 if (index >= 0 && upgradePush == 0)
                 {
                     var upgrade = session.TryUpgradeLandmark(index);
@@ -249,7 +249,7 @@ namespace DominoRush.Tests.EditMode
                             while (true)
                             {
                                 var broken = session.Kingdom.Landmarks.FindIndex(l => l.damaged);
-                                var index = broken >= 0 && session.Coins >= config.incoming.repairCoins ? broken : session.Kingdom.CheapestAffordableIndex(session.Coins);
+                                var index = broken >= 0 && session.Coins >= config.incoming.repairCoins ? broken : session.CheapestBuildable();
                                 if (index < 0) break;
                                 var upgrade = session.TryUpgradeLandmark(index);
                                 if (!upgrade.ok) break;
@@ -288,7 +288,7 @@ namespace DominoRush.Tests.EditMode
 
                     for (var tier = 1; tier <= session.Pass.Tier; tier++) session.ClaimPassTier(tier, false);
                     session.ClaimLeagueReward();
-                    if (day < 10) session.RecordBuildResult("sv-" + (day + 1).ToString("00"), 2, false);
+                    if (day < 10) session.RecordBuildResult("sv-" + (day + 1).ToString("00"), 2, 0);
                 }
 
                 if (completeDay >= 0) completedDays.Add(completeDay);

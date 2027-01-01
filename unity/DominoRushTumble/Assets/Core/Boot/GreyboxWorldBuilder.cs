@@ -1262,43 +1262,9 @@ namespace DominoRush.Core.Boot
 
             var ruin = new GameObject("Ruin").transform;
             ruin.SetParent(root, false);
-            // Three kinds of ruin, turned and mirrored, so that no two plots in view look alike.
-            var ruinAccent = index % 3 == 0 ? p.orange : (index % 3 == 1 ? p.pink : p.mint);
-            if (index % 3 == 0)
-            {
-                Part(ruin, PrimitiveType.Cylinder, "RuinedTower", new Vector3(-0.35f, 0.62f, -0.2f), new Vector3(1.05f, 0.62f, 1.05f), p.stone);
-                Part(ruin, PrimitiveType.Cylinder, "TowerBand", new Vector3(-0.35f, 1.1f, -0.2f), new Vector3(1.12f, 0.1f, 1.12f), p.orange);
-                Part(ruin, PrimitiveType.Cube, "RuinedWallA", new Vector3(0.55f, 0.55f, 0.15f), new Vector3(1.55f, 0.85f, 0.5f), p.stone, new Vector3(0f, 14f, 16f));
-                Part(ruin, PrimitiveType.Cube, "RuinedWallB", new Vector3(-0.15f, 0.34f, 0.75f), new Vector3(1.1f, 0.55f, 0.45f), p.stone, new Vector3(0f, -12f, -8f));
-                Part(ruin, PrimitiveType.Cylinder, "BrokenRoof", new Vector3(-0.35f, 1.3f, -0.2f), new Vector3(1.25f, 0.12f, 1.25f), ruinAccent);
-                Part(ruin, PrimitiveType.Cube, "RoofShard", new Vector3(0.35f, 1.52f, 0.05f), new Vector3(0.75f, 0.16f, 0.85f), ruinAccent, new Vector3(0f, 20f, -20f));
-            }
-            else if (index % 3 == 1)
-            {
-                Bow(ruin, new Vector3(-0.25f, 0.2f, -0.1f), 0.95f, 1.35f, 0.32f, 0.5f, p.stone, new Vector3(0f, 0f, 7f));
-                Part(ruin, PrimitiveType.Cube, "FallenBeam", new Vector3(0.35f, 0.5f, 0.35f), new Vector3(1.9f, 0.26f, 0.3f), ruinAccent, new Vector3(0f, 20f, 24f));
-                Part(ruin, PrimitiveType.Cube, "FallenStone", new Vector3(-1.1f, 0.36f, 0.5f), new Vector3(0.6f, 0.5f, 0.55f), p.stone, new Vector3(14f, 30f, 10f));
-            }
-            else
-            {
-                for (var k = 0; k < 4; k++) Part(ruin, PrimitiveType.Cylinder, "Column" + k, new Vector3(-0.95f + (k * 0.55f), 0.35f + (k * k % 3 * 0.24f), -0.35f + (k % 2 * 0.3f)), new Vector3(0.38f, 0.25f + (k * k % 3 * 0.24f), 0.38f), p.stone);
-                Part(ruin, PrimitiveType.Cylinder, "FallenColumn", new Vector3(-0.1f, 0.38f, 0.7f), new Vector3(0.38f, 0.75f, 0.38f), p.stone, new Vector3(0f, 24f, 88f));
-                Taper(ruin, 4, 0.2f, new Vector3(-0.3f, 1.15f, -0.25f), new Vector3(1.5f, 0.45f, 1.5f), ruinAccent, new Vector3(12f, 45f, 6f));
-            }
-
-            Part(ruin, PrimitiveType.Cube, "ScaffoldA", new Vector3(0.9f, 0.55f, -0.5f), new Vector3(0.16f, 1.1f, 0.16f), p.wood, new Vector3(0f, 0f, 8f));
-            Part(ruin, PrimitiveType.Cube, "ScaffoldB", new Vector3(0.9f, 0.55f, 0.2f), new Vector3(0.16f, 1.1f, 0.16f), p.wood, new Vector3(0f, 0f, -6f));
-            Part(ruin, PrimitiveType.Cube, "ScaffoldBeam", new Vector3(0.9f, 1.05f, -0.15f), new Vector3(0.14f, 0.14f, 1.05f), p.wood, new Vector3(0f, 0f, 0f));
-            Part(ruin, PrimitiveType.Cube, "Crate", new Vector3(0.2f, 0.36f, 0.6f), new Vector3(0.55f, 0.5f, 0.5f), p.wood, new Vector3(0f, 22f, 0f));
-            Part(ruin, PrimitiveType.Cube, "PlanFlag", new Vector3(1.15f, 1.45f, -0.15f), new Vector3(0.5f, 0.34f, 0.05f), p.sky, new Vector3(0f, 20f, 0f));
-            Part(ruin, PrimitiveType.Sphere, "Rubble", new Vector3(0.1f, 0.26f, 0.55f), new Vector3(0.62f, 0.36f, 0.5f), p.stone, new Vector3(22f, 20f, 0f));
+            BuildRuin(ruin, worldIndex, p);
             if (index % 2 == 1) ruin.localScale = new Vector3(-1f, 1f, 1f);
-            if (worldIndex > 0) ruin.localRotation = Quaternion.Euler(0f, index * 67f, 0f); // six ruins, not one ruin six times
-            Part(ruin, PrimitiveType.Sphere, "Moss", new Vector3(0.55f, 0.95f, 0.25f), new Vector3(0.85f, 0.26f, 0.6f), p.leafLight);
-            Part(ruin, PrimitiveType.Sphere, "Moss2", new Vector3(-0.85f, 0.32f, 0.5f), new Vector3(0.62f, 0.24f, 0.5f), p.leaf);
-            Part(ruin, PrimitiveType.Sphere, "RuinBloom", new Vector3(-0.75f, 0.22f, 0.95f), new Vector3(0.3f, 0.24f, 0.3f), ruinAccent == p.pink ? p.yellow : p.pink);
-            Part(ruin, PrimitiveType.Cylinder, "PebbleA", new Vector3(1.25f, 0.16f, 0.78f), new Vector3(0.36f, 0.14f, 0.32f), p.stone);
-            Part(ruin, PrimitiveType.Cube, "ToolBox", new Vector3(-1.05f, 0.32f, -0.55f), new Vector3(0.46f, 0.36f, 0.36f), ruinAccent, new Vector3(0f, -18f, 0f));
+            if (worldIndex > 0) ruin.localRotation = Quaternion.Euler(0f, (index % 3 * 50f) - 50f, 0f); // turned and mirrored: six ruins, not one six times
 
             float height;
             if (worldIndex == 1)
@@ -1780,6 +1746,11 @@ namespace DominoRush.Core.Boot
             for (var i = 0; i < world.dominoes.Count; i++) world.ShowStone(i, -1);
         }
 
+        private static float GrowthAt(int step, int steps)
+        {
+            return Mathf.Lerp(0.6f, 1f, (step - 1) / (float)Mathf.Max(1, steps - 1));
+        }
+
         public static void ApplyLandmarkState(LandmarkView view, int step, bool damaged)
         {
             if (view == null) return;
@@ -1794,9 +1765,16 @@ namespace DominoRush.Core.Boot
                 if (ruin != null) ruin.gameObject.SetActive(showRuin);
             }
 
+            // The whole building stands from the first step and grows with each one; its crown comes with the last.
+            var complete = clamped >= view.blocks.Length;
+            var size = complete ? 1f : GrowthAt(clamped, view.blocks.Length);
             for (var i = 0; i < view.blocks.Length; i++)
             {
-                if (view.blocks[i] != null) view.blocks[i].SetActive(!showRuin && (view.exclusiveStages ? i == clamped - 1 : i < clamped));
+                if (view.blocks[i] == null) continue;
+                view.blocks[i].SetActive(!showRuin && (view.exclusiveStages ? i == clamped - 1 : complete || i < view.blocks.Length - 1));
+                if (view.exclusiveStages) continue;
+                view.blocks[i].transform.localScale = Vector3.one * size;
+                view.blocks[i].transform.localPosition = new Vector3(0f, 0.18f * (1f - size), 0f); // stays on the plot
             }
 
             if (view.emblem != null) view.emblem.SetActive(clamped >= view.blocks.Length && !damaged);
@@ -1875,7 +1853,7 @@ namespace DominoRush.Core.Boot
             return go;
         }
 
-        // Valley landmarks as models: construction stages A-C, then the finished building. One stage shows at a time.
+        // Valley landmarks as models: the building behind a scaffold, larger with each step. One stage shows at a time.
         private static float BuildModelLandmark(Transform root, string id, LandmarkView view, int stepCount)
         {
             string main; string side; float height;
@@ -1891,7 +1869,7 @@ namespace DominoRush.Core.Boot
 
             // All-or-nothing: a missing stage or ruin model would leave an empty plot, so fall back to primitives.
             if (!GreyboxGame.RealisticLook) return -1f;
-            foreach (var needed in new[] { main, "building_destroyed", "building_scaffolding", "building_stage_A", "building_stage_B", "building_stage_C" })
+            foreach (var needed in new[] { main, "building_destroyed", "building_scaffolding" })
             {
                 if (Resources.Load<GameObject>("KayKit/" + needed) == null) return -1f;
             }
@@ -1902,23 +1880,16 @@ namespace DominoRush.Core.Boot
                 Model(ruin, "building_destroyed", new Vector3(0f, 0.18f, 0f), 1.3f, 20f);
             }
 
-            var stages = new[] { "building_stage_A", "building_stage_B", "building_stage_C" };
             view.blocks = new GameObject[stepCount];
             view.exclusiveStages = true;
             for (var i = 0; i < stepCount; i++)
             {
                 view.blocks[i] = MakeStep(root, i, "Step");
                 var parent = view.blocks[i].transform;
-                if (i == stepCount - 1)
-                {
-                    Model(parent, main, new Vector3(0f, 0.18f, 0f), height, 180f);
-                    Model(parent, side, new Vector3(1.05f, 0.18f, 0.75f), side.StartsWith("building") ? 1.2f : 0.6f, 35f);
-                }
-                else
-                {
-                    Model(parent, stages[Mathf.Min(i, stages.Length - 1)], new Vector3(0f, 0.18f, 0f), 1.1f + 0.45f * i, 180f);
-                    Model(parent, "building_scaffolding", new Vector3(0.95f, 0.18f, -0.3f), 1.5f + 0.3f * i, -30f);
-                }
+                var size = GrowthAt(i + 1, stepCount);
+                Model(parent, main, new Vector3(0f, 0.18f, 0f), height * size, 180f);
+                if (i == stepCount - 1) Model(parent, side, new Vector3(1.05f, 0.18f, 0.75f), side.StartsWith("building") ? 1.2f : 0.6f, 35f);
+                else Model(parent, "building_scaffolding", new Vector3(1.05f, 0.18f, -0.3f), height * size * 0.6f, -30f);
             }
 
             return height;

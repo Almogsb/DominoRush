@@ -944,9 +944,9 @@ namespace DominoRush.Core.UI
         private void BuildHowSheet(RectTransform content)
         {
             var config = game.Config;
-            Explain(content, "push", UiTheme.Coral, "Every push", "The lane you pick changes the odds. The result is decided before the dominoes start to fall, so skipping never changes it.");
-            Explain(content, "sign_fire", UiTheme.Coral, "Element combo", "Every push hides four random elements. Tap as the wave reaches each big stone: a good tap pays " + config.combo.goodCoins + " coins, a perfect one " + config.combo.perfectCoins + ". The same element in a row adds " + config.combo.pairCoins + ", " + config.combo.tripleCoins + " or " + config.combo.fourCoins + ". All four different add " + config.combo.harmonyCoins + ". Skip ends the combo.");
-            Explain(content, "sign_air", UiTheme.Blue, "Element storms", "A good tap adds 1 energy to its element, a perfect one 2. At " + config.combo.stormEnergy + " your next push is a storm: all four big stones carry that element. Catch them all for the full " + config.combo.fourCoins + " coins.");
+            Explain(content, "push", UiTheme.Coral, "Every push", "The lane you pick changes the odds: Fortune pays coins, Guard brings shields, Relics bring cards and dust. From the second world on, the third step of a landmark also takes shields and the last one relic dust, so the next building tells you which lane you need. The result is decided before the dominoes start to fall, so skipping never changes it.");
+            Explain(content, "sign_fire", UiTheme.Coral, "Element combo", "Every push hides four random elements. Tap as the wave reaches each big stone: a good tap adds " + config.combo.goodPercent + "% to the coins of the push, a perfect one " + config.combo.perfectPercent + "%. The same element in a row adds " + config.combo.pairPercent + "%, " + config.combo.triplePercent + "% or " + config.combo.fourPercent + "%. All four different add " + config.combo.harmonyPercent + "%. Every tap pays a few coins on top, so a combo is worth it after any push. Skip ends it.");
+            Explain(content, "sign_air", UiTheme.Blue, "Element storms", "A good tap adds 1 energy to its element, a perfect one 2. At " + config.combo.stormEnergy + " your next push is a storm: all four big stones carry that element. Catch them all for the full " + config.combo.fourPercent + "%.");
             Explain(content, "star", UiTheme.Violet, "Big wins are guaranteed", "A big win comes within " + config.pity.bigMomentWithinPushes + " pushes, and something useful within " + config.pity.meaningfulWithinPushes + ". The countdown is always on the home screen.");
             Explain(content, "flame", UiTheme.Pink, "Charged pushes", "Every " + game.Session.ChargeMax + " pushes you get a stronger one. More than 60% of them are big wins.");
             Explain(content, "raid", UiTheme.Coral, "Raids", "Rivals are computer players, never real people. A raid takes " + (config.rivals.stealShareBp / 100f).ToString("0.#", CultureInfo.InvariantCulture) + "% of a vault, up to " + UiText.FormatNumber(config.rivals.stealCapCoins) + " coins. Revenge within " + config.raid.revengeHours + " hours adds " + config.raid.revengeBonusBp / 100 + "%.");
@@ -974,7 +974,9 @@ namespace DominoRush.Core.UI
                 var index = i;
                 var complete = landmark.step >= landmark.steps.Length && !landmark.damaged;
                 var cost = landmark.damaged ? game.Config.incoming.repairCoins : complete ? 0 : landmark.steps[landmark.step];
-                var affordable = !complete && cost <= session.Coins;
+                var needShields = kingdom.ShieldsFor(landmark);
+                var needDust = kingdom.DustFor(landmark);
+                var affordable = !complete && cost <= session.Coins && needShields <= session.Shields && needDust <= session.Album.Dust;
                 var row = Row(content, landmark.damaged ? "raid" : LandmarkIcon(kingdom.WorldIndex, i), landmark.damaged ? UiTheme.Coral : UiTheme.Mint, landmark.name, " ", 270f, 146f);
                 var status = row.Find("Detail");
                 if (landmark.damaged) status.GetComponent<Text>().text = "Damaged. Repair it to go on.";
@@ -982,6 +984,16 @@ namespace DominoRush.Core.UI
                 {
                     var pips = (RectTransform)UiFactory.Pips(row, landmark.step, landmark.steps.Length, 28f, UiTheme.Mint, UiTheme.Track, 10f)[0].transform.parent;
                     UiFactory.Pin(pips, 0f, 0.5f, 144f, -28f, pips.sizeDelta.x, 28f);
+                    if (needShields + needDust > 0)
+                    {
+                        // The other half of the price: coral while it is missing.
+                        var have = needShields > 0 ? session.Shields : session.Album.Dust;
+                        var need = needShields + needDust;
+                        var x = 168f + pips.sizeDelta.x;
+                        UiFactory.Pin(UiFactory.RichIcon(row, "Material", needShields > 0 ? "shield" : "dust", 42f).rectTransform, 0f, 0.5f, x, -28f, 42f, 42f);
+                        var label = UiFactory.Label(row, "MaterialText", Mathf.Min(have, need) + "/" + need, UiTheme.Body, have < need ? UiTheme.Coral : UiTheme.Text, TextAnchor.MiddleLeft, true);
+                        UiFactory.Pin(label.rectTransform, 0f, 0.5f, x + 50f, -28f, 130f, 44f);
+                    }
                 }
 
                 if (complete) { DoneMark(row, "Finished"); continue; }

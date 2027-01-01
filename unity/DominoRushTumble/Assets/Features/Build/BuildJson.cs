@@ -283,6 +283,18 @@ namespace DominoRush.Features.Build
                     BuildJson.GetInt(goal, "target", "goals")));
             }
 
+            object solutionValue;
+            if (root.TryGetValue("solution", out solutionValue))
+            {
+                foreach (var item in BuildJson.AsArray(solutionValue))
+                {
+                    var stone = BuildJson.AsObject(item);
+                    var slot = BuildJson.GetInt(stone, "slot", "solution");
+                    var edge = level.FindEdge(slot);
+                    level.Solution.Add(new BuildPlacement(slot, BuildJson.GetString(stone, "stone", "solution"), edge != null && edge.Branch ? BuildPlacement.Branch : BuildPlacement.Forward));
+                }
+            }
+
             object inventoryValue;
             if (!root.TryGetValue("inventory", out inventoryValue)) throw new FormatException("The level document needs an inventory object.");
             foreach (var pair in BuildJson.AsObject(inventoryValue))

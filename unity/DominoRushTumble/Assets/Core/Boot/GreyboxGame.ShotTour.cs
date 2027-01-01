@@ -159,6 +159,20 @@ namespace DominoRush.Core.Boot
                 yield return Shot(level + "-placed");
             }
 
+            BuildMode.Close();
+            Session.Kingdom.SetWorldIndex(1);
+            foreach (var step in new[] { 2, 3 }) // the steps that need shields, then dust
+            {
+                foreach (var landmark in Session.Kingdom.Landmarks) { landmark.step = step; landmark.damaged = false; }
+                RefreshWorld();
+                yield return new WaitForSecondsRealtime(3f);
+                yield return Shot("materials-home-" + step);
+                Hud.Controller.OpenSheetByName("world");
+                yield return new WaitForSecondsRealtime(0.8f);
+                yield return Shot("materials-map-" + step);
+                Hud.Controller.ClearOverlays();
+            }
+
             Debug.Log("GameLauncher: tour done, " + tourIndex + " shots");
             Application.Quit(0);
         }

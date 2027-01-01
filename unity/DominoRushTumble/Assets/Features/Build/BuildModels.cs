@@ -90,6 +90,7 @@ namespace DominoRush.Features.Build
         public List<BuildEdge> Edges = new List<BuildEdge>();
         public List<int> GemSlots = new List<int>();
         public List<BuildStarGoal> Goals = new List<BuildStarGoal>();
+        public List<BuildPlacement> Solution = new List<BuildPlacement>(); // a three-star board; hints come from it
         public BuildLimits Limits = BuildLimits.Default;
 
         public BuildNode FindNode(string id)

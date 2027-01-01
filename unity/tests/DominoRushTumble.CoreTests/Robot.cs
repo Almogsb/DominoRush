@@ -20,7 +20,7 @@ internal static class Robot
         public double Perfect;  // share of the caught beats that are perfect
         public int Puzzles;     // new puzzles tried a day
         public int PuzzleStars; // stars they get on each
-        public string Lane;
+        public string Lane; // null: the lane that the next building needs
     }
 
     private const int Days = 90;
@@ -32,16 +32,17 @@ internal static class Robot
         var personas = new[]
         {
             new Persona { Name = "never taps", Hours = new[] { 8, 20 }, Puzzles = 0, Lane = LaneIds.Fortune },
-            new Persona { Name = "casual", Hours = new[] { 8, 20 }, Hit = 0.6, Perfect = 0.3, Puzzles = 1, PuzzleStars = 1, Lane = LaneIds.Fortune },
-            new Persona { Name = "regular", Hours = new[] { 8, 13, 18, 22 }, Hit = 0.85, Perfect = 0.5, Puzzles = 2, PuzzleStars = 2, Lane = LaneIds.Fortune },
-            new Persona { Name = "expert", Hours = morningToNight, Hit = 1, Perfect = 1, Puzzles = 60, PuzzleStars = 3, Lane = LaneIds.Fortune },
+            new Persona { Name = "casual", Hours = new[] { 8, 20 }, Hit = 0.6, Perfect = 0.3, Puzzles = 1, PuzzleStars = 1 },
+            new Persona { Name = "regular", Hours = new[] { 8, 13, 18, 22 }, Hit = 0.85, Perfect = 0.5, Puzzles = 2, PuzzleStars = 2 },
+            new Persona { Name = "expert", Hours = morningToNight, Hit = 1, Perfect = 1, Puzzles = 60, PuzzleStars = 3 },
+            new Persona { Name = "expert, Fortune", Hours = morningToNight, Hit = 1, Perfect = 1, Puzzles = 60, PuzzleStars = 3, Lane = LaneIds.Fortune },
             new Persona { Name = "expert, Relics", Hours = morningToNight, Hit = 1, Perfect = 1, Puzzles = 60, PuzzleStars = 3, Lane = LaneIds.Relics },
             new Persona { Name = "expert, Guard", Hours = morningToNight, Hit = 1, Perfect = 1, Puzzles = 60, PuzzleStars = 3, Lane = LaneIds.Guard },
         };
         var campaign = BuildCampaign.FromCatalogJson(File.ReadAllText(Path.Combine(repo, "unity", "DominoRushTumble", "Assets", "Resources", "build-levels.json")));
         Console.WriteLine("player | pushes a day | day each world was finished (median) | day the album was full | coins a push | combo share | raided a week | coins / gems left on day 90 | longest run of days with nothing new to build");
         foreach (var persona in personas) Live(config, campaign, persona);
-        Puzzles(campaign);
+        Tally(campaign);
     }
 
     private static void Live(TumbleConfig config, BuildCampaign campaign, Persona persona)
@@ -74,7 +75,7 @@ internal static class Robot
                     while (session.Pushes > 0)
                     {
                         var before = session.Coins;
-                        if (!session.Push(persona.Lane).ok) break;
+                        if (!session.Push(persona.Lane ?? LaneFor(session)).ok) break;
                         session.ResolvePendingOnRecommended();
                         tumbleCoins += session.Coins - before;
                         var combo = session.DealCombo();
@@ -87,7 +88,7 @@ internal static class Robot
                     }
                 }
 
-                for (var n = 0; n < persona.Puzzles && nextLevel < campaign.Levels.Count; n++) session.RecordBuildResult(campaign.Levels[nextLevel++].LevelId, persona.PuzzleStars, false);
+                for (var n = 0; n < persona.Puzzles && nextLevel < campaign.Levels.Count; n++) session.RecordBuildResult(campaign.Levels[nextLevel++].LevelId, persona.PuzzleStars, 0);
                 for (var i = 0; i < session.Quests.DailySlots().Count; i++) session.ClaimDailyQuest(i);
                 session.ClaimWeeklyQuest();
                 var events = session.Events.Slots(now);
@@ -121,13 +122,21 @@ internal static class Robot
             (attacks * 7.0 / Players / Days).ToString("0.0", CultureInfo.InvariantCulture) + " | " + coinsLeft / Players + " / " + gemsLeft / Players + " | " + median(droughts));
     }
 
+    private static string LaneFor(PrototypeSession session)
+    {
+        var goal = session.GoalIndex();
+        if (goal < 0) return LaneIds.Fortune;
+        var landmark = session.Kingdom.Landmarks[goal];
+        return session.MissingShields(landmark) > 0 ? LaneIds.Guard : session.MissingDust(landmark) > 0 ? LaneIds.Relics : LaneIds.Fortune;
+    }
+
     private static bool Build(TumbleConfig config, PrototypeSession session)
     {
         var built = false;
         while (true)
         {
             var broken = session.Kingdom.Landmarks.FindIndex(l => l.damaged);
-            var index = broken >= 0 && session.Coins >= config.incoming.repairCoins ? broken : session.Kingdom.CheapestAffordableIndex(session.Coins);
+            var index = broken >= 0 && session.Coins >= config.incoming.repairCoins ? broken : session.CheapestBuildable();
             if (index < 0) return built;
             var result = session.TryUpgradeLandmark(index);
             if (!result.ok) return built;
@@ -137,53 +146,25 @@ internal static class Robot
     }
 
     // Every distinct way to put the whole inventory on the board.
-    private static void Puzzles(BuildCampaign campaign)
+    private static void Tally(BuildCampaign campaign)
     {
-        Console.WriteLine("puzzle | full boards | win | three stars | AUTO's board placed by hand");
-        var easy = 0;
-        var auto = 0;
+        Console.WriteLine("puzzle | full boards | win | three stars");
         var shares = new List<double>();
         foreach (var level in campaign.Levels)
         {
-            var slots = level.Edges.Select(e => e.Slot).ToList();
-            var left = new Dictionary<string, int>(level.Inventory);
-            var board = new List<BuildPlacement>();
             int all = 0, win = 0, three = 0;
-            Action<int> place = null;
-            place = at =>
+            Puzzles.EachBoard(level, int.MaxValue, board =>
             {
-                if (board.Count == level.StoneBudget || at == slots.Count)
-                {
-                    if (board.Count < Math.Min(level.StoneBudget, slots.Count)) return;
-                    var result = BuildSolver.Resolve(level, board, "robot", "robot");
-                    all++;
-                    if (result.Stars >= 1) win++;
-                    if (result.Stars >= 3) three++;
-                    return;
-                }
-
-                foreach (var stone in left.Keys.ToList())
-                {
-                    if (left[stone] == 0) continue;
-                    left[stone]--;
-                    board.Add(new BuildPlacement(slots[at], stone, level.FindEdge(slots[at]).Branch ? BuildPlacement.Branch : BuildPlacement.Forward));
-                    place(at + 1);
-                    board.RemoveAt(board.Count - 1);
-                    left[stone]++;
-                }
-
-                if (slots.Count - at > level.StoneBudget - board.Count) place(at + 1); // leave it empty
-            };
-            place(0);
-            var planned = BuildSolver.Resolve(level, BuildAutoPlanner.Plan(level), "robot", "robot").Stars;
-            if (planned >= 3) auto++;
-            var share = three / (double)Math.Max(1, all);
-            shares.Add(share);
-            if (share >= 0.25) easy++;
-            Console.WriteLine(level.LevelId + " | " + all + " | " + (100.0 * win / Math.Max(1, all)).ToString("0", CultureInfo.InvariantCulture) + "% | " + (100.0 * share).ToString("0.0", CultureInfo.InvariantCulture) + "% (" + three + ") | " + planned + " stars");
+                var stars = BuildSolver.Resolve(level, board, "robot", "robot").Stars;
+                all++;
+                if (stars >= 1) win++;
+                if (stars >= 3) three++;
+            });
+            shares.Add(three / (double)Math.Max(1, all));
+            Console.WriteLine(level.LevelId + " | " + all + " | " + (100.0 * win / Math.Max(1, all)).ToString("0", CultureInfo.InvariantCulture) + "% | " + (100.0 * three / Math.Max(1, all)).ToString("0.0", CultureInfo.InvariantCulture) + "% (" + three + ")");
         }
 
         shares.Sort();
-        Console.WriteLine("three stars by luck: median " + (100 * shares[shares.Count / 2]).ToString("0.0", CultureInfo.InvariantCulture) + "% of boards; " + easy + " of " + campaign.Levels.Count + " puzzles give them to at least one random board in four; AUTO shows a three-star board in " + auto);
+        Console.WriteLine("three stars by luck: median " + (100 * shares[shares.Count / 2]).ToString("0.0", CultureInfo.InvariantCulture) + "% of boards; " + shares.Count(s => s >= 0.25) + " of " + campaign.Levels.Count + " puzzles give them to at least one random board in four");
     }
 }

@@ -139,10 +139,16 @@ namespace DominoRush.Core.State
         public bool FtueFinished { get; private set; }
         public string BuildStars { get; private set; } = string.Empty;
 
-        // Pays for stars above the best result of the level, so replaying a level never pays twice.
-        public BuildRewardResult RecordBuildResult(string levelId, int stars, bool planned)
+        // The first hint is free; every further one costs a star, down to the one that opens the next puzzle.
+        public int StarsWithHints(int hints)
         {
-            var result = new BuildRewardResult { countedStars = planned ? Math.Min(stars, Config.build.autoMaxStars) : stars };
+            return hints <= 1 ? 3 : Math.Max(Config.build.autoMaxStars, 4 - hints);
+        }
+
+        // Pays for stars above the best result of the level, so replaying a level never pays twice.
+        public BuildRewardResult RecordBuildResult(string levelId, int stars, int hints)
+        {
+            var result = new BuildRewardResult { countedStars = Math.Min(stars, StarsWithHints(hints)) };
             if (string.IsNullOrEmpty(levelId) || stars <= 0) return result;
             EnsureDay(Clock());
             Quests.Record("buildWins");
@@ -421,7 +427,8 @@ namespace DominoRush.Core.State
         {
             if (combo == null || comboPush == TotalPushes) return 0;
             comboPush = TotalPushes;
-            var coins = combo.Coins();
+            var pushCoins = LastResult == null ? 0 : LastResult.rewards.coins;
+            var coins = combo.Coins() + (pushCoins * combo.Percent() / 100);
             if (!combo.IsStorm)
             {
                 for (var beat = 0; beat < ElementCombo.Beats; beat++)
@@ -430,7 +437,7 @@ namespace DominoRush.Core.State
                     ElementEnergy[element] = Math.Min(Config.combo.stormEnergy, ElementEnergy[element] + combo.Energy(beat));
                 }
             }
-            else if (coins > 0) ElementEnergy[combo.Element(0)] = 0; // a skipped storm waits for the next push
+            else if (combo.Percent() > 0) ElementEnergy[combo.Element(0)] = 0; // a skipped storm waits for the next push
 
             AddCoins(coins, Faucet.Tumble);
             Revision++;
@@ -503,13 +510,39 @@ namespace DominoRush.Core.State
             }
         }
 
+        // What the home screen points at: a broken landmark, else the cheapest step that can be built now, else the cheapest one.
+        public int GoalIndex()
+        {
+            var broken = Kingdom.Landmarks.FindIndex(l => l.damaged);
+            if (broken >= 0) return broken;
+            var index = CheapestBuildable();
+            return index >= 0 ? index : Kingdom.CheapestAffordableIndex(int.MaxValue - 1, int.MaxValue, int.MaxValue);
+        }
+
+        public int MissingShields(LandmarkProgress landmark)
+        {
+            return Math.Max(0, Kingdom.ShieldsFor(landmark) - Shields);
+        }
+
+        public int MissingDust(LandmarkProgress landmark)
+        {
+            return Math.Max(0, Kingdom.DustFor(landmark) - Album.Dust);
+        }
+
+        public int CheapestBuildable()
+        {
+            return Kingdom.CheapestAffordableIndex(Coins, Shields, Album.Dust);
+        }
+
         public KingdomUpgradeResult TryUpgradeLandmark(int index)
         {
             var coins = Coins;
-            var result = Kingdom.TryUpgrade(index, ref coins, Config.incoming.repairCoins);
+            var result = Kingdom.TryUpgrade(index, ref coins, Shields, Album.Dust, Config.incoming.repairCoins);
             if (result.ok)
             {
                 Coins = coins;
+                Shields -= result.shields;
+                Album.SpendDust(result.dust);
                 SinkCoins += result.cost;
                 Revision++;
                 if (result.repaired)
