@@ -256,7 +256,8 @@
     "pairCoins": 6,
     "tripleCoins": 30,
     "fourCoins": 120,
-    "harmonyCoins": 40
+    "harmonyCoins": 40,
+    "stormEnergy": 20
   },
   "album": {
     "sets": 7,

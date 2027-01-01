@@ -188,8 +188,37 @@ namespace DominoRush.Core.Boot
             });
         }
 
+        // A prism, pyramid or anything between, with flat sides, in a unit cube. `top` is the upper width as a share of the lower.
+        public static Mesh Taper(int sides, float top)
+        {
+            return Cached("taper:" + sides + ":" + top, () =>
+            {
+                var b = new Builder();
+                var low = Vector3.down * 0.5f;
+                var high = Vector3.up * 0.5f;
+                for (var i = 0; i < sides; i++)
+                {
+                    var a = Mathf.PI * 2f * i / sides;
+                    var c = Mathf.PI * 2f * (i + 1) / sides;
+                    var p = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * 0.5f;
+                    var q = new Vector3(Mathf.Cos(c), 0f, Mathf.Sin(c)) * 0.5f;
+                    var n = (p + q).normalized + (Vector3.up * (1f - top) * 0.5f);
+                    b.Quad(b.Add(p + low, n, 0f, 0f), b.Add(q + low, n, 1f, 0f), b.Add((q * top) + high, n, 1f, 1f), b.Add((p * top) + high, n, 0f, 1f));
+                    b.Tri(b.Add(low, Vector3.down, 0.5f, 0.5f), b.Add(p + low, Vector3.down, 0f, 0f), b.Add(q + low, Vector3.down, 1f, 0f));
+                    if (top > 0f) b.Tri(b.Add(high, Vector3.up, 0.5f, 0.5f), b.Add((p * top) + high, Vector3.up, 0f, 0f), b.Add((q * top) + high, Vector3.up, 1f, 0f));
+                }
+
+                return b.Build("Taper");
+            });
+        }
+
         // One band of the rainbow: half an ellipse with a square section.
         public static Mesh Arch(float radius, float height, float thickness, float depth)
+        {
+            return Cached("arch:" + radius + ":" + height + ":" + thickness + ":" + depth, () => MakeArch(radius, height, thickness, depth));
+        }
+
+        private static Mesh MakeArch(float radius, float height, float thickness, float depth)
         {
             const int steps = 56;
             var b = new Builder();

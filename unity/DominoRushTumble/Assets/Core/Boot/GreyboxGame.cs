@@ -563,7 +563,7 @@ namespace DominoRush.Core.Boot
         private void ApplyAtmosphere(int world)
         {
             var top = new[] { new Color(0.13f, 0.44f, 0.94f), new Color(0.36f, 0.62f, 0.98f), new Color(0.06f, 0.04f, 0.18f), new Color(0.24f, 0.56f, 1f), new Color(0.3f, 0.66f, 0.86f), new Color(0.02f, 0.03f, 0.14f) };
-            var horizon = new[] { new Color(0.72f, 0.89f, 1f), new Color(1f, 0.78f, 0.88f), new Color(0.36f, 0.22f, 0.6f), new Color(0.9f, 0.96f, 1f), new Color(1f, 0.88f, 0.66f), new Color(0.3f, 0.2f, 0.5f) };
+            var horizon = new[] { new Color(0.55f, 0.84f, 1f), new Color(1f, 0.78f, 0.88f), new Color(0.36f, 0.22f, 0.6f), new Color(0.6f, 0.84f, 1f), new Color(0.7f, 0.9f, 1f), new Color(0.3f, 0.2f, 0.5f) };
             var light = new[] { new Color(1f, 0.95f, 0.78f), new Color(1f, 0.92f, 0.86f), new Color(0.74f, 0.72f, 1f), new Color(1f, 0.97f, 0.9f), new Color(1f, 0.9f, 0.72f), new Color(0.66f, 0.74f, 1f) };
             var strength = new[] { 1.05f, 1.0f, 1.05f, 1.1f, 1.05f, 1.0f };
             var sky = new[] { new Color(0.68f, 0.86f, 1f), new Color(0.86f, 0.84f, 1f), new Color(0.72f, 0.66f, 1f), new Color(0.74f, 0.88f, 1f), new Color(0.78f, 0.84f, 0.94f), new Color(0.62f, 0.66f, 1f) };

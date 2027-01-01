@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Globalization;
 using System.IO;
 using System.Text.Json;
@@ -699,6 +700,49 @@ internal static class Program
             var before = session.Coins;
             Check(session.ClaimCombo(four) == four.Coins() && session.Coins == before + four.Coins(), "combo pays");
             Check(session.ClaimCombo(four) == 0 && session.Reconcile() == 0, "combo pays once and coins reconcile");
+        });
+
+        Test("STORM-UNITY-01 good taps fill an element, a full one takes the next line, and the meter is saved", () =>
+        {
+            var config = LoadConfig(configPath);
+            var session = new PrototypeSession(config, 5u);
+            Func<bool, ElementCombo> push = tap =>
+            {
+                session.TopUpPushes(1);
+                session.Push(LaneIds.Fortune);
+                var c = session.DealCombo();
+                for (var b = 0; tap && b < ElementCombo.Beats; b++) c.Tap(ElementCombo.BeatAt(b));
+                session.ClaimCombo(c);
+                return c;
+            };
+            push(false);
+            Check(session.ElementEnergy.Sum() == 0, "missed beats add nothing");
+            var first = push(true);
+            Check(session.ElementEnergy.Sum() == 8 && !first.IsStorm, "four perfect taps add two each");
+            var pushes = 2;
+            while (session.StormElement < 0) { push(true); pushes++; }
+            Console.WriteLine("  first storm after " + pushes + " pushes");
+            var element = session.StormElement;
+            Check(session.ElementEnergy[element] == config.combo.stormEnergy, "a meter stops when it is full");
+
+            var loaded = new PrototypeSession(config, 5u);
+            loaded.RestoreState(session.CaptureState());
+            Check(loaded.ElementEnergy.SequenceEqual(session.ElementEnergy) && loaded.StormElement == element, "energy survives a save");
+
+            var skipped = push(false);
+            Check(skipped.IsStorm && session.StormElement == element, "a storm nobody tapped is not lost");
+            var storm = push(true);
+            Check(storm.IsStorm && Enumerable.Range(0, 4).All(b => storm.Element(b) == element), "the whole line is one element");
+            Check(storm.Coins() == (4 * config.combo.perfectCoins) + config.combo.fourCoins && session.ElementEnergy[element] == 0, "it pays four in a row and empties the meter");
+
+            var rules = config.combo;
+            Func<int[], bool> oneMore = elements =>
+            {
+                var c = new ElementCombo(rules, elements);
+                for (var b = 0; b < 3; b++) c.Tap(ElementCombo.BeatAt(b));
+                return c.OneMore;
+            };
+            Check(oneMore(new[] { 2, 2, 2, 2 }) && oneMore(new[] { 0, 1, 2, 3 }) && !oneMore(new[] { 2, 2, 2, 1 }) && !oneMore(new[] { 0, 1, 2, 2 }), "one more only when the last stone completes a set");
         });
 
         Test("REGEN-UNITY-01 push regeneration and daily gift use the injected clock", () =>

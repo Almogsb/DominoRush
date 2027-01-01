@@ -317,6 +317,20 @@ namespace DominoRush.Core.Boot
             if (cam != null) PopSign(element, cam.transform.position + (cam.transform.forward * 9f) + (cam.transform.up * 0.9f), perfect ? 1.35f : 1f, 0.6f); // under the verdict
         }
 
+        // One element takes the whole line.
+        public void ElementStorm(int element)
+        {
+            if (!initialized || AccessibilitySettings.ReducedMotion) return;
+            EnsureCamera();
+            if (cam == null) return;
+            var at = cam.transform.position + (cam.transform.forward * 9f) + (cam.transform.up * 1.2f);
+            var color = GreyboxWorldBuilder.ElementLight[element];
+            color.a = 1f;
+            PopSign(element, at, 2.6f, 0.9f);
+            SparkleBurst(at, color, 36, 5f);
+            Flash(color, 0.22f, 0.5f);
+        }
+
         // The signs that made the bonus, side by side in front of the player.
         public void Celebrate(ElementCombo combo, int run, int lastBeat)
         {

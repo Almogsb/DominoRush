@@ -22,7 +22,9 @@ namespace DominoRush.Core.Boot
             tourFolder = folder;
             Directory.CreateDirectory(folder);
             SetPersistenceEnabled(false);
-            Session = new PrototypeSession(Config, 7u);
+            var seed = 7u; // the photographed push deals all four elements, so its last beat shows ONE MORE
+            while (new System.Collections.Generic.HashSet<int>(ElementCombo.Deal(seed, 2)).Count < 4) seed++;
+            Session = new PrototypeSession(Config, seed);
             FtueStageKey = null;
             UpdateFtueStage();
             RefreshWorld();
@@ -38,7 +40,7 @@ namespace DominoRush.Core.Boot
             // A player some days in: every sheet has something ready, something done and something locked.
             Session.AddCoinsForTesting(4000, 0);
             Session.AddGems(140);
-            for (var i = 0; i < 60; i++) { Session.TopUpPushes(5); Session.Push(null); }
+            for (var i = 0; i < 60; i++) { Session.TopUpPushes(5); Session.Push(null); CatchAll(); }
             for (var i = 0; i < 6; i++) Session.TryUpgradeLandmark(i % 4);
             Session.MarkFtueFinished();
             Session.ClaimDailyQuest(0);
@@ -85,6 +87,7 @@ namespace DominoRush.Core.Boot
             {
                 Session.AddGems(300);
                 Session.PurchaseSku("golden-dominoes");
+                while (Session.StormElement < 0) { Session.TopUpPushes(5); Session.Push(null); CatchAll(); }
                 RefreshWorld();
                 yield return new WaitForSecondsRealtime(0.5f);
                 yield return Shot("golden-hidden");
@@ -144,6 +147,13 @@ namespace DominoRush.Core.Boot
             yield return Shot("build-lost");
             Debug.Log("GameLauncher: tour done, " + tourIndex + " shots");
             Application.Quit(0);
+        }
+
+        private void CatchAll()
+        {
+            var combo = Session.DealCombo();
+            for (var beat = 0; beat < ElementCombo.Beats; beat++) combo.Tap(ElementCombo.BeatAt(beat));
+            Session.ClaimCombo(combo);
         }
 
         private IEnumerator ComboPush(bool shots)
