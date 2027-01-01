@@ -112,7 +112,6 @@ public static class GameLauncher
         var sets = new[]
         {
             new[] { "Grass", "aerial_grass_rock", "0.12" },
-            new[] { "Marble", "marble_01", "0.86" },
             new[] { "Wood", "wood_table_001", "0.42" },
             new[] { "Sand", "coast_sand_rocks_02", "0.18" },
         };

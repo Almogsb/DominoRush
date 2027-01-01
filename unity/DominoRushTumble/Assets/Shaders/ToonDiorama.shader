@@ -20,6 +20,9 @@ Shader "DominoRush/ToonDiorama"
         [Enum(UnityEngine.Rendering.CullMode)] _Cull("Cull", Float) = 2
         _OutlineColor("Outline Color", Color) = (0.17, 0.09, 0.22, 1)
         _OutlineWidth("Outline Width (screen)", Range(0, 0.02)) = 0.0032
+        // Ground only: 0 none, 1 mottle, 2 sprinkles, 3 glowing veins, 4 paving, 5 brick studs, 6 fallen petals
+        _Pattern("Ground Pattern", Float) = 0
+        _PatternColor("Ground Pattern Color", Color) = (1, 1, 1, 1)
     }
 
     SubShader
@@ -79,6 +82,8 @@ Shader "DominoRush/ToonDiorama"
                 half _Cull;
                 half4 _OutlineColor;
                 half _OutlineWidth;
+                half4 _PatternColor;
+                half _Pattern;
             CBUFFER_END
 
             // Global look switch: 0 = banded toon, 1 = smooth physically-plausible shading (set by GreyboxGame).
@@ -119,14 +124,103 @@ Shader "DominoRush/ToonDiorama"
                 return output;
             }
 
+            float2 GroundHash(float2 p)
+            {
+                float3 q = frac(float3(p.xyx) * float3(0.1031, 0.1030, 0.0973));
+                q += dot(q, q.yzx + 33.33);
+                return frac((q.xx + q.yz) * q.zy);
+            }
+
+            float GroundNoise(float2 p)
+            {
+                float2 i = floor(p);
+                float2 f = frac(p);
+                f = f * f * (3.0 - 2.0 * f);
+                return lerp(lerp(GroundHash(i).x, GroundHash(i + float2(1, 0)).x, f.x), lerp(GroundHash(i + float2(0, 1)).x, GroundHash(i + float2(1, 1)).x, f.x), f.y);
+            }
+
+            // Drawn from the world position, so it is sharp at any resolution and needs no texture.
+            half3 GroundPattern(half3 base, float2 p, out half3 glow)
+            {
+                glow = 0;
+                float aa = max(length(fwidth(p)), 0.002);
+                half mottle = GroundNoise(p * 0.45) * 0.6 + GroundNoise(p * 1.7) * 0.4;
+                half3 c = base * lerp(0.84h, 1.1h, mottle);
+                if (_Pattern < 1.5) return c;
+
+                if (_Pattern < 2.5 || _Pattern > 5.5) // sprinkles, petals
+                {
+                    bool petals = _Pattern > 5.5;
+                    float size = petals ? 0.85 : 0.6;
+                    float2 cell = floor(p / size);
+                    float2 h = GroundHash(cell + 7.0);
+                    float2 q = (frac(p / size) - 0.5) * size + (h - 0.5) * size * 0.4;
+                    float angle = h.x * 6.283;
+                    q = float2(q.x * cos(angle) + q.y * sin(angle), q.y * cos(angle) - q.x * sin(angle));
+                    q.x -= clamp(q.x, -0.07, 0.07);
+                    float width = petals ? 0.055 : 0.032;
+                    half on = (1.0 - smoothstep(width - aa, width + aa, length(q))) * step(0.4, h.y);
+                    half3 hue = petals ? _PatternColor.rgb : 0.62 + 0.38 * cos(6.283 * (h.y * 3.0 + float3(0.0, 0.33, 0.67)));
+                    return lerp(c, hue, on * 0.9);
+                }
+
+                if (_Pattern < 3.5) // veins between the cells of the rock
+                {
+                    float2 i = floor(p * 0.55);
+                    float2 f = frac(p * 0.55);
+                    float near = 8.0;
+                    float next = 8.0;
+                    for (int y = -1; y <= 1; y++)
+                    {
+                        for (int x = -1; x <= 1; x++)
+                        {
+                            float2 o = float2(x, y);
+                            float2 d = o + GroundHash(i + o) - f;
+                            float m = dot(d, d);
+                            if (m < near) { next = near; near = m; }
+                            else next = min(next, m);
+                        }
+                    }
+
+                    float edge = sqrt(next) - sqrt(near);
+                    half patch = smoothstep(0.42, 0.7, GroundNoise(p * 0.3 + 9.0));
+                    half pulse = 0.75 + 0.25 * sin(_Time.y * 1.4 + p.x + p.y);
+                    c *= lerp(0.72h, 1.0h, smoothstep(0.0, 0.16, edge));
+                    glow = _PatternColor.rgb * (1.0 - smoothstep(0.015, 0.05 + aa, edge)) * patch * pulse * 0.8;
+                    return c;
+                }
+
+                if (_Pattern < 4.5) // paving with grass in the joints
+                {
+                    float2 q = p / float2(1.3, 1.0);
+                    q.x += 0.5 * fmod(abs(floor(q.y)), 2.0);
+                    float2 cell = floor(q);
+                    float2 d = abs(frac(q) - 0.5) * float2(1.3, 1.0) - float2(0.65, 0.5) + 0.12;
+                    float outside = length(max(d, 0.0)) - 0.085;
+                    half3 stone = c * (0.9 + 0.16 * GroundHash(cell).x);
+                    return lerp(stone, _PatternColor.rgb * (0.7 + 0.5 * mottle), smoothstep(-aa, aa, outside));
+                }
+
+                // studs of a building-brick plate, lit from the upper left
+                float2 q = frac(p / 0.7) - 0.5;
+                float r = length(q) * 0.7;
+                half stud = 1.0 - smoothstep(0.2 - aa, 0.2 + aa, r);
+                half rim = smoothstep(0.13, 0.2, r) * stud;
+                half side = dot(normalize(q + 0.0001), normalize(float2(-0.6, 0.8)));
+                half shade = (1.0 - smoothstep(0.2, 0.3, length(q * 0.7 - float2(0.05, -0.06)))) * (1.0 - stud);
+                return base * (1.0 + 0.05 * stud + rim * side * 0.28 - shade * 0.22);
+            }
+
             half4 ToonForwardFrag(Varyings input) : SV_Target
             {
                 UNITY_SETUP_INSTANCE_ID(input);
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
 
+                half3 glow = 0;
                 half4 tex = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv);
                 half3 albedo = tex.rgb * _BaseColor.rgb;
                 half alpha = tex.a * _BaseColor.a;
+                if (_Pattern > 0.5) albedo = GroundPattern(albedo, input.positionWS.xz, glow);
 
                 half3 normalWS = normalize(input.normalWS);
                 half3 viewDirWS = GetWorldSpaceNormalizeViewDir(input.positionWS);
@@ -165,6 +259,10 @@ Shader "DominoRush/ToonDiorama"
                 color += _SpecColor.rgb * mainLight.color * gloss;
 
                 color += _EmissionColor.rgb * _BaseColor.rgb * _EmissionStrength;
+                // Less sky light reaches the foot of a wall: everything sits on the ground instead of floating over it.
+                half foot = smoothstep(-0.1, 0.7, input.positionWS.y);
+                color *= lerp(1.0h, lerp(0.7h, 1.0h, foot), (1.0h - saturate(normalWS.y)) * realistic);
+                color += glow;
 
                 return half4(color, alpha);
             }
@@ -209,6 +307,8 @@ Shader "DominoRush/ToonDiorama"
                 half _Cull;
                 half4 _OutlineColor;
                 half _OutlineWidth;
+                half4 _PatternColor;
+                half _Pattern;
             CBUFFER_END
 
             float _DominoOutline;
@@ -294,6 +394,8 @@ Shader "DominoRush/ToonDiorama"
                 half _Cull;
                 half4 _OutlineColor;
                 half _OutlineWidth;
+                half4 _PatternColor;
+                half _Pattern;
             CBUFFER_END
 
             struct Attributes
@@ -376,6 +478,8 @@ Shader "DominoRush/ToonDiorama"
                 half _Cull;
                 half4 _OutlineColor;
                 half _OutlineWidth;
+                half4 _PatternColor;
+                half _Pattern;
             CBUFFER_END
 
             struct Attributes

@@ -191,8 +191,8 @@ namespace DominoRush.Core.Boot
             }
 
             var previousTarget = source.targetTexture;
-            var format = source.allowHDR ? RenderTextureFormat.DefaultHDR : RenderTextureFormat.ARGB32;
-            var rt = new RenderTexture(width, height, 24, format);
+            // sRGB like the screen: an HDR target holds linear values, which came out far too dark in the file.
+            var rt = new RenderTexture(width, height, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
             rt.antiAliasing = 1;
             rt.Create();
             source.targetTexture = rt;
@@ -233,12 +233,26 @@ namespace DominoRush.Core.Boot
                 switched.Add(canvas);
             }
 
+            // The canvases share the world's layer, and a second camera clears the picture. So the world is hidden and its
+            // finished picture hangs behind the menus.
+            var backdrop = new GameObject("ShotBackdrop", typeof(Canvas), typeof(UnityEngine.UI.RawImage));
+            var backdropCanvas = backdrop.GetComponent<Canvas>();
+            backdropCanvas.renderMode = RenderMode.ScreenSpaceCamera;
+            backdropCanvas.worldCamera = uiCam;
+            backdropCanvas.planeDistance = 2f;
+            backdropCanvas.sortingOrder = -1000;
+            uiCam.cullingMask |= 1;
+            backdrop.GetComponent<UnityEngine.UI.RawImage>().texture = rt;
+            var final = new RenderTexture(rt.descriptor);
+            uiCam.targetTexture = final;
+            if (World != null && World.root != null) World.root.gameObject.SetActive(false);
             Canvas.ForceUpdateCanvases();
-            yield return null;
             uiCam.Render();
+            if (World != null && World.root != null) World.root.gameObject.SetActive(true);
+            Destroy(backdrop);
 
             var previous = RenderTexture.active;
-            RenderTexture.active = rt;
+            RenderTexture.active = final;
             var texture = new Texture2D(width, height, TextureFormat.RGB24, false);
             texture.ReadPixels(new Rect(0, 0, width, height), 0, 0);
             texture.Apply();
@@ -261,6 +275,8 @@ namespace DominoRush.Core.Boot
             Destroy(uiCamGo);
             source.targetTexture = previousTarget;
             Destroy(texture);
+            final.Release();
+            Destroy(final);
             rt.Release();
             Destroy(rt);
         }
@@ -385,7 +401,7 @@ namespace DominoRush.Core.Boot
             {
                 var directory = Path.GetDirectoryName(shotPath);
                 if (!string.IsNullOrEmpty(directory) && !Directory.Exists(directory)) Directory.CreateDirectory(directory);
-                CaptureScreenshotViaReflection(shotPath);
+                CaptureScreenshotViaReflection(shotPath, shotScale);
                 yield return new WaitForSecondsRealtime(0.6f);
                 Debug.Log("GameLauncher: screenshot written " + shotPath);
             }
@@ -541,28 +557,26 @@ namespace DominoRush.Core.Boot
             SetupPostProcessing();
         }
 
-        private Material valleySky;
         private Material worldSky;
 
-        // Sky, sunlight and bounce light of each world. The valley keeps its photographed sky.
+        // Sky, sunlight and bounce light of each world.
         private void ApplyAtmosphere(int world)
         {
-            if (valleySky == null) valleySky = RenderSettings.skybox;
-            var top = new[] { Color.white, new Color(0.36f, 0.62f, 0.98f), new Color(0.06f, 0.04f, 0.18f), new Color(0.24f, 0.56f, 1f), new Color(0.3f, 0.66f, 0.86f), new Color(0.02f, 0.03f, 0.14f) };
-            var horizon = new[] { Color.white, new Color(1f, 0.78f, 0.88f), new Color(0.36f, 0.22f, 0.6f), new Color(0.9f, 0.96f, 1f), new Color(1f, 0.88f, 0.66f), new Color(0.3f, 0.2f, 0.5f) };
+            var top = new[] { new Color(0.13f, 0.44f, 0.94f), new Color(0.36f, 0.62f, 0.98f), new Color(0.06f, 0.04f, 0.18f), new Color(0.24f, 0.56f, 1f), new Color(0.3f, 0.66f, 0.86f), new Color(0.02f, 0.03f, 0.14f) };
+            var horizon = new[] { new Color(0.72f, 0.89f, 1f), new Color(1f, 0.78f, 0.88f), new Color(0.36f, 0.22f, 0.6f), new Color(0.9f, 0.96f, 1f), new Color(1f, 0.88f, 0.66f), new Color(0.3f, 0.2f, 0.5f) };
             var light = new[] { new Color(1f, 0.95f, 0.78f), new Color(1f, 0.92f, 0.86f), new Color(0.74f, 0.72f, 1f), new Color(1f, 0.97f, 0.9f), new Color(1f, 0.9f, 0.72f), new Color(0.66f, 0.74f, 1f) };
             var strength = new[] { 1.05f, 1.0f, 1.05f, 1.1f, 1.05f, 1.0f };
             var sky = new[] { new Color(0.68f, 0.86f, 1f), new Color(0.86f, 0.84f, 1f), new Color(0.72f, 0.66f, 1f), new Color(0.74f, 0.88f, 1f), new Color(0.78f, 0.84f, 0.94f), new Color(0.62f, 0.66f, 1f) };
             var bounce = new[] { new Color(0.6f, 0.56f, 0.42f), new Color(0.72f, 0.5f, 0.56f), new Color(0.46f, 0.38f, 0.66f), new Color(0.66f, 0.7f, 0.66f), new Color(0.62f, 0.52f, 0.4f), new Color(0.42f, 0.38f, 0.62f) };
             var night = world == 2 || world == 5;
 
-            if (world > 0 && worldSky == null)
+            if (worldSky == null)
             {
                 var shader = Shader.Find("DominoRush/SkyGradient");
                 if (shader != null) worldSky = new Material(shader);
             }
 
-            if (world > 0 && worldSky != null)
+            if (worldSky != null)
             {
                 worldSky.SetColor("_TopColor", top[world]);
                 worldSky.SetColor("_HorizonColor", horizon[world]);
@@ -576,7 +590,7 @@ namespace DominoRush.Core.Boot
                 worldSky.SetColor("_CloudColor", night ? top[world] : Color.white);
             }
 
-            RenderSettings.skybox = world > 0 && worldSky != null ? worldSky : valleySky;
+            if (worldSky != null) RenderSettings.skybox = worldSky; // the photographed sky stays for reflections
             RenderSettings.reflectionIntensity = night ? 0.35f : 1f;
             RenderSettings.ambientSkyColor = sky[world];
             RenderSettings.ambientEquatorColor = world == 0 ? new Color(0.86f, 0.9f, 0.72f) : Color.Lerp(sky[world], horizon[world], 0.5f);
@@ -623,9 +637,9 @@ namespace DominoRush.Core.Boot
             {
                 MainCamera.allowMSAA = false;
                 camData.antialiasing = AntialiasingMode.FastApproximateAntialiasing;
-                // A 1440-wide screen has 1.8 times the pixels of a 1080 one and looks the same in the hand.
+                // A 1440-wide screen has 1.8 times the pixels of a 1080 one: only strong phones draw them all. Menus are always full size.
                 var pipeline = UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
-                if (pipeline != null) pipeline.renderScale = Mathf.Min(1f, 1080f / Mathf.Min(Screen.width, Screen.height));
+                if (pipeline != null) pipeline.renderScale = Mathf.Min(1f, (SystemInfo.systemMemorySize >= 7000 ? 1440f : 1080f) / Mathf.Min(Screen.width, Screen.height));
             }
 
             // Realistic look: smooth shading, no ink outline. Set RealisticLook to false for the toon look.
@@ -647,7 +661,7 @@ namespace DominoRush.Core.Boot
             profile.name = "TumblePostFx";
 
             var tone = profile.Add<Tonemapping>(true);
-            tone.mode.Override(RealisticLook ? TonemappingMode.ACES : TonemappingMode.Neutral); // filmic response for the realistic look
+            tone.mode.Override(TonemappingMode.Neutral); // ACES turned white to grey and the candy colours to mud
 
             var bloom = profile.Add<Bloom>(true);
             bloom.threshold.Override(0.92f);
@@ -657,9 +671,9 @@ namespace DominoRush.Core.Boot
             bloom.active = !lowEndPhone; // bloom is the most expensive effect here; phones under 4 GB skip it
 
             var color = profile.Add<ColorAdjustments>(true);
-            color.postExposure.Override(RealisticLook ? 0.05f : 0f); // ACES darkens mid-tones
-            color.contrast.Override(10f);
-            color.saturation.Override(RealisticLook ? -4f : 5f);
+            color.postExposure.Override(0.32f); // whites stay white after the tonemapper
+            color.contrast.Override(8f);
+            color.saturation.Override(6f);
 
             var vignette = profile.Add<Vignette>(true);
             vignette.intensity.Override(0.22f);
@@ -1083,6 +1097,7 @@ namespace DominoRush.Core.Boot
         private void RefreshWorld()
         {
             if (World == null || Session == null) return;
+            if (worldSky == null) ApplyAtmosphere(World.themeWorldIndex);
             if (World.themeWorldIndex != Session.Kingdom.WorldIndex)
             {
                 GreyboxWorldBuilder.ApplyWorldTheme(World, Config, Session.Kingdom.WorldIndex);
