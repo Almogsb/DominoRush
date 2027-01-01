@@ -408,6 +408,14 @@ namespace DominoRush.Core.Boot
         public void FloatingText(string text, Vector3 position, Color color, float scale)
         {
             if (!initialized || font == null || string.IsNullOrEmpty(text)) return;
+            EnsureCamera();
+            if (cam != null)
+            {
+                // Words are wide: keep their middle away from the screen edges, or the first letters are cut off.
+                var view = cam.WorldToViewportPoint(position);
+                if (view.z > 0f) position = cam.ViewportToWorldPoint(new Vector3(Mathf.Clamp(view.x, 0.36f, 0.64f), view.y, view.z));
+            }
+
             var index = textCursor;
             textCursor++;
             if (textCursor >= TextPoolSize) textCursor = 0;
