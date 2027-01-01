@@ -25,9 +25,9 @@ A hit cannot be promised. This plan is built to find out early and cheaply wheth
 
 | # | Step | Days | Done when | Needs |
 |---|---|---|---|---|
-| 4 | **Make skill matter.** A perfect storm pays little today. Raise what good taps earn and give a real choice during the fall | 4 to 6 | At the same number of pushes an expert finishes 30% sooner than someone who never taps | Owner decision |
-| 5 | **Rewards that grow.** League, pass and quests pay more in later worlds | 2 to 3 | A new config passes the tests; no prize is worth less than one push | Owner decision |
-| 6 | **Better first session.** One prompt at a time, no quest badge before the third push, learn lanes and puzzles by doing | 3 to 4 | 8 of 10 new testers finish five pushes and one puzzle alone | New testers |
+| 4 | **A choice during the fall.** Good taps now matter (see Done); next, give the player a decision while the stones fall, and a use for spare coins | 4 to 6 | Testers can say what they decided in a push; no robot ends with more than ten buildings worth of coins | Owner decision |
+| 5 | **Check the new rewards on people.** Prizes of goals now grow with the worlds | 1 | Testers in world 3 and later still collect their quests | Testers |
+| 6 | **Finish the first session.** One message at a time is done; still to do: learn puzzles by playing one, and a stronger first wow moment | 2 to 3 | 8 of 10 new testers finish five pushes and one puzzle alone | New testers |
 | 7 | **Art.** In this order: living mascot, painted first building step, one hero landmark per world, richer payout | 15 to 25 | Strangers prefer our screenshots to those of two rivals | 3D artist and animator, UI artist |
 | 8 | **Puzzle curve.** One new visible idea per world, no sudden walls | 3 to 4 | The share of testers who win falls smoothly | Testers |
 
@@ -59,4 +59,6 @@ Only when the numbers are good: cloud save, real friends and raids (needs a serv
 
 ## Done
 
+- 2027-01-01: perfect taps finish the game about 40% sooner at the same number of pushes; prizes of goals grow with the
+  worlds; the first session shows one message at a time, without quest badges or text windows.
 - 2027-01-01: full game with six worlds, tours, 60 puzzles and automatic players; repository reduced to this game.

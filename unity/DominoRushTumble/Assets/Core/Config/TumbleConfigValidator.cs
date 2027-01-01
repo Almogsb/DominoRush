@@ -156,7 +156,7 @@ namespace DominoRush.Core.Config
                 if (raid.revengeHours < 1) errors.Add("raid.revengeHours must be positive");
             }
 
-            if (config.tour == null || config.tour.growthPercent < 0 || config.tour.coinBonusPercent < 0 || config.tour.worldBonusPercent < 0) errors.Add("tour needs a growth and a coin bonus");
+            if (config.tour == null || config.tour.growthPercent < 0 || config.tour.coinBonusPercent < 0 || config.tour.worldBonusPercent < 0 || config.tour.goalBonusPercent < 0) errors.Add("tour needs a growth and a coin bonus");
 
             var incoming = config.incoming;
             if (incoming == null || incoming.windowHours < 1 || incoming.maxPerReturn < 0 || incoming.startAfterPushes < 0) errors.Add("incoming needs a window, a limit per return and a start");

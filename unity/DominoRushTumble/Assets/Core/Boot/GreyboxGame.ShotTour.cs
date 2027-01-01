@@ -249,6 +249,10 @@ namespace DominoRush.Core.Boot
                 yield return Shot("push" + push + "-build");
             }
 
+            Press("Continue");
+            yield return new WaitForSecondsRealtime(1.5f);
+            yield return Shot("lanes");
+
             Debug.Log("GameLauncher: tour done, " + tourIndex + " shots");
             Application.Quit(0);
         }

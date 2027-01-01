@@ -90,11 +90,9 @@ namespace DominoRush.Core.UI
         private string dismissedTokenId; // "Later" hides this raid or wreck only, not the next one
         private bool inviteDismissed;
         private bool invitePreview; // screenshot tool only
-        private RectTransform ftueRoot;
         private RectTransform inviteRoot;
         private RectTransform targetRoot;
         private RectTransform dialogRoot;
-        private string lastFtueKey;
         private bool lastHighContrast;
         private int lastTextStep = -1;
         private float nextSlowRefresh;
@@ -899,7 +897,7 @@ namespace DominoRush.Core.UI
 
             // The board opens up one thing at a time: a tile appears when it first means something.
             var learned = session.FtueFinished;
-            ShowTile(RailQuests, learned || session.Upgrades > 0);
+            ShowTile(RailQuests, learned);
             ShowTile(RailAlbum, learned || session.Album.UniqueCards > 0);
             ShowTile(RailShop, session.FirstSocialWin && session.TotalPushes > 7);
             ShowTile(RailBuild, learned || session.BuildStarsTotal > 0);
@@ -956,7 +954,11 @@ namespace DominoRush.Core.UI
             var landmarkAffordable = session.Kingdom.CheapestAffordableIndex(session.Coins, session.Shields, session.Album.Dust) >= 0
                 || (session.Coins >= config.incoming.repairCoins && session.Kingdom.Landmarks.Exists(l => l.damaged));
 
-            var line = UiContent.RoccoLineForState(session.TotalPushes == 0, charged, landmarkAffordable, questsReady > 0 && session.Upgrades > 0, session.HasPendingToken);
+            var line = UiContent.RoccoLineForState(session.TotalPushes == 0, charged, landmarkAffordable, questsReady > 0 && session.FtueFinished, session.HasPendingToken);
+            if (game.ShowFtueOverlay && !landmarkAffordable) line = game.FtueStageBubble;
+            if (session.FtueFinished && session.TotalPushes < 8 && !landmarkAffordable && game.SelectedLane == LaneIds.Fortune) line = "New! Choose your push: coins, cards or shields.";
+            // The raid window explains itself.
+            if (hintRect.gameObject.activeSelf != (game.PromptKind == null)) hintRect.gameObject.SetActive(game.PromptKind == null);
             if (session.Pushes <= 0) line = "+1 push in " + ProfileService.FormatTimer(timer) + ", all full at " + FullAt(session, timer) + ". Puzzles need none!";
             if (session.StormElement >= 0 && session.Pushes > 0) line = session.StormSaved ? charged ? "Charged! Tap the four signs to add your storm." : "Storm saved. Tap the four signs to use it." : charged ? "Storm and charge together! Push now." : "Storm ready! Tap the four signs to save it for a charged push.";
             if (game.Director != null && game.Director.ActiveCombo != null) line = game.Director.WaitingForTap ? "Now! Tap the circle under the light." : "Tap as the light crosses each circle!";
@@ -1156,22 +1158,6 @@ namespace DominoRush.Core.UI
                 if (targetRoot != null && !stokePreview) ClosePrompt();
             }
 
-            // A tip never draws over a dialog.
-            var showFtue = game.ShowFtueOverlay && !game.Busy && game.PromptKind == null && openSheet == null && !game.ShowInviteTeaser && dialogRoot == null;
-            if (showFtue)
-            {
-                if (ftueRoot == null || lastFtueKey != game.FtueStageKey)
-                {
-                    lastFtueKey = game.FtueStageKey;
-                    BuildFtueTip();
-                }
-            }
-            else if (ftueRoot != null)
-            {
-                Drop(ref ftueRoot);
-                lastFtueKey = null;
-            }
-
             var showInvite = game.ShowInviteTeaser && !inviteDismissed && !game.Busy && openSheet == null && game.PromptKind == null;
             if (showInvite && inviteRoot == null) BuildInviteDialog();
             if (!showInvite && !invitePreview) Drop(ref inviteRoot);
@@ -1218,30 +1204,13 @@ namespace DominoRush.Core.UI
             dismissedTokenId = game.Session.PendingTokenId;
         }
 
-        private void BuildFtueTip()
-        {
-            Drop(ref ftueRoot);
-            var column = UiFactory.Dialog(modalLayer, "Tip", null, game.FtueStageTitle ?? "Tip", game.FtueStageBubble, out ftueRoot, 0f, 446f);
-            var rocco = UiFactory.RichIcon(column, "Rocco", "rocco", 150f);
-            rocco.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
-            UiFactory.Pin(rocco.rectTransform, 0f, 1f, 20f, 92f, 150f, 150f);
-            var row = UiFactory.MakeRow(column, "Buttons", UiFactory.Tall(108f), 20f);
-            UiFactory.ButtonQuiet(row, "Skip", "Skip tips", () =>
-            {
-                Click();
-                game.DismissFtueOverlay();
-                Drop(ref ftueRoot);
-            });
-            UiFactory.ButtonPrimary(row, "Ok", "Got it", () => { Click(); game.AcknowledgeFtueStage(); }, 34);
-        }
-
         private void BuildInviteDialog()
         {
             Drop(ref inviteRoot);
             var column = UiFactory.Dialog(modalLayer, "InviteDialog", "trophy", "You know the ropes!",
-                "Now you choose before each push:\nFortune for coins, Relics for cards, Guard for shields.\n\nRocco has a gift for you:", out inviteRoot);
+                "Rocco has a gift for you:", out inviteRoot);
             AddRewardTiles(column, 0, 0, 0, game.Config.pushes.ropesGift);
-            PanelButton(column, UiFactory.ButtonPrimary(column, "Continue", "Keep playing", () =>
+            PanelButton(column, UiFactory.ButtonPrimary(column, "Continue", "Collect", () =>
             {
                 Click();
                 inviteDismissed = true;

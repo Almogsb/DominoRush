@@ -471,7 +471,7 @@ namespace DominoRush.Core.UI
             {
                 var slot = slots[i];
                 var index = i;
-                RewardRow(content, MetricIcon(slot.metric), QuestTitle(slot.metric, slot.target), slot.coins, slot.cards, slot.shields, slot.pushes, slot.progress, slot.target, slot.claimed, () =>
+                RewardRow(content, MetricIcon(slot.metric), QuestTitle(slot.metric, slot.target), session.GoalCoins(slot.coins), slot.cards, slot.shields, slot.pushes, slot.progress, slot.target, slot.claimed, () =>
                 {
                     var claim = game.Session.ClaimDailyQuest(index);
                     if (game.AudioDirector != null) game.AudioDirector.PlayRedeem(claim.ok && claim.doubled);
@@ -484,7 +484,7 @@ namespace DominoRush.Core.UI
             if (weekly != null)
             {
                 Section(content, "This week");
-                RewardRow(content, MetricIcon(weekly.metric), QuestTitle(weekly.metric, weekly.target), weekly.coins, weekly.cards, weekly.shields, weekly.pushes, weekly.progress, weekly.target, weekly.claimed, () =>
+                RewardRow(content, MetricIcon(weekly.metric), QuestTitle(weekly.metric, weekly.target), session.GoalCoins(weekly.coins), weekly.cards, weekly.shields, weekly.pushes, weekly.progress, weekly.target, weekly.claimed, () =>
                 {
                     var claim = game.Session.ClaimWeeklyQuest();
                     if (game.AudioDirector != null) game.AudioDirector.PlayRedeem(claim.ok);
@@ -517,7 +517,7 @@ namespace DominoRush.Core.UI
                 var kind = day.gem > 0 ? "gem" : day.card > 0 ? "card" : day.shield > 0 ? "shield" : day.push > 0 ? "push" : "coin";
                 var art = UiFactory.RichIcon(tile.transform, "Icon", kind, 68f);
                 art.color = new Color(1f, 1f, 1f, past ? 0.35f : 1f);
-                var amount = UiFactory.Label(tile.transform, "Amount", past ? string.Empty : day.gem > 0 ? "+" + day.gem : day.coins > 0 ? UiText.FormatNumber(day.coins) : "+1", 27, isNext ? UiTheme.SelectedText : UiTheme.Text, TextAnchor.MiddleCenter, true);
+                var amount = UiFactory.Label(tile.transform, "Amount", past ? string.Empty : day.gem > 0 ? "+" + day.gem : day.coins > 0 ? UiText.FormatNumber(game.Session.GoalCoins(day.coins)) : "+1", 27, isNext ? UiTheme.SelectedText : UiTheme.Text, TextAnchor.MiddleCenter, true);
                 Place(amount.rectTransform, 0f, 0.28f, 6f, -6f, 6f, 0f);
                 UiFactory.Fit(amount);
                 if (past) UiFactory.Pin(UiFactory.Glyph(tile.transform, "check", AccessibilitySettings.HighContrast ? UiTheme.Accent : UiTheme.OnTint(UiTheme.Mint), 40f).rectTransform, 0.5f, 0f, 0f, 10f, 40f, 40f);
@@ -620,7 +620,7 @@ namespace DominoRush.Core.UI
                 {
                     var milestoneIndex = m;
                     var def = game.Config.events[eventIndex];
-                    RewardRow(content, m == slot.milestones.Length - 1 ? "chestbig" : "star", "Reach " + slot.milestones[m] + " points", def.milestoneCoins[m], def.milestoneCards[m], def.milestoneShields[m], 0, slot.points, slot.milestones[m], slot.claimed[m], () =>
+                    RewardRow(content, m == slot.milestones.Length - 1 ? "chestbig" : "star", "Reach " + slot.milestones[m] + " points", session.GoalCoins(def.milestoneCoins[m]), def.milestoneCards[m], def.milestoneShields[m], 0, slot.points, slot.milestones[m], slot.claimed[m], () =>
                     {
                         var claim = game.Session.ClaimEventMilestone(eventIndex, milestoneIndex);
                         if (game.AudioDirector != null) game.AudioDirector.PlayRedeem(claim.ok);
@@ -687,7 +687,7 @@ namespace DominoRush.Core.UI
                 UiFactory.Pin(node.rectTransform, 0f, 0.5f, 8f, 0f, 84f, 84f);
                 var number = UiFactory.Label(node.transform, "Number", tier.ToString(CultureInfo.InvariantCulture), 32, reached ? UiTheme.SelectedText : UiTheme.Muted, TextAnchor.MiddleCenter, true);
                 UiFactory.Stretch(number.rectTransform);
-                PassCell(row, tier, pass.FreeCoins(tier), pass.FreeGems(tier), reached, pass.IsFreeClaimed(tier));
+                PassCell(row, tier, session.GoalCoins(pass.FreeCoins(tier)), pass.FreeGems(tier), reached, pass.IsFreeClaimed(tier));
                 if (tier == Mathf.Max(1, pass.Tier) && pass.Tier > 3 && ready < 2) scrollTarget = row;
             }
         }
@@ -898,13 +898,13 @@ namespace DominoRush.Core.UI
             var config = game.Config.league;
             var rank = league.Rank;
             Hero(content, "league", "You are number " + rank, league.Crowns + " crowns this week, " + config.size + " players");
-            if (league.RewardReady) RowButton(Row(content, "coin", UiTheme.Gold, "Last week: rank " + league.PendingRank, UiText.FormatNumber(config.tierCoins[league.TierIndex(league.PendingRank)]) + " coins", 270f), "Claim", true, () => SheetAction(() =>
+            if (league.RewardReady) RowButton(Row(content, "coin", UiTheme.Gold, "Last week: rank " + league.PendingRank, UiText.FormatNumber(session.GoalCoins(config.tierCoins[league.TierIndex(league.PendingRank)])) + " coins", 270f), "Claim", true, () => SheetAction(() =>
             {
                 var result = game.Session.ClaimLeagueReward();
                 if (game.AudioDirector != null) game.AudioDirector.PlayRedeem(result.ok);
                 ShowBanner(result.ok ? "League reward: +" + UiText.FormatNumber(result.coins) + " coins" : "Nothing to claim yet.");
             }));
-            Row(content, "events", UiTheme.Violet, "Week ends in " + FormatSeconds((int)(league.WeekEndsUtc(session.Clock()) - session.Clock()).TotalSeconds), UiText.FormatNumber(config.tierCoins[league.TierIndex(rank)]) + " coins at your rank");
+            Row(content, "events", UiTheme.Violet, "Week ends in " + FormatSeconds((int)(league.WeekEndsUtc(session.Clock()) - session.Clock()).TotalSeconds), UiText.FormatNumber(session.GoalCoins(config.tierCoins[league.TierIndex(rank)])) + " coins at your rank");
 
             Section(content, "Prizes");
             var prizes = TileRow(content, 164f);
@@ -918,7 +918,7 @@ namespace DominoRush.Core.UI
                 UiFactory.Fit(name);
                 var coin = UiFactory.RichIcon(tile.transform, "Coin", "coin", 58f);
                 coin.rectTransform.anchoredPosition = new Vector2(0f, 6f);
-                var amount = UiFactory.Label(tile.transform, "Amount", UiText.FormatNumber(config.tierCoins[i]), 30, mine ? UiTheme.SelectedText : UiTheme.Text, TextAnchor.MiddleCenter, true);
+                var amount = UiFactory.Label(tile.transform, "Amount", UiText.FormatNumber(session.GoalCoins(config.tierCoins[i])), 30, mine ? UiTheme.SelectedText : UiTheme.Text, TextAnchor.MiddleCenter, true);
                 Place(amount.rectTransform, 0f, 0.32f, 8f, -8f, 6f, 0f);
                 UiFactory.Fit(amount);
             }

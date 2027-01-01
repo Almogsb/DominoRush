@@ -8,7 +8,7 @@ powershell -ExecutionPolicy Bypass -File scripts\verify.ps1 -EditorTests
 
 | Part | Checks | Count |
 |---|---|---|
-| Core tests | Rules, economy, saves, puzzles, without Unity | 42 |
+| Core tests | Rules, economy, saves, puzzles, without Unity | 43 |
 | Compile check | Unity code against the installed editor | - |
 | EditMode | Config and rules inside Unity | 10 |
 | PlayMode | First session, restart, world change, a puzzle | 4 |
@@ -17,7 +17,7 @@ Close the project in Unity first: two editors cannot open it at once. GitHub run
 
 ## Robot players
 
-Rules, 90 days, seven kinds of players, and every puzzle board (about half a minute):
+Rules, 90 days, nine kinds of players, and every puzzle board (about half a minute):
 
 ```powershell
 cd unity\tests\DominoRushTumble.CoreTests

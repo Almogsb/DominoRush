@@ -7,7 +7,7 @@ For the developer who takes over Tumble Kingdoms. Written 2027-01-01.
 1. Install **Unity 6000.3.31f1** (Unity Hub, with Android Build Support) and the **.NET SDK 10.0.403**.
 2. Open `unity/DominoRushTumble`, open the scene `TumbleKingdoms` and press Play. The scene is nearly empty: the game
    builds its world and screens in code at start.
-3. Run `powershell -ExecutionPolicy Bypass -File scripts\verify.ps1 -EditorTests`. Expected: 42 core, 10 EditMode and
+3. Run `powershell -ExecutionPolicy Bypass -File scripts\verify.ps1 -EditorTests`. Expected: 43 core, 10 EditMode and
    4 PlayMode tests pass. On a fresh copy open the project in Unity once first, because the compile check uses
    files that Unity generates.
 4. Play the first ten minutes yourself, then read [GAME_RULES.md](GAME_RULES.md) and [ARCHITECTURE.md](ARCHITECTURE.md).
@@ -41,7 +41,8 @@ Software critics, not people, gave these scores on 2027-01-01, measured against 
 | First ten minutes | 5.5 / 10 | Several prompts compete; ends in a text window |
 | Rules and bugs | 7 / 10 | Careful, but no phone evidence |
 
-The four bugs of that review are fixed. The roadmap handles the rest in order of value.
+Since then the four bugs were fixed, good taps were made worth more, and the first session was simplified. Nobody has
+scored the game again. The roadmap handles the rest in order of value.
 
 ## Decisions the owner already made
 
