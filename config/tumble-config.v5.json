@@ -104,20 +104,20 @@
   },
   "rewards": {
     "coinsSmall": {
-      "min": 62,
-      "max": 105
+      "min": 56,
+      "max": 95
     },
     "coinsMedium": {
-      "min": 160,
-      "max": 265
+      "min": 145,
+      "max": 240
     },
     "coinsLarge": {
-      "min": 460,
-      "max": 730
+      "min": 415,
+      "max": 660
     },
     "jackpot": {
-      "min": 1850,
-      "max": 3300
+      "min": 1670,
+      "max": 2980
     },
     "shieldOverflowCoins": 100,
     "pocketCoins": {
@@ -268,12 +268,12 @@
     "tripleCoins": 15,
     "fourCoins": 60,
     "harmonyCoins": 20,
-    "goodPercent": 3,
-    "perfectPercent": 5,
-    "pairPercent": 5,
-    "triplePercent": 20,
-    "fourPercent": 60,
-    "harmonyPercent": 40,
+    "goodPercent": 6,
+    "perfectPercent": 15,
+    "pairPercent": 10,
+    "triplePercent": 30,
+    "fourPercent": 80,
+    "harmonyPercent": 60,
     "stormEnergy": 20,
     "laneGift": 1
   },
@@ -286,7 +286,8 @@
   "tour": {
     "growthPercent": 12,
     "coinBonusPercent": 20,
-    "worldBonusPercent": 20
+    "worldBonusPercent": 20,
+    "goalBonusPercent": 60
   },
   "album": {
     "sets": 7,

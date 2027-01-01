@@ -281,6 +281,7 @@ namespace DominoRush.Core.Config
         public int growthPercent;
         public int coinBonusPercent;
         public int worldBonusPercent; // pushes and raids pay more in every later world
+        public int goalBonusPercent; // the same for quests, streaks, events, the pass and the league
     }
 
     [Serializable]

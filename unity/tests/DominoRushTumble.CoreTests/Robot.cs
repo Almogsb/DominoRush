@@ -34,6 +34,8 @@ internal static class Robot
             new Persona { Name = "never taps", Hours = new[] { 8, 20 }, Puzzles = 0, Lane = LaneIds.Fortune },
             new Persona { Name = "casual", Hours = new[] { 8, 20 }, Hit = 0.6, Perfect = 0.3, Puzzles = 1, PuzzleStars = 1 },
             new Persona { Name = "regular", Hours = new[] { 8, 13, 18, 22 }, Hit = 0.85, Perfect = 0.5, Puzzles = 2, PuzzleStars = 2 },
+            new Persona { Name = "same pushes, never taps", Hours = new[] { 8, 13, 18, 22 } },
+            new Persona { Name = "same pushes, perfect taps", Hours = new[] { 8, 13, 18, 22 }, Hit = 1, Perfect = 1 },
             new Persona { Name = "expert", Hours = morningToNight, Hit = 1, Perfect = 1, Puzzles = 60, PuzzleStars = 3 },
             new Persona { Name = "expert, Fortune", Hours = morningToNight, Hit = 1, Perfect = 1, Puzzles = 60, PuzzleStars = 3, Lane = LaneIds.Fortune },
             new Persona { Name = "expert, Relics", Hours = morningToNight, Hit = 1, Perfect = 1, Puzzles = 60, PuzzleStars = 3, Lane = LaneIds.Relics },
