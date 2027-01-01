@@ -623,6 +623,9 @@ namespace DominoRush.Core.Boot
             {
                 MainCamera.allowMSAA = false;
                 camData.antialiasing = AntialiasingMode.FastApproximateAntialiasing;
+                // A 1440-wide screen has 1.8 times the pixels of a 1080 one and looks the same in the hand.
+                var pipeline = UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
+                if (pipeline != null) pipeline.renderScale = Mathf.Min(1f, 1080f / Mathf.Min(Screen.width, Screen.height));
             }
 
             // Realistic look: smooth shading, no ink outline. Set RealisticLook to false for the toon look.
@@ -730,7 +733,7 @@ namespace DominoRush.Core.Boot
             RefreshWorld();
             SaveNow();
             UpdateFtueStage();
-            if (Ftue.IsCoreLoopComplete && !ShowInviteTeaser && !Session.FtueFinished)
+            if (Session.FtueProgress() >= 5 && !ShowInviteTeaser && !Session.FtueFinished)
             {
                 ShowInviteTeaser = true;
             }
@@ -750,7 +753,12 @@ namespace DominoRush.Core.Boot
             }
 
             Ftue.Mark("first_upgrade", Time.time);
-            if (Rig != null) Rig.SetShot(CameraShot.Upgrade);
+            if (Rig != null && World != null && result.landmarkIndex >= 0 && result.landmarkIndex < World.landmarks.Count)
+            {
+                Rig.LookAtLandmark(World.landmarks[result.landmarkIndex].root.transform.position);
+                Rig.SetShot(CameraShot.Upgrade);
+            }
+
             var upgradeVfx = Director != null ? Director.GetComponent<VfxDirector>() : null;
             if (upgradeVfx != null && World != null && result.landmarkIndex >= 0 && result.landmarkIndex < World.landmarks.Count)
             {
@@ -871,7 +879,7 @@ namespace DominoRush.Core.Boot
                 AudioDirector.PlayRaid();
                 AudioDirector.PlayCoin();
                 AudioDirector.Haptic(HapticStrength.Medium);
-                SetBanner((stokeBonusBp >= 0 ? DominoRush.Features.Raid.StokeMath.Grade(stokeBonusBp) + " timing! " : "Raid won! ") + "+" + launch.stolen + " coins"
+                SetBanner((stokeBonusBp >= 0 ? (stokeBonusBp == 0 ? "Off the mark! " : DominoRush.Features.Raid.StokeMath.Grade(stokeBonusBp) + "! ") : "Raid won! ") + "+" + launch.stolen + " coins"
                     + (launch.revenge ? ", with revenge bonus" : launch.shieldBroken ? ". Their shield took half" : string.Empty));
             }
             else if (Session.PendingTokenKind == "wreck")
@@ -1052,8 +1060,15 @@ namespace DominoRush.Core.Boot
                 return;
             }
 
-            var stageIndex = Mathf.Clamp(progress, 0, Config.ftue.stages.Length - 1);
-            if (Session.HasPendingToken && progress == 2) stageIndex = 2;
+            // A tip explains what the player has just seen, never what may come later. The raid explains itself in its own
+            // window, and the shield in the closing dialog, so two tips are left: the first coins and the first relic.
+            if (progress != 1 && progress != 4)
+            {
+                ShowFtueOverlay = false;
+                return;
+            }
+
+            var stageIndex = Mathf.Min(progress == 1 ? 1 : 3, Config.ftue.stages.Length - 1);
             var stage = Config.ftue.stages[stageIndex];
             if (stage == null) return;
             if (FtueStageKey != stage.key)
@@ -1061,7 +1076,7 @@ namespace DominoRush.Core.Boot
                 FtueStageKey = stage.key;
                 FtueStageTitle = stage.title;
                 FtueStageBubble = stage.bubble;
-                if (progress > 0 && stage.key != ftueAcknowledgedStage) ShowFtueOverlay = true;
+                if (stage.key != ftueAcknowledgedStage) ShowFtueOverlay = true;
             }
         }
 

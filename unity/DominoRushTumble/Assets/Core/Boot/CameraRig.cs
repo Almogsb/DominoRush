@@ -137,13 +137,21 @@ namespace DominoRush.Core.Boot
             shakeTime = duration;
         }
 
+        private Vector3 landmark;
+
+        // The building the Upgrade shot shows.
+        public void LookAtLandmark(Vector3 worldPosition)
+        {
+            landmark = worldPosition;
+        }
+
         private Vector3 ShotPosition()
         {
             switch (shot)
             {
                 case CameraShot.BigMoment: return focusPosition + new Vector3(0f, 1.0f, 1.3f);
                 case CameraShot.Raid: return focusPosition + new Vector3(4.4f, 1.5f, 1.0f);
-                case CameraShot.Upgrade: return focusPosition + new Vector3(-3.6f, 2.0f, -0.8f);
+                case CameraShot.Upgrade: return landmark + new Vector3(-0.25f * landmark.x, 8.2f, -7.2f);
                 case CameraShot.WorldComplete: return homePosition + new Vector3(0f, 2.4f, -2.0f);
                 case CameraShot.PushIn: return focusPosition;
                 default: return homePosition;
@@ -155,7 +163,7 @@ namespace DominoRush.Core.Boot
             switch (shot)
             {
                 case CameraShot.Raid: return Quaternion.LookRotation(focusLookPoint + new Vector3(2.4f, 0.2f, 0f) - positionNow);
-                case CameraShot.Upgrade: return Quaternion.LookRotation(focusLookPoint + new Vector3(-1.4f, 0.2f, 0f) - positionNow);
+                case CameraShot.Upgrade: return Quaternion.LookRotation(landmark + new Vector3(0f, -0.6f, 0f) - positionNow); // a little low: the bottom panel covers the lower third
                 case CameraShot.WorldComplete: return Quaternion.LookRotation(homeLookPoint + new Vector3(0f, 0.5f, 0f) - positionNow);
                 case CameraShot.BigMoment:
                 case CameraShot.PushIn: return Quaternion.LookRotation(focusLookPoint - positionNow);

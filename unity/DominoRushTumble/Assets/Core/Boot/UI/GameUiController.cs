@@ -1241,7 +1241,7 @@ namespace DominoRush.Core.UI
         {
             Drop(ref targetRoot);
             var raid = game.PromptKind == "raid";
-            var column = UiFactory.Dialog(sheetLayer, "TargetPrompt", null, raid ? "Who do you raid?" : "Whose landmark falls?", "If you push without choosing, the best pick is used.", out targetRoot, 0f, 446f);
+            var column = UiFactory.Dialog(sheetLayer, "TargetPrompt", null, raid ? "Who do you raid?" : "Whose landmark falls?", raid ? "Richer vaults are harder to hit." : "Breaking a shield pays too.", out targetRoot, 0f, 446f);
             foreach (var target in game.Session.RaidTargets())
             {
                 var id = target.id;

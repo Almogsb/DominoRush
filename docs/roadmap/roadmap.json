@@ -1,6 +1,6 @@
 ﻿{
     "schemaVersion":  1,
-    "updatedAt":  "2027-01-01T11:00:00+09:00",
+    "updatedAt":  "2027-01-01T15:00:00+09:00",
     "product":  "Domino Rush 2.0 - Tumble Kingdoms (Unity 6 client + .NET server)",
     "currentPhase":  "phase-0",
     "phaseWeights":  {
@@ -1404,6 +1404,11 @@
                      }
                  ],
     "log":  [
+                {
+                    "at":  "2027-01-01T15:00:00+09:00",
+                    "title":  "Unity release 1: first minutes, puzzle score and drawing cost",
+                    "detail":  "First five pushes filmed and corrected: each tip now follows what it explains, the closing dialog waits for the shield, the camera shows the building that was upgraded. The live puzzle score counts gem, gem-spot and Heavy bonuses (60 levels tested). Claim all for awards and pass, league rows show crowns, steppers and landmark tags reach 48 dp. With phone settings a world draws 818 to 913 calls and at most 361k triangles; 3D resolution is capped at 1080 wide on phones. Not run on a phone: the owner chose to make the APK later."
+                },
                 {
                     "at":  "2027-01-01T11:00:00+09:00",
                     "title":  "Unity release 1: real core loop and six distinct worlds",

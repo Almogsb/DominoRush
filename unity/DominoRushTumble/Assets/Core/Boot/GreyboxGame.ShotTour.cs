@@ -26,6 +26,7 @@ namespace DominoRush.Core.Boot
             UpdateFtueStage();
             RefreshWorld();
             yield return new WaitForSecondsRealtime(2.5f);
+            if (shotPart == 3) { yield return FirstMinutes(); yield break; }
             yield return Shot("home-first");
             yield return LogRenderCost("home-first");
             RequestPush();
@@ -128,6 +129,38 @@ namespace DominoRush.Core.Boot
             while (BuildMode.Busy && wait > 0f) { wait -= Time.unscaledDeltaTime; yield return null; }
             yield return new WaitForSecondsRealtime(1.2f);
             yield return Shot("build-lost");
+            Debug.Log("GameLauncher: tour done, " + tourIndex + " shots");
+            Application.Quit(0);
+        }
+
+        // -shotPart 3: the first five pushes as a new player meets them, pressing only what the screen offers.
+        private IEnumerator FirstMinutes()
+        {
+            for (var push = 1; push <= 5; push++)
+            {
+                var started = Time.unscaledTime;
+                Press("PushButton");
+                while (Busy) yield return null;
+                Debug.Log("PACE push " + push + ": " + (Time.unscaledTime - started).ToString("0.0") + " s, outcome " + Session.LastResult.outcome + ", coins " + Session.Coins);
+                yield return new WaitForSecondsRealtime(1f);
+                yield return Shot("push" + push + "-after");
+                if (Session.HasPendingToken)
+                {
+                    Press("Target");
+                    yield return new WaitForSecondsRealtime(0.8f);
+                    yield return Shot("push" + push + "-strike");
+                    Press("Strike");
+                    yield return new WaitForSecondsRealtime(1.2f);
+                    yield return Shot("push" + push + "-raided");
+                }
+
+                Press("Ok");
+                yield return new WaitForSecondsRealtime(0.5f);
+                for (var i = 0; i < 6; i++) Press("Landmark" + i);
+                yield return new WaitForSecondsRealtime(1.6f);
+                yield return Shot("push" + push + "-build");
+            }
+
             Debug.Log("GameLauncher: tour done, " + tourIndex + " shots");
             Application.Quit(0);
         }

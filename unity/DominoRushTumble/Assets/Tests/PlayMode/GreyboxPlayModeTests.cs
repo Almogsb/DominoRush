@@ -72,13 +72,17 @@ namespace DominoRush.Tests.PlayMode
                     Assert.AreEqual(expectedPushes, game.Session.Pushes, "pushes after push " + (i + 1));
                     Assert.AreEqual(i + 1, game.Session.Charge, "charge after push " + (i + 1));
 
+                    Assert.AreEqual(i == 4, game.ShowInviteTeaser, "the closing dialog waits for the fifth push, not push " + (i + 1));
+                    if (i == 3) Assert.IsTrue(game.ShowFtueOverlay && game.FtueStageKey == "first_relic", "the relic tip follows the first relic");
                     if (i == 0)
                     {
+                        Assert.IsTrue(game.ShowFtueOverlay && game.FtueStageKey == "first_upgrade", "the build tip follows the first coins");
                         var index = game.Session.Kingdom.CheapestAffordableIndex(game.Session.Coins);
                         Assert.GreaterOrEqual(index, 0, "expected an affordable landmark after the first push");
                         game.RequestUpgradeLandmark(index);
                         yield return null;
                         Assert.AreEqual(1, game.Session.Upgrades, "landmark upgrade count");
+                        Assert.IsFalse(game.ShowFtueOverlay, "no tip about a raid before there is one");
                         Assert.IsTrue(game.Ftue.Has("first_upgrade"), "first_upgrade timing recorded");
                         if (game.Session.Level > 1) expectedPushes += game.Config.levels.levelUpPushes;
                     }

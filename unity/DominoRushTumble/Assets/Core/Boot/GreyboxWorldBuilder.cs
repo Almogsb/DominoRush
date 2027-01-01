@@ -942,7 +942,7 @@ namespace DominoRush.Core.Boot
         {
             var root = new GameObject("Rocco").transform;
             root.SetParent(parent, false);
-            root.position = new Vector3(-2.75f, 0f, -1.2f);
+            root.position = new Vector3(-2.7f, 0f, -2.5f); // in front of the farm plot, not on it
             root.localScale = Vector3.one * 1.34f;
             world.rocco = root;
             var model = new GameObject("Model").transform;
