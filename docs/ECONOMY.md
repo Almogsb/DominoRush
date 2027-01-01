@@ -7,10 +7,10 @@ Active file: `config/tumble-config.v5.json` (`g0-tumble-v5`). Earlier versions a
 | Check | Target | Measured 2027-01-01 |
 |---|---|---|
 | World 1 finished, median | about day 4 | day 4.0 |
-| Coins from pushes | 60 to 75% | 72.3% |
-| Coins from raids | 8 to 22% | 13.6% |
-| Coins from quests and events | 10% or more | 11.8% |
-| Coins from gifts | small | 2.2% |
+| Coins from pushes | 60 to 75% | 70.0% |
+| Coins from raids | 8 to 22% | 13.5% |
+| Coins from quests and events | 10% or more | 13.5% |
+| Coins from gifts | small | 3.0% |
 | Pushes without something useful | at most 2 in a row | 2 |
 
 The core test `ECONOMY-UNITY-01` plays 300 players for 14 days and fails outside its limits.
@@ -19,21 +19,27 @@ The core test `ECONOMY-UNITY-01` plays 300 players for 14 days and fails outside
 
 | Player | Day each world was finished (1 to 6) | Worlds built by day 90 | Coins left |
 |---|---|---|---|
-| Never taps, Fortune only | 4, 9, 18, 35, 58, 86 | 5.9 | 247,000 |
-| Casual | 3, 8, 16, 30, 49, 73 | 6.0 | 44,000 |
-| Regular | 2, 5, 10, 18, 30, 45 | 8.0 | 61,000 |
-| Expert, the lane the next building needs | 2, 4, 9, 16, 26, 39 | 9.0 | 53,000 |
-| Expert, Fortune only | 2, 5, 12, 23, 39, 58 | 7.0 | 2,797,000 |
-| Expert, Relics only | 2, 7, 13, 23, 36, 55 | 7.0 | 50,000 |
-| Expert, Guard only | 2, 6, 17, 35, 58, 87 | 5.9 | 1,295,000 |
+| Never taps, Fortune only | 4, 10, 18, 35, 59, 87 | 5.8 | 450,000 |
+| Casual | 3, 8, 16, 28, 46, 68 | 6.6 | 41,000 |
+| Regular | 2, 5, 9, 17, 27, 40 | 9.0 | 46,000 |
+| Regular hours, never taps | 3, 7, 13, 23, 37, 54 | 7.4 | 49,000 |
+| Regular hours, perfect taps | 2, 4, 8, 13, 22, 32 | 10.0 | 65,000 |
+| Expert, the lane the next building needs | 2, 4, 7, 13, 22, 33 | 10.0 | 64,000 |
+| Expert, Fortune only | 2, 4, 12, 23, 40, 58 | 7.0 | 4,813,000 |
+| Expert, Relics only | 2, 5, 11, 18, 29, 44 | 8.0 | 79,000 |
+| Expert, Guard only | 2, 5, 17, 35, 58, 87 | 5.9 | 2,506,000 |
 
-Reading it: changing lanes wins clearly over staying in one. The regular and expert players also push more often
-(62 against 40 a day), so the table does not prove how much skill alone is worth. That is roadmap step 4.
+Reading it:
+
+- **Skill:** the two "regular hours" rows push equally often (62 a day) and choose lanes the same way. Perfect taps finish
+  world 6 on day 32 instead of day 54, about 40% sooner.
+- **Choice:** changing lanes wins clearly over staying in one.
 
 ## Known weak points
 
-- First place in the league pays 1,000 coins, about one average push. Pass tiers pay 60 to 205.
-- World 6 steps cost up to about 109,000 coins, so small rewards mean nothing there.
+- Someone who stays in Fortune or Guard collects millions of coins that nothing can use, because the buildings wait for
+  dust or shields.
+- Prices grow about twelvefold by world 6, coins from goals fourfold and coins from pushes twofold.
 - Robots play every day; real casual players will not.
 
 ## Change a number

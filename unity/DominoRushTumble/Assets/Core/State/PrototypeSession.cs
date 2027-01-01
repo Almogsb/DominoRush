@@ -750,9 +750,9 @@ namespace DominoRush.Core.State
 
         private void PayLate()
         {
-            foreach (var quest in Quests.Unpaid) PayLate(quest.coins, quest.cards, quest.shields, quest.gems);
-            foreach (var prize in Events.Unpaid) PayLate(prize.coins, prize.cards, prize.shields, 0);
-            if (League.Unpaid > 0) PayLate(League.Unpaid, 0, 0, 0);
+            foreach (var quest in Quests.Unpaid) PayLate(GoalCoins(quest.coins), quest.cards, quest.shields, quest.gems);
+            foreach (var prize in Events.Unpaid) PayLate(GoalCoins(prize.coins), prize.cards, prize.shields, 0);
+            if (League.Unpaid > 0) PayLate(GoalCoins(League.Unpaid), 0, 0, 0);
             Quests.Unpaid.Clear();
             Events.Unpaid.Clear();
             League.Unpaid = 0;
@@ -842,6 +842,7 @@ namespace DominoRush.Core.State
         {
             var claim = Quests.ClaimDaily(slot, Clock());
             if (!claim.ok) return claim;
+            claim.coins = GoalCoins(claim.coins);
             ApplyRewards(ref claim.coins, claim.cards, ref claim.shields, claim.pushes, Faucet.QuestsEvents, claim.gems);
             QuestsClaimed++;
             Pass.AddXp(10);
@@ -853,6 +854,7 @@ namespace DominoRush.Core.State
         {
             var claim = Quests.ClaimWeekly(Clock());
             if (!claim.ok) return claim;
+            claim.coins = GoalCoins(claim.coins);
             ApplyRewards(ref claim.coins, claim.cards, ref claim.shields, claim.pushes, Faucet.QuestsEvents, claim.gems);
             QuestsClaimed++;
             Pass.AddXp(25);
@@ -864,6 +866,7 @@ namespace DominoRush.Core.State
         {
             var claim = Streak.TryClaim(Clock());
             if (!claim.ok) return claim;
+            claim.coins = GoalCoins(claim.coins);
             ApplyRewards(ref claim.coins, claim.card, ref claim.shield, claim.push, Faucet.GiftsAds, claim.gems);
             StreakClaims++;
             Revision++;
@@ -875,6 +878,7 @@ namespace DominoRush.Core.State
             var now = Clock();
             var claim = Events.Claim(eventIndex, milestoneIndex, now);
             if (!claim.ok) return claim;
+            claim.coins = GoalCoins(claim.coins);
             ApplyRewards(ref claim.coins, claim.cards, ref claim.shields, 0, Faucet.QuestsEvents);
             EventMilestonesClaimed++;
             League.AddCrowns(Config.league.milestoneCrowns, now);
@@ -887,6 +891,7 @@ namespace DominoRush.Core.State
         {
             var claim = Pass.Claim(tier, premium);
             if (!claim.ok) return claim;
+            claim.coins = GoalCoins(claim.coins);
             var none = 0;
             ApplyRewards(ref claim.coins, claim.cards, ref none, 0, Faucet.QuestsEvents, claim.gems);
             PassTiersClaimed++;
@@ -898,6 +903,7 @@ namespace DominoRush.Core.State
         {
             var claim = League.Claim(Clock());
             if (!claim.ok) return claim;
+            claim.coins = GoalCoins(claim.coins);
             AddCoins(claim.coins, Faucet.QuestsEvents);
             Revision++;
             return claim;
@@ -1455,7 +1461,15 @@ namespace DominoRush.Core.State
         }
 
         // Prices grow with the worlds, so the coins do too.
-        public int CoinPercent => 100 + ((Kingdom.Tour > 0 ? Kingdom.Worlds.Count - 1 : Kingdom.WorldIndex) * Config.tour.worldBonusPercent) + (Kingdom.Tour * Config.tour.coinBonusPercent);
+        public int CoinPercent => GrowthPercent(Config.tour.worldBonusPercent);
+
+        // Quests, streaks, events, the pass and the league grow faster than pushes: there are only a few of them a day.
+        public int GoalCoins(int coins) => coins * GrowthPercent(Config.tour.goalBonusPercent) / 100;
+
+        private int GrowthPercent(int perWorld)
+        {
+            return 100 + ((Kingdom.Tour > 0 ? Kingdom.Worlds.Count - 1 : Kingdom.WorldIndex) * perWorld) + (Kingdom.Tour * Config.tour.coinBonusPercent);
+        }
 
         private static bool ArrayContains(string[] values, string value)
         {

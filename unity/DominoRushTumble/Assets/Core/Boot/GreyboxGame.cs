@@ -50,7 +50,6 @@ namespace DominoRush.Core.Boot
         public bool ShowDev { get; set; }
         public bool ShowInviteTeaser { get; private set; }
         public bool ShowFtueOverlay { get; private set; }
-        private string ftueAcknowledgedStage;
         private readonly System.Collections.Generic.List<Vector3> cloudHomes = new System.Collections.Generic.List<Vector3>();
         private readonly System.Collections.Generic.List<Vector3> butterflyHomes = new System.Collections.Generic.List<Vector3>();
         private readonly System.Collections.Generic.List<Vector3> floaterHomes = new System.Collections.Generic.List<Vector3>();
@@ -978,12 +977,6 @@ namespace DominoRush.Core.Boot
             SaveNow();
         }
 
-        public void AcknowledgeFtueStage()
-        {
-            ShowFtueOverlay = false;
-            ftueAcknowledgedStage = FtueStageKey;
-        }
-
         public void RequestReset()
         {
             if (Config == null) return;
@@ -1132,7 +1125,7 @@ namespace DominoRush.Core.Boot
                 FtueStageKey = stage.key;
                 FtueStageTitle = stage.title;
                 FtueStageBubble = stage.bubble;
-                if (stage.key != ftueAcknowledgedStage) ShowFtueOverlay = true;
+                ShowFtueOverlay = true;
             }
         }
 

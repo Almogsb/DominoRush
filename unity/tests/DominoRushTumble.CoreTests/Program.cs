@@ -515,6 +515,19 @@ internal static class Program
             Check(medianComplete >= minDays, "median world completion within acceptance min");
         });
 
+        Test("ECONOMY-UNITY-02 goal rewards grow with the worlds and the wallet still adds up", () =>
+        {
+            var config = LoadConfig(configPath);
+            var session = new PrototypeSession(config, 5u, () => new DateTime(2027, 1, 4, 9, 0, 0, DateTimeKind.Utc));
+            Check(session.GoalCoins(1000) == 1000, "the first world pays the listed prize");
+            session.Kingdom.SetWorldIndex(5);
+            Check(session.GoalCoins(1000) == 1000 + (50 * config.tour.goalBonusPercent), "the sixth world pays more");
+            var before = session.Coins;
+            var claim = session.ClaimStreak();
+            Check(claim.ok && claim.coins == session.GoalCoins(config.streaks.days[0].coins) && session.Coins - before == claim.coins, "the claim pays what the screen shows");
+            Check(session.Reconcile() == 0, "coins add up");
+        });
+
         Test("CHARGE-UNITY-01 meter increments, charged push uses the charged table and priority holds", () =>
         {
             var config = LoadConfig(configPath);

@@ -14,8 +14,8 @@ What the player can do and what it pays. Exact numbers are in `config/tumble-con
 ## Element combo
 
 - Four hidden elements (earth, air, fire, water) appear while the line falls. Tap as the light crosses each one.
-- Within 170 ms of the beat is good (+3% coins), within 75 ms perfect (+5%).
-- Two, three or four of the same in a row add 5, 20 or 60%. All four different add 40%.
+- Within 170 ms of the beat is good (+6% coins), within 75 ms perfect (+15%).
+- Two, three or four of the same in a row add 10, 30 or 80%. All four different add 60%.
 - In Relics and Guard a full combo can also give a card or a shield.
 - Good taps fill the meter of their element. At 20 the next push is a **storm**: four times that element. Tapping the
   four signs saves it, for example for a charged push.
@@ -52,6 +52,7 @@ What the player can do and what it pays. Exact numbers are in `config/tumble-con
 - Tumble Rush runs 48 hours with breaks; Vault Raid doubles the first three raids of a weekend day.
 - The pass has 30 tiers and restarts every 28 days. It is free.
 - The league has 30 places; the other players are simulated and the game says so.
+- Coins from quests, the streak, events, the pass and the league grow by 60% of the first amount in every later world.
 - Finished prizes that were not collected are paid by themselves.
 
 ## Puzzles

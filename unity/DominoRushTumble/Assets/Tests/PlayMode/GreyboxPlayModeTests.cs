@@ -106,7 +106,9 @@ namespace DominoRush.Tests.PlayMode
 
                 Assert.IsTrue(game.Ftue.IsCoreLoopComplete, "FTUE incomplete: " + game.Ftue.Summary());
                 Assert.IsNotNull(game.Hud.Controller, "UGUI controller missing");
-                Assert.GreaterOrEqual(game.Hud.Controller.ButtonCount, 10, "UGUI HUD built from runtime buttons, before the lanes appear");
+                Assert.GreaterOrEqual(game.Hud.Controller.ButtonCount, 9, "UGUI HUD built from runtime buttons, before the lanes and quests appear");
+                Assert.IsNotNull(GameObject.Find("RailEnergy"), "rail tiles are found by name");
+                Assert.IsNull(GameObject.Find("RailQuests"), "quests wait until the lesson is over");
                 foreach (var sheet in new[] { "hub", "raid", "album", "quests", "events", "pass", "shop", "privacy", "league", "world", "how", "awards", "settings" })
                 {
                     game.Hud.Controller.OpenSheetByName(sheet);
