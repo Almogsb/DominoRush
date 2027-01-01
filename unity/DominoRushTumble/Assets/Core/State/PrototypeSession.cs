@@ -403,9 +403,17 @@ namespace DominoRush.Core.State
 
         private int comboPush;
 
+        // Filled by caught beats, one meter for each element. A full one makes the next push its storm.
+        public readonly int[] ElementEnergy = new int[ElementCombo.Signs.Length];
+
+        public int StormElement => Array.FindIndex(ElementEnergy, e => e >= Config.combo.stormEnergy);
+
         public ElementCombo DealCombo()
         {
-            return new ElementCombo(Config.combo, ElementCombo.Deal(SeedValue, TotalPushes));
+            var storm = StormElement;
+            return storm >= 0
+                ? new ElementCombo(Config.combo, new[] { storm, storm, storm, storm }, true)
+                : new ElementCombo(Config.combo, ElementCombo.Deal(SeedValue, TotalPushes));
         }
 
         // Pays the combo of the push that just ran, once.
@@ -414,6 +422,16 @@ namespace DominoRush.Core.State
             if (combo == null || comboPush == TotalPushes) return 0;
             comboPush = TotalPushes;
             var coins = combo.Coins();
+            if (!combo.IsStorm)
+            {
+                for (var beat = 0; beat < ElementCombo.Beats; beat++)
+                {
+                    var element = combo.Element(beat);
+                    ElementEnergy[element] = Math.Min(Config.combo.stormEnergy, ElementEnergy[element] + combo.Energy(beat));
+                }
+            }
+            else if (coins > 0) ElementEnergy[combo.Element(0)] = 0; // a skipped storm waits for the next push
+
             AddCoins(coins, Faucet.Tumble);
             Revision++;
             return coins;
@@ -975,6 +993,7 @@ namespace DominoRush.Core.State
             data.SetInt("firstRelicPush", FirstRelicPush);
             data.SetString("lastLane", LastLane);
             data.SetInt("charge", Run.Charge);
+            for (var i = 0; i < ElementEnergy.Length; i++) data.SetInt("energy_" + ElementCombo.Signs[i], ElementEnergy[i]);
             data.SetInt("kingdomWorld", Kingdom.WorldIndex);
             data.SetString("kingdomWorlds", EncodeKingdom());
             data.SetString("rivals", EncodeRivals());
@@ -1088,6 +1107,7 @@ namespace DominoRush.Core.State
             FirstRelicPush = data.GetInt("firstRelicPush");
             LastLane = data.GetString("lastLane", LaneIds.Fortune);
             Run.SetCharge(data.GetInt("charge"));
+            for (var i = 0; i < ElementEnergy.Length; i++) ElementEnergy[i] = Math.Max(0, Math.Min(Config.combo.stormEnergy, data.GetInt("energy_" + ElementCombo.Signs[i])));
             DecodeKingdom(data.GetString("kingdomWorlds", string.Empty), data.GetInt("kingdomWorld", 0));
             DecodeRivals(data.GetString("rivals", string.Empty));
             Album.RestoreState(data.GetString("albumMask", string.Empty), data.GetInt("albumDust"), data.GetInt("albumDuplicates"), data.GetInt("albumCrafted"), data.GetInt("albumCompletedMask"));

@@ -76,7 +76,7 @@ A postponed rival choice can be reopened from Rocco's hint or the Rivals sheet.
 - **Between pushes:** the fallen line stands up again after 1.5 s, blank side out, from the far end to the player.
 - **Words over the world:** texts and element signs keep their place on the screen while the camera moves. One verdict (PERFECT!, GOOD) shows at a time, with the sign under it.
 - **Deleting:** the bright button keeps the progress; the deleting one is quiet.
-- **Element combo:** while the line falls, a track with four circles replaces PUSH. A circle shows "?" until the wave enters its part of the line. Tap on touch down as the light crosses it. Each element has its own trail (grit, gusts, tongues, ripples).
+- **Element combo:** while the line falls, a track with four circles replaces PUSH. A circle shows "?" until the wave enters its part of the line. Tap on touch down as the light crosses it. Each element has its own trail (grit, gusts, tongues, ripples). A tile under Build shows the four element meters; when one is full PUSH reads "FIRE STORM" (or the other element) and all four signs are shown from the start. When three caught beats can still become four of a kind or all four elements, "ONE MORE!" appears as the last element shows itself.
 - **Sharpness:** UI corners are drawn at twice the layout size and icons at 256 px. On phones the 3D picture is at most 1080 wide, or 1440 with 7 GB of memory or more; menus are always full size.
 - **Six worlds:** Sunny Valley, Candy Harbor, Crystal Cavern, Sky Garden, Toy Factory, Moon Festival (palettes, themed landmarks, Rocco outfits, ambient clouds/butterflies/floaters/smoke, spinners).
 

@@ -68,6 +68,9 @@ namespace DominoRush.Core.UI
         private readonly Image[] comboDiscs = new Image[ElementCombo.Beats];
         private readonly Text[] comboHidden = new Text[ElementCombo.Beats];
         private readonly Image[] comboSigns = new Image[ElementCombo.Beats];
+        private RectTransform energyTile;
+        private readonly Image[] energyFills = new Image[4];
+        private readonly Image[] energySigns = new Image[4];
         private readonly Button[] laneButtons = new Button[3];
         private readonly Text[] laneTitles = new Text[3];
         private readonly Text[] laneSubs = new Text[3];
@@ -375,6 +378,7 @@ namespace DominoRush.Core.UI
             AddRailTile(hud, RailQuests, "quests", "Quests", true, 1);
             AddRailTile(hud, RailShop, "shop", "Shop", true, 2);
             AddRailTile(hud, RailBuild, "build", "Build", false, 0);
+            BuildEnergyTile(hud);
 
             // ----- Dock -----
             var dockFace = UiFactory.Surface(hud, "Dock", 56, UiTheme.Panel, 0.30f);
@@ -710,7 +714,8 @@ namespace DominoRush.Core.UI
             }
 
             UpdateComboTrack();
-            var guidePush = !game.Busy && session.Pushes > 0 && (charged || session.TotalPushes == 0 || (game.ShowFtueOverlay && session.FtueProgress() <= 1));
+            UpdateEnergyTile(session);
+            var guidePush = !game.Busy && session.Pushes > 0 && (charged || session.StormElement >= 0 || session.TotalPushes == 0 || (game.ShowFtueOverlay && session.FtueProgress() <= 1));
             if (pushGlow.gameObject.activeSelf != guidePush) pushGlow.gameObject.SetActive(guidePush);
             if (guidePush && !AccessibilitySettings.ReducedMotion)
             {
@@ -722,6 +727,41 @@ namespace DominoRush.Core.UI
             var showToast = Time.unscaledTime < bannerUntil;
             if (toastRoot.gameObject.activeSelf != showToast) toastRoot.gameObject.SetActive(showToast);
             if (showToast) toastGroup.alpha = Mathf.Clamp01((bannerUntil - Time.unscaledTime) * 4f);
+        }
+
+        // The four elements fill up with good taps; a full one is the next push's storm.
+        private void BuildEnergyTile(Transform hud)
+        {
+            var face = UiFactory.Surface(hud, "RailEnergy", 34, UiTheme.Card, 0.18f, 8f);
+            energyTile = (RectTransform)face.transform.parent;
+            UiFactory.Pin(energyTile, 0f, 1f, 20f, -410f, 122f, 130f);
+            UiFactory.MakeButton(energyTile.gameObject, face, face.rectTransform, 8f, () => OpenSheetByName("how"));
+            for (var i = 0; i < energyFills.Length; i++)
+            {
+                var cup = UiFactory.AddOverlay(face.transform, "Cup" + i, ProceduralTextures.Circle(), UiTheme.Inset);
+                UiFactory.Pin(cup.rectTransform, 0.5f, 0.5f, i % 2 == 0 ? -27f : 27f, i < 2 ? 27f : -27f, 50f, 50f);
+                cup.rectTransform.pivot = new Vector2(0.5f, 0.5f);
+                var fill = UiFactory.AddOverlay(cup.transform, "Fill", ProceduralTextures.Circle(), GreyboxWorldBuilder.ElementStone[i]);
+                UiFactory.Stretch(fill.rectTransform);
+                fill.type = Image.Type.Filled;
+                fill.fillMethod = Image.FillMethod.Vertical;
+                energyFills[i] = fill;
+                energySigns[i] = UiFactory.RichIcon(cup.transform, "Sign", "sign_" + ElementCombo.Signs[i], 34f);
+            }
+        }
+
+        private void UpdateEnergyTile(PrototypeSession session)
+        {
+            var show = session.TotalPushes > 0;
+            if (energyTile.gameObject.activeSelf != show) energyTile.gameObject.SetActive(show);
+            for (var i = 0; show && i < energyFills.Length; i++)
+            {
+                var share = session.ElementEnergy[i] / (float)game.Config.combo.stormEnergy;
+                energyFills[i].fillAmount = Mathf.MoveTowards(energyFills[i].fillAmount, share, Time.unscaledDeltaTime * 1.2f);
+                energySigns[i].color = new Color(1f, 1f, 1f, share >= 1f ? 1f : 0.75f);
+                var pulse = share >= 1f && !AccessibilitySettings.ReducedMotion ? 0.12f * Mathf.Sin(Time.unscaledTime * 5f) : 0f;
+                energyFills[i].transform.parent.localScale = Vector3.one * (share >= 1f ? 1.14f + pulse : 1f);
+            }
         }
 
         // Takes the place of PUSH while the line falls: a light crosses the four signs in step with the wave.
@@ -773,7 +813,7 @@ namespace DominoRush.Core.UI
             {
                 var grade = combo.Grade(i);
                 var hit = grade >= ComboGrade.Good;
-                var shown = now >= ElementCombo.RevealAt(i);
+                var shown = combo.IsStorm || now >= ElementCombo.RevealAt(i);
                 comboHidden[i].gameObject.SetActive(!shown);
                 comboSigns[i].gameObject.SetActive(shown);
                 comboSigns[i].sprite = UiFactory.IconSprite("sign_" + ElementCombo.Signs[combo.Element(i)]);
@@ -835,7 +875,7 @@ namespace DominoRush.Core.UI
             }
 
             UiFactory.SetText(chargeLabel, charged ? "Charged!" : "Charged in " + (session.ChargeMax - session.Charge));
-            UiFactory.SetButtonLabel(pushButton, game.Busy ? "Toppling..." : session.Pushes <= 0 ? "Next push " + ProfileService.FormatTimer(timer) : charged ? "CHARGED PUSH" : "PUSH");
+            UiFactory.SetButtonLabel(pushButton, game.Busy ? "Toppling..." : session.Pushes <= 0 ? "Next push " + ProfileService.FormatTimer(timer) : session.StormElement >= 0 ? UiContent.StormName(session.StormElement) : charged ? "CHARGED PUSH" : "PUSH");
             UiFactory.SetButtonInteractable(pushButton, !game.Busy && session.Pushes > 0);
 
             for (var i = 0; i < 3; i++)
@@ -857,6 +897,7 @@ namespace DominoRush.Core.UI
             }
 
             var line = UiContent.RoccoLineForState(session.TotalPushes == 0, charged, session.Pushes <= 0, landmarkAffordable, questReady > 0, session.HasPendingToken);
+            if (session.StormElement >= 0 && session.Pushes > 0) line = "Storm ready! All four big stones will be " + ElementCombo.Signs[session.StormElement] + ".";
             if (game.Director != null && game.Director.ActiveCombo != null) line = "Tap as the light crosses each circle!";
             if (string.IsNullOrEmpty(line))
             {

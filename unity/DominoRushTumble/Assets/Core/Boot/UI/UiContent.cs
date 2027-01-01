@@ -83,6 +83,11 @@ namespace DominoRush.Core.UI
             return LeagueNames[index % LeagueNames.Length];
         }
 
+        public static string StormName(int element)
+        {
+            return DominoRush.Features.Tumble.ElementCombo.Signs[element].ToUpperInvariant() + " STORM";
+        }
+
         public static string RoccoLineForState(bool firstPush, bool charged, bool noPushes, bool landmarkAffordable, bool questReady, bool hasToken)
         {
             if (firstPush) return "Tap PUSH and watch the dominoes fall!";

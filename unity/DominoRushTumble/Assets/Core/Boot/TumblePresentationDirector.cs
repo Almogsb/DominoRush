@@ -3,6 +3,7 @@ using System.Collections;
 using System.Globalization;
 using DominoRush.Core.Accessibility;
 using DominoRush.Core.Audio;
+using DominoRush.Core.UI;
 using DominoRush.Features.Tumble;
 using UnityEngine;
 
@@ -75,7 +76,7 @@ namespace DominoRush.Core.Boot
             var stone = world.dominoes[((beat + 1) * ElementCombo.StonesPerElement) - 1].pivot.position;
             vfx.ElementHit(running.Element(beat), stone, perfect);
             if (gradeText != null) gradeText.Hide(); // one verdict at a time
-            gradeText = vfx.FloatingText(perfect ? "PERFECT!" : "GOOD", AheadOfCamera(2.2f), perfect ? VfxPools.Gold : VfxPools.White, perfect ? 1.05f : 0.85f);
+            gradeText = vfx.FloatingText(perfect ? "PERFECT!" : "GOOD", AheadOfCamera(2.2f), perfect ? VfxPools.TextGold : VfxPools.White, perfect ? 1.05f : 0.85f);
             if (perfect && cameraRig != null) cameraRig.Shake(0.05f, 0.16f);
         }
 
@@ -95,8 +96,8 @@ namespace DominoRush.Core.Boot
             int lastBeat;
             var run = combo.LongestRun(out lastBeat);
             var plain = run < 2 && !combo.IsHarmony;
-            var name = combo.IsHarmony ? "HARMONY!" : run == 4 ? "FOUR IN A ROW!" : run == 3 ? "TRIPLE!" : run == 2 ? "PAIR!" : "COMBO";
-            fx.FloatingText(name + " +" + coins, AheadOfCamera(0.5f), VfxPools.Gold, plain ? 0.85f : 1.1f);
+            var name = combo.IsHarmony ? "HARMONY!" : combo.IsStorm && run == 4 ? UiContent.StormName(combo.Element(0)) + "!" : run == 4 ? "FOUR IN A ROW!" : run == 3 ? "TRIPLE!" : run == 2 ? "PAIR!" : "COMBO";
+            fx.FloatingText(name + " +" + coins, AheadOfCamera(0.5f), VfxPools.TextGold, plain ? 0.85f : 1.1f);
             if (plain) return;
             if (gradeText != null) gradeText.Hide(); // the signs need its place
             fx.Celebrate(combo, run, lastBeat);
@@ -221,6 +222,13 @@ namespace DominoRush.Core.Boot
                     chainStartTime = Time.time;
                     combo = game != null ? game.Session.DealCombo() : null;
                     dealt = combo;
+                    if (combo != null && combo.IsStorm)
+                    {
+                        if (game != null) game.SetBanner(UiContent.StormName(combo.Element(0)) + "! Catch all four!");
+                        if (fx != null) fx.ElementStorm(combo.Element(0));
+                        if (audioDirector != null && !skipping) audioDirector.PlayRedeem(true);
+                    }
+
                     chainStones = Mathf.Min(ev.stones, world != null && world.dominoes != null ? world.dominoes.Count : 0);
                     chainMaterial = ev.material ?? "wood";
                     clackPlayed = new bool[chainStones];
@@ -337,14 +345,14 @@ namespace DominoRush.Core.Boot
             {
                 case TumbleOutcomes.CoinsSmall:
                 case TumbleOutcomes.CoinsMedium:
-                    fx.FloatingText("+" + FormatCoins(rewards.coins), NextTextPosition(), VfxPools.Gold, 1f);
+                    fx.FloatingText("+" + FormatCoins(rewards.coins), NextTextPosition(), VfxPools.TextGold, 1f);
                     break;
                 case TumbleOutcomes.CoinsLarge:
-                    fx.FloatingText("BIG STRIKE!", NextTextPosition(), VfxPools.Gold, 1.25f);
-                    fx.FloatingText("+" + FormatCoins(rewards.coins), NextTextPosition(), VfxPools.Gold, 1.05f);
+                    fx.FloatingText("BIG STRIKE!", NextTextPosition(), VfxPools.TextGold, 1.25f);
+                    fx.FloatingText("+" + FormatCoins(rewards.coins), NextTextPosition(), VfxPools.TextGold, 1.05f);
                     break;
                 case TumbleOutcomes.Shield:
-                    if (rewards.shieldOverflow) fx.FloatingText("+" + FormatCoins(rewards.coins), NextTextPosition(), VfxPools.Gold, 1f);
+                    if (rewards.shieldOverflow) fx.FloatingText("+" + FormatCoins(rewards.coins), NextTextPosition(), VfxPools.TextGold, 1f);
                     break;
                 case TumbleOutcomes.Raid:
                     fx.FloatingText("RAID TOKEN!", NextTextPosition(), VfxPools.Cyan, 1.2f);
@@ -353,12 +361,10 @@ namespace DominoRush.Core.Boot
                     fx.FloatingText("WRECK TOKEN!", NextTextPosition(), VfxPools.Red, 1.2f);
                     break;
                 case TumbleOutcomes.Jackpot:
-                    fx.FloatingText("BIG STRIKE!", NextTextPosition(), VfxPools.Gold, 1.3f);
-                    fx.FloatingText("+" + FormatCoins(rewards.coins), NextTextPosition(), VfxPools.WarmGold, 1.1f);
+                    fx.FloatingText("BIG STRIKE!", NextTextPosition(), VfxPools.TextGold, 1.3f);
+                    fx.FloatingText("+" + FormatCoins(rewards.coins), NextTextPosition(), VfxPools.TextGold, 1.1f);
                     break;
             }
-
-            if (result.charged) fx.FloatingText("CHARGED!", NextTextPosition(), VfxPools.Gold, 1.15f);
         }
 
         private void HandleBigMomentVfx(VfxDirector fx, TumbleResult result)
@@ -382,7 +388,7 @@ namespace DominoRush.Core.Boot
             var position = world != null && world.cardVisual != null ? world.cardVisual.transform.position : BannerAnchor();
             fx.CardReveal(position, cardDuration);
             var cards = ev.amount > 0 ? ev.amount : (result != null && result.rewards != null ? result.rewards.relicCards : 0);
-            if (cards > 0) fx.FloatingText(CardText(cards), position + (Vector3.up * 1.1f), VfxPools.WarmGold, 1.1f);
+            if (cards > 0) fx.FloatingText(CardText(cards), position + (Vector3.up * 1.1f), VfxPools.TextGold, 1.1f);
         }
 
         private void Update()
@@ -542,6 +548,14 @@ namespace DominoRush.Core.Boot
                     if (cameraRig != null && !skipping) { cameraRig.SetFollow(stone.pivot.position.z - world.dominoes[0].pivot.position.z); cameraRig.SetFollowStone(i); }
                     if (audioDirector != null) audioDirector.PlayClack(i, chainMaterial);
                     if (vfx != null && !skipping) vfx.ElementTrail(element, i, stone.pivot.position);
+                    // The last element has just shown itself: when it can complete the set, the player should feel it.
+                    if (i == (ElementCombo.Beats - 1) * ElementCombo.StonesPerElement && combo != null && !skipping && combo.OneMore)
+                    {
+                        if (gradeText != null) gradeText.Hide();
+                        if (vfx != null) gradeText = vfx.FloatingText("ONE MORE!", AheadOfCamera(2.2f), VfxPools.TextGold, 1.1f);
+                        if (audioDirector != null) audioDirector.Haptic(HapticStrength.Heavy);
+                        if (cameraRig != null && !reduced) cameraRig.Shake(0.07f, 0.3f);
+                    }
                 }
             }
         }
@@ -773,11 +787,10 @@ namespace DominoRush.Core.Boot
 
         private Vector3 NextTextPosition()
         {
+            // One line under the other in the middle of the screen, below the combo's own line.
             var slot = bannerTextSlot;
             bannerTextSlot++;
-            var x = ((slot % 3) - 1) * 1.55f;
-            var y = (slot % 2) * 0.5f;
-            return BannerAnchor() + new Vector3(x, y, 0f);
+            return AheadOfCamera(-0.75f - (slot % 3 * 1.05f));
         }
 
         private Vector3 RoccoPosition()

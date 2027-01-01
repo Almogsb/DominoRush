@@ -26,8 +26,12 @@ namespace DominoRush.Features.Tumble
         private readonly ComboConfig config;
         private readonly int[] elements;
 
-        public ElementCombo(ComboConfig config, int[] elements)
+        // A storm: one element filled by earlier taps takes the whole line, and the player knows it before pushing.
+        public readonly bool IsStorm;
+
+        public ElementCombo(ComboConfig config, int[] elements, bool storm = false)
         {
+            IsStorm = storm;
             this.config = config;
             this.elements = elements;
         }
@@ -50,6 +54,23 @@ namespace DominoRush.Features.Tumble
         public static float RevealAt(int beat)
         {
             return beat * StonesPerElement * Stagger;
+        }
+
+        // What a beat adds to its element on the way to the next storm.
+        public int Energy(int beat)
+        {
+            return grades[beat] == ComboGrade.Perfect ? 2 : grades[beat] == ComboGrade.Good ? 1 : 0;
+        }
+
+        // Three caught so far, and the last stone can still complete four of a kind or all four elements.
+        public bool OneMore
+        {
+            get
+            {
+                if (IsStorm || !Caught(0) || !Caught(1) || !Caught(2)) return false;
+                var seen = (1 << elements[0]) | (1 << elements[1]) | (1 << elements[2]) | (1 << elements[3]);
+                return seen == 15 || seen == 1 << elements[0];
+            }
         }
 
         private bool Caught(int beat)

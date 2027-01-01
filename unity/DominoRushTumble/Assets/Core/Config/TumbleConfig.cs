@@ -247,6 +247,7 @@ namespace DominoRush.Core.Config
         public int tripleCoins;
         public int fourCoins;
         public int harmonyCoins;
+        public int stormEnergy;
     }
 
     [Serializable]

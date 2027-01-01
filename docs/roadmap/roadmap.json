@@ -1,6 +1,6 @@
 ﻿{
     "schemaVersion":  1,
-    "updatedAt":  "2027-01-01T23:50:00+09:00",
+    "updatedAt":  "2027-01-02T02:15:01+09:00",
     "product":  "Domino Rush 2.0 - Tumble Kingdoms (Unity 6 client + .NET server)",
     "currentPhase":  "phase-0",
     "phaseWeights":  {
@@ -1404,6 +1404,11 @@
                      }
                  ],
     "log":  [
+                {
+                    "at":  "2027-01-02T02:15:01+09:00",
+                    "title":  "Unity release 1: new worlds and element storms",
+                    "detail":  "Worlds three to six now have 24 different landmarks instead of four templates repeated, each with its own four building steps, and every world has its own course, horizon and ruins. Good taps fill an element; a full one turns the next push into a storm of that element. ONE MORE! marks a last stone that can complete the set. Reward texts have an outline and stand in the middle of the screen. Core tests 39 of 39, EditMode and PlayMode pass, both silent tours clean. On the development laptop's NVIDIA card about one start in six froze waiting for the card with no processor time used; none of 9 starts did on its Intel card. Not run on a phone."
+                },
                 {
                     "at":  "2027-01-01T23:50:00+09:00",
                     "title":  "Unity release 1: fixes after the merge",
