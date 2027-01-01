@@ -228,9 +228,7 @@ public static class GameLauncher
 
     private static string[] BuildScenes()
     {
-        return File.Exists(MainScenePath)
-            ? new[] { MainScenePath, "Assets/Scenes/SampleScene.unity" }
-            : new[] { "Assets/Scenes/SampleScene.unity" };
+        return new[] { MainScenePath };
     }
 
     private static string RepoRoot()

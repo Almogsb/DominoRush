@@ -79,14 +79,14 @@ namespace DominoRush.Core.State
             return index >= 0 && index < Raids.Rivals.Count ? Raids.Rivals[index].id : null;
         }
 
-        public RaidLaunchResult ResolveRaid(string targetId, DateTime nowUtc, int extraBonusBp = 0)
+        public RaidLaunchResult ResolveRaid(string targetId, DateTime nowUtc, int extraBonusBp = 0, bool missed = false)
         {
             if (PendingTokenKind != "raid") return new RaidLaunchResult { ok = false, error = "NoRaidToken" };
             var id = string.IsNullOrEmpty(targetId) ? RecommendedTargetId("raid") : targetId;
             var revengeTarget = ActiveRevengeTarget(nowUtc);
             var isRevenge = revengeTarget != null && revengeTarget == id;
-            var bonusBp = Math.Max(isRevenge ? config.raid.revengeBonusBp : 0, extraBonusBp);
-            var result = Raids.ResolveRaid(config, id, bonusBp, isRevenge);
+            var bonusBp = (isRevenge ? config.raid.revengeBonusBp : 0) + extraBonusBp;
+            var result = Raids.ResolveRaid(config, id, bonusBp, isRevenge, missed);
             if (result.ok)
             {
                 ClearPendingToken();

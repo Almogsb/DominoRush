@@ -1,136 +1,56 @@
-﻿# AGENTS.md - Domino Rush
+# AGENTS.md - Domino Rush: Tumble Kingdoms
 
-Instructions for every coding agent and contributor. Run commands from the repository root in Windows PowerShell 5.1.
+Rules for every contributor and coding agent. Run commands from the repository root in Windows PowerShell.
 
-## What is in here
+| Part | Where |
+|---|---|
+| Unity game (6000.3.31f1) | `unity/DominoRushTumble/` |
+| Rule tests and robot players, no Unity needed | `unity/tests/DominoRushTumble.CoreTests/` |
+| Balance and puzzles | `config/` |
+| Build and check | `scripts/` |
+| Documents | `docs/`, start with `docs/HANDOFF.md` |
 
-| Part | Where | What it is |
-|---|---|---|
-| Unity game | `unity/DominoRushTumble/` | **Tumble Kingdoms**, Unity 6000.3.31f1. Runs offline on the device; no server |
-| Server | `src/` | .NET 10 game server: `Domain` (pure rules), `Application` (use cases), `Infrastructure` (file, SQLite, PostgreSQL), `Server` (HTTP, sign-in) |
-| Web client | `src/DominoRush.Server/wwwroot/` | Plain JavaScript modules, no build step |
-| Specs | `tests/`, `unity/tests/` | Server and browser specs; headless tests of the Unity rules |
-| Config | `config/` | Versioned economy. `config/g0/` belongs to the Unity game |
-
-The Unity game and the web game share a name, not code. Check which one a request is about before editing.
-
-Where to read more: rules `docs/game-rules.md`, structure `docs/architecture.md`, decisions `docs/adr/`,
-Unity `unity/README.md`, API `contracts/`, current state `STATUS.md`. `docs/ROADMAP.md`, `TASKS.md` and
-`COPILOT_BUILD_SPEC_HE.md` are history; where they disagree with the code or this file, they are out of date.
-
-## Set up a shell
-
-The build needs exactly .NET SDK 10.0.403 (`global.json`). `find-dotnet.ps1` finds it, usually in
-`%USERPROFILE%\.dotnet403`; set `DOMINORUSH_DOTNET` if it is somewhere else.
-
-```powershell
-Set-ExecutionPolicy -Scope Process Bypass -Force   # this shell only; Windows blocks scripts by default
-$env:PATH = (Split-Path (& .\scripts\find-dotnet.ps1)) + ';' + $env:PATH
-. .\scripts\offline-env.ps1
-```
-
-`offline-env.ps1` blocks network access for that shell. Use a new shell for `npm`, `git push` or a first restore.
-Browser specs use Microsoft Edge; `DOMINORUSH_EDGE` overrides its path.
+The former browser game and server are only in the branch `archive/web-game`. Do not bring them back into `main`.
 
 ## Check your change
 
-Run the row that matches what you touched, then the full check before a pull request. Outside a prepared shell, start
-a script with `powershell -ExecutionPolicy Bypass -File <script>`.
-
-| Changed | Run |
-|---|---|
-| Server or rules | `dotnet build DominoRush.slnx -c Release --disable-build-servers`, then `dotnet tests\DominoRush.SpecRunner\bin\Release\net10.0\DominoRush.SpecRunner.dll --filter TOP` (any spec id prefix) |
-| Web client | `npm ci --prefix tools\web` once, `scripts\check-web.ps1`, specs `--filter VIS` and `--filter PWA`; `scripts\check-a11y.ps1` for UI, `scripts\check-offline.ps1` for `sw.js` |
-| Database stores | `scripts\check-postgres.ps1` (starts and deletes its own PostgreSQL) |
-| API routes | `scripts\check-api-contract.ps1` |
-| Unity | `scripts\g0-unity-verify.ps1`; add `-EditorTests` for EditMode and PlayMode |
-| Anything | `powershell -ExecutionPolicy Bypass -File scripts\offline-check.ps1` |
-
-Expected from the full check: every stage passes, 352/352 specs, 0 URL violations.
-
-- `REPO-11`, `DBR-03` and `REPO-13` only record "skipped" without a database, so a green run does not cover
-  PostgreSQL. `check-postgres.ps1` does. Never point `DOMINORUSH_POSTGRES` at a database you want to keep: the
-  specs drop its tables.
-- Adding or removing a spec changes generated counts: run `scripts\generate-doc-facts.ps1`, then fix the counts it reports.
-- CI (`.github/workflows/verify.yml`) does not build the Unity game or run its editor tests. Do that locally.
-- A bug fix starts with a test that fails for the reported reason.
-
-## Unity
-
-- Keep the game silent in every automated launch. `-shotPath` runs mute themselves; mute any other launch first.
-- A build rewrites files in `Assets/Settings` and `ProjectSettings`. Revert them unless the change is intended.
-- Judge colours from `-shotPath` captures, plain or in 4K with `-shotWidth 2160 -shotHeight 3840`; both look the same.
-- Move and delete assets together with their `.meta` file.
-- Assets are also loaded by name at run time (`Resources.Load`, names built in code). A missing one fails only
-  while playing, so a text search alone does not prove that an asset is unused.
-- `Assets/Resources/tumble-config.v4.json` is the copy the game loads. It must stay identical to `config/g0/`
-  and to the `StreamingAssets` copy; tests compare them.
-
-## Run it locally
-
 ```powershell
-.\start-all.cmd      # build and start production 5080, dev 5081, pilot 5082
-.\status-all.cmd     # health, version and config of each
-.\stop-all.cmd       # stop them and pause the watchdog
-.\dev-servers.cmd    # status; "watch" restarts a stopped server, "pause" and "resume" control that
-& ".\Play Domino Rush.cmd"
+powershell -ExecutionPolicy Bypass -File scripts\verify.ps1               # rules and compile check
+powershell -ExecutionPolicy Bypass -File scripts\verify.ps1 -EditorTests  # before every pull request
+powershell -ExecutionPolicy Bypass -File scripts\build.ps1 -Target Windows
 ```
 
-| Mode | Address | Data |
-|---|---|---|
-| production | `http://localhost:5080/` | `data\` |
-| dev, with panel at `/dev/` | `http://localhost:5081/` | `data\dev\` |
-| pilot, several named players | `http://localhost:5082/` | `data\pilot\` |
-
-Pause the watchdog before a manual rebuild: running servers lock their DLLs. After a structural config change run
-`scripts\sync-dev-config.ps1`. Logs are in `.local-servers\`.
+The checks need .NET SDK 10.0.403; set `DOMINORUSH_DOTNET` if it is not found. CI runs the rule tests only,
+because the editor tests need a Unity licence. A bug fix starts with a test that fails for the reported reason.
 
 ## Rules that must hold
 
-Server and web:
-
-- The server decides every result. The browser sends intents only.
-- `PLACE` costs one turn and saves one stone. `TOPPLE` is free and commits once.
-- Every change to player state is idempotent, revision checked and audited. A retry resends the same key and body
-  (`api.submitWithRetry` in `js/api.js`; screens use the `api` they are given and never import it).
-- Animation modes never change a result.
-- `Domain` has no I/O, clock or unseeded randomness.
-- `js/presentation`, `js/render` and `js/shared` only draw committed results: no network or storage.
-- A client error never shows a stack trace.
-
-Both games:
-
-- Economy values live in versioned config, never in code. A released version is frozen: ship a balance change as a
-  new `config/game-config.vN.json` or `config/g0/tumble-config.vN.json`.
+- Balance lives in `config/tumble-config.vN.json`, never in code. Once a version is released it is frozen: ship a
+  change as a new number. The copies in `Assets/Resources` and `Assets/StreamingAssets` must be identical; tests compare them.
 - Old saves must keep loading. Never replace a save that could not be read.
-- A change to game behaviour or balance needs the owner's decision first.
+- The result of a push is fixed before the animation. Animation, skipping and accessibility settings never change it.
+- Files in `Assets/Features`, `Core/State`, `Core/Config` and `Core/Save` are plain C#: no `UnityEngine`, no clock or
+  randomness that is not passed in.
+- A change to gameplay or balance needs the owner's decision first.
 - Record every new package, asset or service, with its licence, in `THIRD_PARTY_NOTICES.md`.
-- Never commit secrets, keys, player data, backups or `.env` files. Screenshots and logs go in `artifacts\`, which is ignored.
+- Never commit secrets, signing keys or player data.
 
-Style: English names in code and UI; comments give reasons, not syntax. Web UI follows `docs/UI_STYLE_GUIDE.md`,
-Unity UI follows `docs/g0/ui-ux-design-system.md`.
+## Unity
 
-## Working next to other sessions
+- Keep the game silent in automated launches. `-shotTour`, `-shotPath` and `-robot` mute themselves.
+- A build rewrites files in `Assets/Settings` and `ProjectSettings`. Revert them unless the change is intended.
+- Move and delete assets together with their `.meta` file.
+- Models, icons and sounds are also loaded by name (`Resources.Load`). A missing one fails only while playing.
+- Judge colours from plain `-shotPath` pictures at 540x960; `-shotWidth`/`-shotHeight` renders too dark.
 
-Several agents often work here at the same time.
+## Style
 
-- Look at `git status` and `git log -3` before you start and again before you commit.
-- Do larger work on a branch in its own git worktree.
-- Stage files by name. Never revert, stash or commit changes you did not make.
-- `data\`, `Builds\` and the servers on 5080-5082 are shared. Test with your own ports and folders.
+English in code and screens, plain words, no developer terms in player text. Comments give reasons. The screens follow
+`docs/DESIGN_SYSTEM.md`: royal blue, golden PUSH, green actions, never a red button.
 
 ## Deliver
 
-1. Run the checks above and read their output. Say what you did not run.
-2. After a task, update `docs/roadmap/roadmap.json` (status, evidence, `updatedAt`) and run
-   `scripts\roadmap-sync.ps1 -Update`. Update `STATUS.md` when the state changed. Never edit
-   `docs/ROADMAP.generated.md` or `docs/parallel/generated/` by hand; the full check fails on drift.
-   The dashboard folder is `C:\DominoRush\progress`, or `DOMINORUSH_PROGRESS`; in a worktree set that variable to a
-   temporary folder, so the shared dashboard keeps showing `main`.
-3. Commit one logical change at a time: `type(scope): summary`, at most 72 characters, then what changed, why, and
-   the evidence. Types: `feat`, `fix`, `docs`, `test`, `refactor`, `chore`, `ci`, `build`, `perf`, `style`, `revert`.
-4. Push `main` with
-   `powershell -ExecutionPolicy Bypass -File scripts\git-ship.ps1 -Message "<summary>" -Paths <file>,<file>`,
-   or push your branch and open a pull request against `main` on `github.com/Almogsb/DominoRush`.
-   Never force-push or rewrite published history.
-5. If nothing changed, say so instead of making an empty commit.
+1. Run the checks and say what you did not run.
+2. Update `docs/ROADMAP.md` when a step is done, and the document that describes what you changed.
+3. Commit as `type(scope): summary` (at most 72 characters), then what, why and evidence. Stage files by name.
+4. Open a pull request against `main` on `github.com/Almogsb/DominoRush`. Never force-push `main`.

@@ -31,6 +31,7 @@ namespace DominoRush.Core.Boot
         public Material ruinMaterial;
         public Material repairedMaterial;
         public Material grandMaterial;
+        public readonly Dictionary<Renderer, Material> paint = new Dictionary<Renderer, Material>(); // the real material of each part, while it may be plaster
         public bool exclusiveStages; // model landmarks swap whole stages instead of stacking parts
         public int shownStep = -2;
         public bool shownDamaged;
@@ -256,9 +257,7 @@ namespace DominoRush.Core.Boot
 
             for (var i = 0; i < config.rivals.rivalCount; i++)
             {
-                // The middle one stands back beside the line: on it, it hid the last element.
-                var side = i - ((config.rivals.rivalCount - 1) * 0.5f);
-                world.rivals.Add(BuildRival(root, i, side == 0f ? new Vector3(-3f, 0f, 17.4f) : new Vector3(side * 4f, 0f, 14.2f), palette));
+                world.rivals.Add(BuildRival(root, i, RivalPosition(i, config.rivals.rivalCount), palette, 0));
             }
 
 
@@ -268,7 +267,11 @@ namespace DominoRush.Core.Boot
             world.cardVisual.SetActive(false);
 
             var shieldMat = MakeMaterial(new Color(0.32f, 0.68f, 0.96f), 0.2f, 0.75f, true);
-            world.playerShieldRing = AddPrimitive(world.rocco, PrimitiveType.Cylinder, "PlayerShieldRing", new Vector3(0f, 0.12f, 0f), new Vector3(2.4f, 0.04f, 2.4f), shieldMat);
+            world.playerShieldRing = new GameObject("PlayerShieldRing");
+            world.playerShieldRing.transform.SetParent(world.rocco, false);
+            world.playerShieldRing.transform.localPosition = new Vector3(0f, 0.14f, 0f);
+            world.playerShieldRing.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            Ring(world.playerShieldRing.transform, Vector3.zero, 0.95f, 0.05f, 0.05f, shieldMat);
             world.playerShieldRing.SetActive(false);
 
             world.beacon = AddPrimitive(root, PrimitiveType.Cylinder, "WorldBeacon", new Vector3(-2.6f, 4.2f, -0.8f), new Vector3(0.55f, 4.2f, 0.55f), MakeBeamMaterial());
@@ -300,10 +303,10 @@ namespace DominoRush.Core.Boot
             {
                 new Color(0.46f, 0.74f, 0.36f),
                 new Color(0.98f, 0.62f, 0.74f),
-                new Color(0.5f, 0.43f, 0.78f),
+                new Color(0.62f, 0.54f, 0.92f),
                 new Color(0.62f, 0.86f, 0.62f),
                 new Color(0.95f, 0.72f, 0.38f),
-                new Color(0.36f, 0.38f, 0.72f),
+                new Color(0.48f, 0.5f, 0.9f),
             };
             var beach = new[]
             {
@@ -385,6 +388,12 @@ namespace DominoRush.Core.Boot
                 palette.orange = MakeMaterial(new Color(0.88f, 0.22f, 0.24f), 0f, 0.4f);
                 palette.cream = MakeMaterial(new Color(0.94f, 0.88f, 0.8f), 0f, 0.35f);
                 palette.wood = MakeMaterial(new Color(0.86f, 0.2f, 0.22f), 0f, 0.4f);
+            }
+
+            for (var i = 0; i < world.rivals.Count; i++)
+            {
+                Object.Destroy(world.rivals[i].root);
+                world.rivals[i] = BuildRival(world.root, i, RivalPosition(i, world.rivals.Count), palette, worldIndex);
             }
 
             var worldCfg = config.worlds[worldIndex];
@@ -892,6 +901,9 @@ namespace DominoRush.Core.Boot
             // The festival lets its lanterns go over the water.
             if (worldIndex == 5)
             {
+                var moon = MakeMaterial(new Color(1f, 0.93f, 0.7f), 0f, 0.1f, true);
+                moon.SetFloat("_EmissionStrength", 1f);
+                Part(root, PrimitiveType.Sphere, "Moon", new Vector3(5f, 3f, 29f), new Vector3(5f, 5f, 1f), moon);
                 var lantern = MakeMaterial(new Color(1f, 0.6f, 0.2f), 0f, 0.5f, true);
                 for (var i = 0; i < 16; i++)
                 {
@@ -1065,15 +1077,15 @@ namespace DominoRush.Core.Boot
 
         private static Material PlotMaterial(int worldIndex)
         {
-            return Patterned(MakeMaterial(new[] { Color.green, new Color(0.72f, 0.95f, 0.86f), new Color(0.68f, 0.6f, 0.95f), new Color(0.96f, 0.94f, 0.88f), new Color(0.74f, 0.79f, 0.88f), new Color(0.56f, 0.5f, 0.86f) }[worldIndex], 0f, 0.25f), 1, Color.white);
+            return Patterned(MakeMaterial(new[] { Color.green, new Color(0.72f, 0.95f, 0.86f), new Color(0.82f, 0.76f, 1f), new Color(0.96f, 0.94f, 0.88f), new Color(0.74f, 0.79f, 0.88f), new Color(0.8f, 0.74f, 1f) }[worldIndex], 0f, 0.25f), 1, Color.white);
         }
 
         private static void BuildRocco(GreyboxWorld world, Transform parent, Palette p)
         {
             var root = new GameObject("Rocco").transform;
             root.SetParent(parent, false);
-            root.position = new Vector3(-2.7f, 0f, -2.5f); // in front of the farm plot, not on it
-            root.localScale = Vector3.one * 1.34f;
+            root.position = new Vector3(-2.3f, 0f, -3.3f); // in front of the farm plot and low enough to leave it in view
+            root.localScale = Vector3.one * 1.05f;
             world.rocco = root;
             var model = new GameObject("Model").transform;
             model.SetParent(root, false);
@@ -1263,6 +1275,7 @@ namespace DominoRush.Core.Boot
             var ruin = new GameObject("Ruin").transform;
             ruin.SetParent(root, false);
             BuildRuin(ruin, worldIndex, p);
+            if (worldIndex > 0 && index > 0 && ruin.childCount > 4) ruin.GetChild(((index * 3) + 1) % ruin.childCount).gameObject.SetActive(false); // each lost something else
             if (index % 2 == 1) ruin.localScale = new Vector3(-1f, 1f, 1f);
             if (worldIndex > 0) ruin.localRotation = Quaternion.Euler(0f, (index % 3 * 50f) - 50f, 0f); // turned and mirrored: six ruins, not one six times
 
@@ -1746,9 +1759,12 @@ namespace DominoRush.Core.Boot
             for (var i = 0; i < world.dominoes.Count; i++) world.ShowStone(i, -1);
         }
 
-        private static float GrowthAt(int step, int steps)
+        private static Material plaster;
+
+        private static Material Plaster()
         {
-            return Mathf.Lerp(0.6f, 1f, (step - 1) / (float)Mathf.Max(1, steps - 1));
+            if (plaster == null) plaster = MakeMaterial(new Color(0.88f, 0.85f, 0.8f), 0f, 0.1f);
+            return plaster;
         }
 
         public static void ApplyLandmarkState(LandmarkView view, int step, bool damaged)
@@ -1765,39 +1781,72 @@ namespace DominoRush.Core.Boot
                 if (ruin != null) ruin.gameObject.SetActive(showRuin);
             }
 
-            // The whole building stands from the first step and grows with each one; its crown comes with the last.
-            var complete = clamped >= view.blocks.Length;
-            var size = complete ? 1f : GrowthAt(clamped, view.blocks.Length);
+            // The whole building stands from the first step as a plaster model, and each step brings one part of it to life.
             for (var i = 0; i < view.blocks.Length; i++)
             {
                 if (view.blocks[i] == null) continue;
-                view.blocks[i].SetActive(!showRuin && (view.exclusiveStages ? i == clamped - 1 : complete || i < view.blocks.Length - 1));
+                view.blocks[i].SetActive(!showRuin && (!view.exclusiveStages || i == clamped - 1));
                 if (view.exclusiveStages) continue;
-                view.blocks[i].transform.localScale = Vector3.one * size;
-                view.blocks[i].transform.localPosition = new Vector3(0f, 0.18f * (1f - size), 0f); // stays on the plot
+                foreach (var renderer in view.blocks[i].GetComponentsInChildren<Renderer>(true))
+                {
+                    Material real;
+                    if (!view.paint.TryGetValue(renderer, out real)) view.paint[renderer] = real = renderer.sharedMaterial;
+                    renderer.sharedMaterial = i < clamped ? real : Plaster();
+                }
             }
 
             if (view.emblem != null) view.emblem.SetActive(clamped >= view.blocks.Length && !damaged);
             if (view.damageGroup != null) view.damageGroup.SetActive(damaged && !showRuin);
         }
 
-        private static RivalPlotView BuildRival(Transform parent, int index, Vector3 position, Palette p)
+        // The middle one stands back beside the line: on it, it hid the last element.
+        private static Vector3 RivalPosition(int index, int count)
         {
+            var side = index - ((count - 1) * 0.5f);
+            return side == 0f ? new Vector3(-3f, 0f, 17.4f) : new Vector3(side * 4f, 0f, 14.2f);
+        }
+
+        // Each rival keeps one colour, on the board and in the list of targets.
+        public static readonly Color[] RivalColors = { new Color(0.82f, 0.36f, 0.24f), new Color(0.1f, 0.52f, 0.72f), new Color(0.42f, 0.6f, 0.22f) };
+
+        private static RivalPlotView BuildRival(Transform parent, int index, Vector3 position, Palette p, int worldIndex)
+        {
+            var own = MakeMaterial(RivalColors[index % RivalColors.Length], 0f, 0.3f);
+            var wall = MakeMaterial(new[] { new Color(0.96f, 0.9f, 0.76f), new Color(0.99f, 0.85f, 0.9f), new Color(0.66f, 0.6f, 0.92f), Color.white, new Color(0.8f, 0.85f, 0.92f), new Color(0.95f, 0.86f, 0.74f) }[worldIndex], 0f, 0.3f);
+            var ground = worldIndex == 0 ? new Color(1f, 0.8f, 0.5f) : Color.Lerp(PlotMaterial(worldIndex).color, Color.white, 0.2f);
             var view = new RivalPlotView { index = index };
             var root = new GameObject("SparringRival_" + (index + 1)).transform;
             root.SetParent(parent, false);
             root.position = position;
             view.root = root.gameObject;
-            view.normalBase = MakeMaterial(new Color(1f, 0.8f, 0.5f), 0f, 0.3f);
+            view.normalBase = MakeMaterial(ground, 0f, 0.3f);
             view.highlightBase = MakeMaterial(new Color(1f, 0.72f, 0.15f), 0.1f, 0.45f, true);
             Part(root, PrimitiveType.Quad, "ContactShadow", new Vector3(0f, 0.02f, 0f), new Vector3(3.45f, 3.1f, 1f), BlobShadowMaterial(), new Vector3(90f, 0f, 0f));
             var platform = Part(root, PrimitiveType.Cylinder, "Platform", new Vector3(0f, 0.12f, 0f), new Vector3(2.6f, 0.12f, 2.3f), view.normalBase);
             view.baseRenderer = platform.GetComponent<Renderer>();
-            Part(root, PrimitiveType.Cube, "TentBody", new Vector3(-0.45f, 0.72f, -0.15f), new Vector3(1.15f, 1.05f, 1.05f), p.cream, new Vector3(0f, 14f, 0f));
-            Part(root, PrimitiveType.Cube, "TentRoofA", new Vector3(-0.62f, 1.38f, -0.15f), new Vector3(0.85f, 0.14f, 1.2f), p.red, new Vector3(0f, 14f, 34f));
-            Part(root, PrimitiveType.Cube, "TentRoofB", new Vector3(-0.26f, 1.38f, -0.15f), new Vector3(0.85f, 0.14f, 1.2f), p.red, new Vector3(0f, 14f, -34f));
+            switch (index % 3)
+            {
+                case 0: // Baron Brick: a little castle
+                    Box(root, V(-0.45f, 0.95f, -0.15f), V(1.1f, 1.5f, 1f), wall);
+                    Box(root, V(-0.45f, 1.74f, -0.15f), V(1.3f, 0.14f, 1.2f), own);
+                    for (var i = 0; i < 4; i++) Box(root, V(-0.97f + (i * 0.35f), 1.92f, -0.66f), V(0.2f, 0.24f, 0.18f), own);
+                    break;
+                case 1: // Captain Pip: a boat house under a sail
+                    Box(root, V(-0.45f, 0.62f, -0.15f), V(1.3f, 0.84f, 1f), wall);
+                    Taper(root, 4, 0.5f, V(-0.45f, 1.2f, -0.15f), V(1.45f, 0.34f, 1.15f), own);
+                    Tube(root, V(-0.45f, 1.9f, -0.15f), 0.07f, 1.2f, p.wood);
+                    Taper(root, 4, 0.05f, V(-0.2f, 1.95f, -0.15f), V(0.7f, 0.9f, 0.08f), own);
+                    break;
+                default: // Granny Acorn: a round cottage with an acorn cap
+                    Tube(root, V(-0.45f, 0.7f, -0.15f), 1.15f, 1f, wall);
+                    Ball(root, V(-0.45f, 1.28f, -0.15f), V(1.5f, 1f, 1.5f), own);
+                    Tube(root, V(-0.45f, 1.84f, -0.15f), 0.12f, 0.3f, p.wood);
+                    break;
+            }
+
+            Box(root, V(-0.45f, 0.5f, -0.7f), V(0.34f, 0.56f, 0.1f), p.wood); // door
             Part(root, PrimitiveType.Cylinder, "BannerPole", new Vector3(0.75f, 1.15f, -0.35f), new Vector3(0.07f, 1.1f, 0.07f), p.wood);
-            Part(root, PrimitiveType.Cube, "Banner", new Vector3(1.0f, 1.85f, -0.35f), new Vector3(0.46f, 0.52f, 0.05f), p.sky);
+            Part(root, PrimitiveType.Cube, "Banner", new Vector3(1.0f, 1.85f, -0.35f), new Vector3(0.46f, 0.52f, 0.05f), own);
             Part(root, PrimitiveType.Cube, "Crate", new Vector3(0.62f, 0.38f, 0.5f), new Vector3(0.5f, 0.42f, 0.5f), p.wood, new Vector3(0f, 22f, 0f));
             var stack = Part(root, PrimitiveType.Cylinder, "VaultStack", new Vector3(0f, 0.34f, 0.62f), new Vector3(0.32f, 0.1f, 0.32f), view.highlightBase).transform;
             Part(stack, PrimitiveType.Cylinder, "VaultCoinTop", new Vector3(0f, 1f, 0f), new Vector3(0.8f, 0.35f, 0.8f), p.gold);
@@ -1823,6 +1872,7 @@ namespace DominoRush.Core.Boot
                 matteModelMaterial = new Material(source);
                 matteModelMaterial.SetFloat("_Smoothness", 0.12f);
                 matteModelMaterial.SetFloat("_Metallic", 0f);
+                matteModelMaterial.SetColor("_BaseColor", source.GetColor("_BaseColor") * new Color(0.86f, 0.86f, 0.86f, 1f)); // full sun must not turn cream to white
             }
 
             return matteModelMaterial;
@@ -1878,18 +1928,22 @@ namespace DominoRush.Core.Boot
             {
                 foreach (Transform child in ruin) child.gameObject.SetActive(false);
                 Model(ruin, "building_destroyed", new Vector3(0f, 0.18f, 0f), 1.3f, 20f);
+                Model(ruin, side, new Vector3(0.95f, 0.18f, 0.8f), side.StartsWith("building") || side.StartsWith("flag") ? 1.1f : 0.6f, 70f); // what is left tells what stood here
             }
 
             view.blocks = new GameObject[stepCount];
             view.exclusiveStages = true;
+            var outside = Mathf.Sign(root.position.x); // never between the camera and the domino line
             for (var i = 0; i < stepCount; i++)
             {
                 view.blocks[i] = MakeStep(root, i, "Step");
                 var parent = view.blocks[i].transform;
-                var size = GrowthAt(i + 1, stepCount);
-                Model(parent, main, new Vector3(0f, 0.18f, 0f), height * size, 180f);
-                if (i == stepCount - 1) Model(parent, side, new Vector3(1.05f, 0.18f, 0.75f), side.StartsWith("building") ? 1.2f : 0.6f, 35f);
-                else Model(parent, "building_scaffolding", new Vector3(1.05f, 0.18f, -0.3f), height * size * 0.6f, -30f);
+                // Plaster behind scaffolding, then painted, then its yard moves in, then finished with a flag.
+                var building = Model(parent, main, new Vector3(0f, 0.18f, 0f), height, 180f);
+                if (i == 0) foreach (var renderer in building.GetComponentsInChildren<Renderer>()) renderer.sharedMaterial = Plaster();
+                if (i < stepCount - 1) Model(parent, "building_scaffolding", new Vector3(outside * 1.05f, 0.18f, -0.3f), height * (i == stepCount - 2 ? 0.35f : 0.62f), 30f);
+                if (i >= stepCount - 2) Model(parent, side, new Vector3(-outside * 1.05f, 0.18f, 0.75f), side.StartsWith("building") ? 1.2f : 0.6f, 35f);
+                if (i == stepCount - 1) Model(parent, "flag_red", new Vector3(outside * 1.1f, 0.18f, -0.7f), 1.5f, 180f);
             }
 
             return height;
@@ -2024,6 +2078,8 @@ namespace DominoRush.Core.Boot
             SetColor(material, tint);
             return material;
         }
+
+        public static readonly Color[] BoardColors = { new Color(0.13f, 0.3f, 0.2f), new Color(0.42f, 0.18f, 0.34f), new Color(0.22f, 0.15f, 0.46f), new Color(0.12f, 0.34f, 0.56f), new Color(0.2f, 0.26f, 0.36f), new Color(0.38f, 0.1f, 0.22f) };
 
         public static Material MakeMaterial(Color color, float metallic = 0f, float smoothness = 0.3f, bool emissive = false)
         {

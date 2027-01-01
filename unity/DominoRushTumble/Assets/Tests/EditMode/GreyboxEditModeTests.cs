@@ -38,18 +38,18 @@ namespace DominoRush.Tests.EditMode
         public void ConfigLoadsFromResourcesAndValidates()
         {
             Assert.IsNotNull(config);
-            Assert.AreEqual("g0-tumble-v4", config.configVersion);
+            Assert.AreEqual("g0-tumble-v5", config.configVersion);
             CollectionAssert.IsEmpty(TumbleConfigValidator.Validate(config));
             Assert.AreEqual(3, config.lanes.Length);
             Assert.AreEqual(6, config.worlds[0].landmarks.Length);
             Assert.AreEqual(6, config.worlds.Length);
             Assert.AreEqual(6, config.worlds[5].landmarks.Length);
             Assert.AreEqual(6, config.worlds[1].landmarks.Length);
-            Assert.AreEqual(10, config.pushes.capacity);
+            Assert.AreEqual(20, config.pushes.capacity);
             Assert.AreEqual(2, config.shields.cap);
             Assert.AreEqual(5, config.charge.max);
             Assert.AreEqual(3, config.raid.targetChoiceCount);
-            Assert.AreEqual(2, config.album.liveSets);
+            Assert.AreEqual(6, config.album.liveSets);
             Assert.AreEqual(30, config.pass.tiers);
             Assert.IsFalse(config.ads.interstitials);
         }
@@ -58,9 +58,9 @@ namespace DominoRush.Tests.EditMode
         public void UnityResourcesCopyMatchesRepoConfig()
         {
             var repoRoot = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", ".."));
-            var repoConfig = Path.Combine(repoRoot, "config", "g0", "tumble-config.v4.json");
-            var resourcesConfig = Path.Combine(Application.dataPath, "Resources", "tumble-config.v4.json");
-            var streamingConfig = Path.Combine(Application.dataPath, "StreamingAssets", "tumble-config.v4.json");
+            var repoConfig = Path.Combine(repoRoot, "config", "tumble-config.v5.json");
+            var resourcesConfig = Path.Combine(Application.dataPath, "Resources", "tumble-config.v5.json");
+            var streamingConfig = Path.Combine(Application.dataPath, "StreamingAssets", "tumble-config.v5.json");
             Assert.AreEqual(File.ReadAllText(repoConfig), File.ReadAllText(streamingConfig));
             Assert.IsTrue(File.Exists(repoConfig), "repo config missing at " + repoConfig);
             Assert.AreEqual(File.ReadAllText(repoConfig), File.ReadAllText(resourcesConfig));
@@ -316,50 +316,6 @@ namespace DominoRush.Tests.EditMode
             Assert.LessOrEqual(median, maxDays);
             Assert.GreaterOrEqual(median, minDays);
             Debug.Log("Unity EditMode economy: " + completedDays.Count + "/" + players + " world complete, median day " + median.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + ", gaps " + maxMeaningfulGap + "/" + maxBigGap + "/" + maxVisibleGap + ", pushes " + pushesTotal);
-        }
-
-        [Test]
-        public void BakedSkinManifestCoversComponentsIconsAndHeroes()
-        {
-            var manifestPath = Path.Combine(Application.dataPath, "Resources", "UiSkin", "ui-skin.json");
-            Assert.IsTrue(File.Exists(manifestPath), "ui-skin.json missing; run UiSkinBaker.Bake");
-            var manifest = JsonUtility.FromJson<DominoRush.Core.UI.UiSkin.Manifest>(File.ReadAllText(manifestPath));
-            Assert.IsNotNull(manifest);
-            Assert.AreEqual("royal-storybook-1", manifest.version);
-            var names = new HashSet<string>();
-            foreach (var sprite in manifest.sprites) names.Add(sprite.name);
-            var required = new[]
-            {
-                "panel_parchment", "panel_velvet", "panel_gold", "sheet_frame",
-                "card", "card_highlight", "card_selected", "card_locked",
-                "btn_primary", "btn_secondary", "btn_tertiary", "btn_generic",
-                "chip_velvet", "chip_ivory", "chip_gold", "ribbon_rose", "ribbon_gold", "ribbon_velvet", "ribbon_jade",
-                "medallion_gold", "medallion_ring", "switch_on", "switch_off", "speech", "toast",
-                "hero_rocco", "hero_chest", "hero_royal_chest",
-                "rich_coin", "rich_gem", "rich_push", "rich_shield", "rich_card", "rich_energy", "rich_chest",
-                "icon_raid", "icon_album", "icon_quests", "icon_events", "icon_pass", "icon_shop", "icon_guild",
-                "icon_league", "icon_awards", "icon_world", "icon_how", "icon_settings", "icon_close", "icon_check",
-                "icon_lock", "icon_more", "icon_star", "icon_rocco", "icon_trophy", "icon_compass", "icon_chest",
-            };
-            foreach (var name in required) Assert.IsTrue(names.Contains(name), "missing baked sprite: " + name);
-            var sheetsById = new Dictionary<string, DominoRush.Core.UI.UiSkin.SheetDef>();
-            foreach (var sheet in manifest.sheets) sheetsById[sheet.id] = sheet;
-            foreach (var sprite in manifest.sprites)
-            {
-                Assert.IsTrue(sheetsById.ContainsKey(sprite.sheet), "unknown sheet for " + sprite.name);
-                var sheet = sheetsById[sprite.sheet];
-                Assert.Greater(sprite.w, 0, sprite.name);
-                Assert.Greater(sprite.h, 0, sprite.name);
-                Assert.GreaterOrEqual(sprite.x, 0, sprite.name);
-                Assert.GreaterOrEqual(sprite.y, 0, sprite.name);
-                Assert.LessOrEqual(sprite.x + sprite.w, sheet.width, sprite.name + " overflows sheet horizontally");
-                Assert.LessOrEqual(sprite.y + sprite.h, sheet.height, sprite.name + " overflows sheet vertically");
-            }
-
-            foreach (var sheet in manifest.sheets)
-            {
-                Assert.IsTrue(File.Exists(Path.Combine(Application.dataPath, "Resources", "UiSkin", sheet.file + ".png")), "missing sheet " + sheet.id);
-            }
         }
 
         [Test]

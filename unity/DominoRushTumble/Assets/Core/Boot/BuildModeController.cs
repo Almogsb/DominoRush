@@ -740,8 +740,7 @@ namespace DominoRush.Core.Boot
                 }
             }
 
-            hints.TryGetValue(currentLevel.LevelId, out var used);
-            hints[currentLevel.LevelId] = ++used;
+            var used = game.Session.UseHint(currentLevel.LevelId);
             TryPlace(next.Slot, next.StoneId);
             var stars = game.Session.StarsWithHints(used);
             ShowToast(used == 1 ? "The first hint is free. The next one costs a star." : stars == 1 ? "With these hints the puzzle pays one star." : "With these hints the puzzle pays up to " + stars + " stars.");
@@ -766,8 +765,8 @@ namespace DominoRush.Core.Boot
 
             if (selectedText != null)
             {
-                UiFactory.SetText(selectedText, placements.Count >= currentLevel.StoneBudget || selectedStone == null || Remaining(selectedStone) <= 0
-                    ? "Ready to topple" : StoneDisplayName(selectedStone) + " selected. Tap a spot on the board.");
+                UiFactory.SetText(selectedText, placements.Count == 0 && game.Session.BuildStarsTotal == 0 ? "Tap a + to place the stone. The order changes the score." : placements.Count >= currentLevel.StoneBudget || selectedStone == null || Remaining(selectedStone) <= 0
+                    ? "Ready to topple" : StoneDisplayName(selectedStone) + ": " + StoneInfo(selectedStone));
             }
 
             foreach (var pair in chipButtons)
@@ -1042,7 +1041,7 @@ namespace DominoRush.Core.Boot
                 if (game != null) game.PlayHudCelebration(result.Stars >= 3);
             }
 
-            var reward = game.Session.RecordBuildResult(currentLevel.LevelId, result.Stars, hints.TryGetValue(currentLevel.LevelId, out var used) ? used : 0);
+            var reward = game.Session.RecordBuildResult(currentLevel.LevelId, result.Stars, game.Session.HintsUsed(currentLevel.LevelId));
             game.SaveNow();
             Busy = false;
             ShowResult(result, reward);
@@ -1134,8 +1133,16 @@ namespace DominoRush.Core.Boot
             }
         }
 
-        // shortcut: counted until the game closes, move into the save if players farm it. A hint stays spent on a retry.
-        private readonly Dictionary<string, int> hints = new Dictionary<string, int>();
+        private string PointsShort(BuildToppleResult result)
+        {
+            foreach (var goal in currentLevel.Goals)
+            {
+                if (goal.Kind != BuildGoalKinds.ScoreAtLeast || goal.Target <= result.Score) continue;
+                return (goal.Target - result.Score) + " more points for " + goal.Stars + " stars. Try another order!";
+            }
+
+            return "The chain reached the finish.";
+        }
 
         private void ShowResult(BuildToppleResult result, BuildRewardResult reward)
         {
@@ -1143,7 +1150,7 @@ namespace DominoRush.Core.Boot
             ScreenState = "result";
             if (overlayRoot != null) Destroy(overlayRoot.gameObject);
             string note;
-            if (result.IsSuccess) note = stars >= 3 ? "A perfect run!" : result.Stars > stars ? "The chain reached the finish. Hints cost stars." : "The chain reached the finish. Try again for more stars.";
+            if (result.IsSuccess) note = stars >= 3 ? "A perfect run!" : result.Stars > stars ? "The chain reached the finish. Hints cost stars." : PointsShort(result);
             else if (result.Stalls.Count > 0)
             {
                 var reason = result.Stalls[0].Reason;
@@ -1241,11 +1248,14 @@ namespace DominoRush.Core.Boot
                     if (RectTransformUtility.ScreenPointToLocalPointInRectangle(layerRect, screen, null, out local))
                     {
                         if (!button.gameObject.activeSelf) button.gameObject.SetActive(true);
-                        // A placed stone must stay visible: its chip shrinks to a name tag beside the stone.
+                        // A placed stone names itself by its sign: the chip only stays to be tapped.
                         var placed = placements.ContainsKey(pair.Key);
                         var chip = button.GetComponent<RectTransform>();
-                        chip.sizeDelta = placed ? new Vector2(132f, 60f) : new Vector2(150f, 84f);
-                        chip.anchoredPosition = local + (placed ? new Vector2(-116f, 36f) : new Vector2(0f, 46f));
+                        chip.sizeDelta = new Vector2(150f, placed ? 110f : 84f);
+                        chip.anchoredPosition = local + new Vector2(0f, 46f);
+                        var group = button.GetComponent<CanvasGroup>();
+                        if (group == null) group = button.gameObject.AddComponent<CanvasGroup>();
+                        group.alpha = placed ? 0f : 1f;
                     }
                 }
             }

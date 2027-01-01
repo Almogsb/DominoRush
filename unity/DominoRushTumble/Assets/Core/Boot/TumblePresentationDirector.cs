@@ -57,11 +57,19 @@ namespace DominoRush.Core.Boot
         public ElementCombo ActiveCombo => combo != null && !skipping && chainStartTime >= 0f && ChainTime < TumbleTimelineBuilder.ChainSeconds + 0.1f ? combo : null;
         public float ChainTime => Time.time - chainStartTime;
 
+        // The very first line stops under the first big stone until the player taps: the beat is learned by doing it.
+        public bool WaitingForTap { get; private set; }
+
+        // The rules pay at once; the screen keeps the result secret until the stones show it.
+        public bool PayoutPending { get; private set; }
+        private float lessonWait;
+
         private FloatingRewardText gradeText;
 
         public void TapCombo()
         {
             var running = ActiveCombo;
+            if (running != null && game.Session.TotalPushes == 1 && ChainTime < ElementCombo.BeatAt(0)) return; // nobody fails the lesson by being keen
             var beat = running != null ? running.Tap(ChainTime) : -1;
             if (beat < 0) return;
             var perfect = running.Grade(beat) == ComboGrade.Perfect;
@@ -94,22 +102,34 @@ namespace DominoRush.Core.Boot
             return eye.position + (eye.forward * 9f) + (eye.up * up);
         }
 
-        private void PayCombo(VfxDirector fx)
+        // One number for the whole push: what it paid, with the combo already inside.
+        private int PayCombo(VfxDirector fx, TumbleResult result)
         {
-            if (combo == null || game == null) return;
-            combo.Expire(float.MaxValue);
-            var coins = game.Session.ClaimCombo(combo);
-            if (coins <= 0 || fx == null) return;
+            PayoutPending = false;
+            if (game == null) return 0;
+            if (combo != null) combo.Expire(float.MaxValue);
+            var extra = combo != null ? game.Session.ClaimCombo(combo) : 0;
+            var total = "+" + FormatCoins(result.rewards.coins + extra);
+            if (fx == null) return extra;
+            if (extra <= 0)
+            {
+                fx.FloatingText(total, AheadOfCamera(0.15f), VfxPools.TextGold, 1.3f);
+                return extra;
+            }
+
             int lastBeat;
             var run = combo.LongestRun(out lastBeat);
             var plain = run < 2 && !combo.IsHarmony;
             var name = combo.IsHarmony ? "HARMONY!" : combo.IsStorm && run == 4 ? UiContent.StormName(combo.Element(0)) + "!" : run == 4 ? "FOUR IN A ROW!" : run == 3 ? "TRIPLE!" : run == 2 ? "PAIR!" : "COMBO";
             var times = (1f + (combo.Percent() / 100f)).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
-            fx.FloatingText(name + "\nx" + times + " +" + coins, AheadOfCamera(0.15f), VfxPools.TextGold, plain ? 0.85f : 1.1f);
-            if (plain) return;
+            var gift = game.Session.ComboCards > 0 ? "  +" + game.Session.ComboCards + " card" : game.Session.ComboShields > 0 ? "  +" + game.Session.ComboShields + " shield" : string.Empty;
+            fx.FloatingText(name + "  x" + times + gift, AheadOfCamera(-0.75f), VfxPools.White, 0.8f);
+            fx.FloatingText(total, AheadOfCamera(0.15f), VfxPools.TextGold, plain ? 1.3f : 1.6f);
+            if (plain) return extra;
             if (gradeText != null) gradeText.Hide(); // the signs need its place
             fx.Celebrate(combo, run, lastBeat);
             if (audioDirector != null) audioDirector.PlayRedeem(run > 2 || combo.IsHarmony);
+            return extra;
         }
 
         public bool CanSkip => activeRoutine != null && elapsed >= SkipAfterSeconds;
@@ -141,10 +161,12 @@ namespace DominoRush.Core.Boot
             EndHitStop();
             ResetDominoes();
             elapsed = 0f;
+            lessonWait = 0f;
             skipRequested = false;
             skipping = false;
             bannerTextSlot = 0;
             coinTrailTimer = 0f;
+            PayoutPending = true;
             activeRoutine = StartCoroutine(PlayRoutine(result, onComplete));
         }
 
@@ -161,9 +183,9 @@ namespace DominoRush.Core.Boot
             var lastT = events.Length > 0 ? events[events.Length - 1].t : 0f;
             while (!finished)
             {
-                if (!skipRequested && AccessibilitySettings.AutoFast && elapsed >= SkipAfterSeconds) skipRequested = true;
+                if (!skipRequested && AccessibilitySettings.AutoFast && chainStartTime >= 0f && ChainTime > TumbleTimelineBuilder.ChainSeconds) skipRequested = true;
                 if (skipRequested) skipping = true;
-                elapsed += Time.deltaTime;
+                if (!WaitingForTap || skipRequested) elapsed += Time.deltaTime;
                 while (index < events.Length && elapsed >= events[index].t)
                 {
                     var ev = events[index];
@@ -206,6 +228,7 @@ namespace DominoRush.Core.Boot
             if (skipping && vfx != null) vfx.ClearAll();
             skipping = false;
             activeRoutine = null;
+            PayoutPending = false;
             if (onComplete != null) onComplete(result);
         }
 
@@ -256,9 +279,9 @@ namespace DominoRush.Core.Boot
                     if (fx != null) fx.ChargedChain(FocusPosition());
                     break;
                 case "outcome_banner":
-                    if (game != null) game.SetBanner((result.charged ? "CHARGED! " : string.Empty) + BannerFor(result));
                     if (fx != null) HandleOutcomeVfx(fx, result);
-                    PayCombo(fx);
+                    var extra = PayCombo(fx, result);
+                    if (game != null) game.SetBanner((result.charged ? "CHARGED! " : string.Empty) + BannerFor(result, extra)); // one number, the same as over the stones
                     combo = null;
                     break;
                 case "big_moment":
@@ -306,7 +329,7 @@ namespace DominoRush.Core.Boot
                         var position = RoccoPosition();
                         fx.ShieldPulse(position);
                         var overflow = result != null && result.rewards != null && result.rewards.shieldOverflow;
-                        var text = overflow && result.rewards != null ? "+" + FormatCoins(result.rewards.coins) : "SHIELD UP!";
+                        var text = overflow ? "SHIELDS FULL" : "SHIELD UP!";
                         fx.FloatingText(text, position + (Vector3.up * 2.35f), VfxPools.Cyan, 1f);
                     }
                     break;
@@ -351,16 +374,8 @@ namespace DominoRush.Core.Boot
             var rewards = result.rewards;
             switch (outcome)
             {
-                case TumbleOutcomes.CoinsSmall:
-                case TumbleOutcomes.CoinsMedium:
-                    fx.FloatingText("+" + FormatCoins(rewards.coins), NextTextPosition(), VfxPools.TextGold, 1f);
-                    break;
                 case TumbleOutcomes.CoinsLarge:
                     fx.FloatingText("BIG STRIKE!", NextTextPosition(), VfxPools.TextGold, 1.25f);
-                    fx.FloatingText("+" + FormatCoins(rewards.coins), NextTextPosition(), VfxPools.TextGold, 1.05f);
-                    break;
-                case TumbleOutcomes.Shield:
-                    if (rewards.shieldOverflow) fx.FloatingText("+" + FormatCoins(rewards.coins), NextTextPosition(), VfxPools.TextGold, 1f);
                     break;
                 case TumbleOutcomes.Raid:
                     fx.FloatingText("RAID TOKEN!", NextTextPosition(), VfxPools.Cyan, 1.2f);
@@ -369,8 +384,7 @@ namespace DominoRush.Core.Boot
                     fx.FloatingText("WRECK TOKEN!", NextTextPosition(), VfxPools.Red, 1.2f);
                     break;
                 case TumbleOutcomes.Jackpot:
-                    fx.FloatingText("BIG STRIKE!", NextTextPosition(), VfxPools.TextGold, 1.3f);
-                    fx.FloatingText("+" + FormatCoins(rewards.coins), NextTextPosition(), VfxPools.TextGold, 1.1f);
+                    fx.FloatingText("CHAIN BONANZA!", NextTextPosition(), VfxPools.TextGold, 1.1f);
                     break;
             }
         }
@@ -403,6 +417,13 @@ namespace DominoRush.Core.Boot
         {
             if (world == null) return;
             var delta = Time.deltaTime;
+            WaitingForTap = combo != null && !skipping && lessonWait < 12f && game != null && game.Session.TotalPushes == 1 && chainStartTime >= 0f && ChainTime >= ElementCombo.BeatAt(0) && combo.Grade(0) == ComboGrade.Open;
+            if (WaitingForTap)
+            {
+                chainStartTime = Time.time - ElementCombo.BeatAt(0);
+                lessonWait += delta;
+            }
+
             if (chainStartTime >= 0f && chainStones > 0)
             {
                 UpdateDominoesAbsolute(Time.time - chainStartTime);
@@ -717,7 +738,7 @@ namespace DominoRush.Core.Boot
             world.cardVisual.transform.localScale = cardBaseScale * 0.2f;
         }
 
-        private void SpawnCoins(int count)
+        private void SpawnCoins(int count, Vector3? from = null)
         {
             if (world == null || world.coins == null || world.coinVelocities == null || world.coinLife == null) return;
             var limit = Mathf.Min(world.coins.Count, Mathf.Min(world.coinVelocities.Count, world.coinLife.Count));
@@ -731,7 +752,8 @@ namespace DominoRush.Core.Boot
                 coin.position = new Vector3(UnityEngine.Random.Range(-1.2f, 1.2f), 1.4f, 4f + UnityEngine.Random.Range(-1.5f, 2.5f));
                 // First person: the fixed spawn box sits where the player stands, so a coin can fill the lens. Spawn ahead instead.
                 var lens = CameraRig.FirstPerson ? Camera.main : null;
-                if (lens != null) coin.position = lens.transform.position + (lens.transform.forward * 12f) + (lens.transform.right * UnityEngine.Random.Range(-2.6f, 2.6f)) + (Vector3.up * UnityEngine.Random.Range(-1.8f, -0.6f));
+                if (from.HasValue) coin.position = from.Value + (UnityEngine.Random.insideUnitSphere * 0.4f);
+                else if (lens != null) coin.position = lens.transform.position + (lens.transform.forward * 12f) + (lens.transform.right * UnityEngine.Random.Range(-2.6f, 2.6f)) + (Vector3.up * UnityEngine.Random.Range(-1.8f, -0.6f));
                 world.coinVelocities[i] = new Vector3(UnityEngine.Random.Range(-1.6f, 1.6f), UnityEngine.Random.Range(3.2f, 5f), UnityEngine.Random.Range(-0.6f, 1.2f));
                 world.coinLife[i] = 0.9f;
                 if (vfx != null && !skipping) vfx.CoinSpawn(coin.position);
@@ -798,7 +820,7 @@ namespace DominoRush.Core.Boot
             // One line under the other in the middle of the screen, below the combo's own line.
             var slot = bannerTextSlot;
             bannerTextSlot++;
-            return AheadOfCamera(-0.75f - (slot % 3 * 1.05f));
+            return AheadOfCamera(-1.65f - (slot % 3 * 1.05f));
         }
 
         private Vector3 RoccoPosition()
@@ -818,6 +840,31 @@ namespace DominoRush.Core.Boot
 
             if (world != null && world.rocco != null) return world.rocco.position + Vector3.up;
             return new Vector3(0f, 0.8f, 4f);
+        }
+
+        // The raid as a picture: the camera stays on the rival's hut while the strike lands and the coins burst out.
+        public void StrikeRival(string targetId, string word, int coins, bool wreck)
+        {
+            if (vfx == null || activeRoutine != null) return;
+            var hut = RivalPosition(targetId);
+            HighlightRival(targetId);
+            if (cameraRig != null)
+            {
+                cameraRig.LookAtLandmark(hut);
+                cameraRig.SetShot(CameraShot.Strike);
+                if (!AccessibilitySettings.ReducedMotion) cameraRig.Shake(0.16f, 0.35f);
+            }
+
+            vfx.ImpactBurst(hut + (Vector3.up * 1.1f), wreck ? VfxPools.Red : VfxPools.Gold, true);
+            SpawnCoins(Mathf.Clamp(coins / 40, 6, 16), hut + (Vector3.up * 1.2f));
+            vfx.FloatingText(word, AheadOfCamera(1.75f), VfxPools.White, 0.8f);
+            vfx.FloatingText("+" + FormatCoins(coins), AheadOfCamera(0.7f), VfxPools.TextGold, 1.6f);
+            if (game != null) game.PlayHudCoinStream(hut + (Vector3.up * 1.2f), Mathf.Clamp(coins / 40, 6, 16));
+        }
+
+        public void EndStrike()
+        {
+            if (activeRoutine == null) ClearRivalHighlights();
         }
 
         private Vector3 RivalPosition(string targetId)
@@ -878,19 +925,20 @@ namespace DominoRush.Core.Boot
             }
         }
 
-        public static string BannerFor(TumbleResult result)
+        public static string BannerFor(TumbleResult result, int extra = 0)
         {
             if (result == null || result.rewards == null) return string.Empty;
+            var coins = result.rewards.coins + extra;
             switch (result.outcome)
             {
-                case TumbleOutcomes.CoinsSmall: return "+" + result.rewards.coins + " coins";
-                case TumbleOutcomes.CoinsMedium: return "Nice! +" + result.rewards.coins + " coins";
-                case TumbleOutcomes.CoinsLarge: return "BIG STRIKE! +" + result.rewards.coins + " coins";
-                case TumbleOutcomes.Relic: return "Relic card found!";
-                case TumbleOutcomes.Shield: return result.rewards.shieldOverflow ? "Shields full: +" + result.rewards.coins + " coins" : "Shield up! It blocks one attack";
-                case TumbleOutcomes.Raid: return "Raid! Pick a rival";
-                case TumbleOutcomes.Wreck: return "Wreck! Pick a rival";
-                case TumbleOutcomes.Jackpot: return "CHAIN BONANZA! +" + result.rewards.coins + " coins + " + result.rewards.relicCards + " cards";
+                case TumbleOutcomes.CoinsSmall: return "+" + coins + " coins";
+                case TumbleOutcomes.CoinsMedium: return "Nice! +" + coins + " coins";
+                case TumbleOutcomes.CoinsLarge: return "BIG STRIKE! +" + coins + " coins";
+                case TumbleOutcomes.Relic: return "Relic card found! +" + coins + " coins";
+                case TumbleOutcomes.Shield: return result.rewards.shieldOverflow ? "Shields full: +" + coins + " coins" : "Shield up! +" + coins + " coins";
+                case TumbleOutcomes.Raid: return "Raid!";
+                case TumbleOutcomes.Wreck: return "Wreck!";
+                case TumbleOutcomes.Jackpot: return "CHAIN BONANZA! +" + coins + " coins + " + result.rewards.relicCards + " cards";
                 default: return result.outcome;
             }
         }

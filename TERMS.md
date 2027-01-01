@@ -1,10 +1,9 @@
-﻿# Terms of service (template)
+# Terms of use (draft)
 
-This is a template, not legal advice. Replace the placeholders and have the operator's legal review
-complete it before a public launch.
+Draft for the first release. A lawyer must check it before publishing.
 
-The game is provided as-is for entertainment. Do not abuse the service, attempt to forge requests,
-or use another player's identity. Virtual currency and items have no cash value and are not
-transferable. The operator may suspend an account for abuse and may change or end the service.
+Tumble Kingdoms is provided as it is, for entertainment. Coins, gems, cards and other items exist only in the game,
+have no cash value and cannot be exchanged or transferred. Progress is stored on your device and can be lost if the
+device or the app is removed.
 
-Governing law: <jurisdiction>. Contact: <support contact>.
+Governing law: <country>. Contact: <support e-mail>.

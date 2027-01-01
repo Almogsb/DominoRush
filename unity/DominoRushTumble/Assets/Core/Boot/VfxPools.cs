@@ -22,7 +22,7 @@ namespace DominoRush.Core.Boot
         public static readonly int IntensityId = Shader.PropertyToID("_Intensity");
 
         public static readonly Color Gold = new Color(1f, 0.84f, 0.32f, 1f);
-        public static readonly Color TextGold = new Color(1f, 0.72f, 0.04f, 1f); // deeper: the tone curve washes letters out
+        public static readonly Color TextGold = new Color(1f, 0.58f, 0.02f, 1f); // orange: the tone curve turns a true gold olive
         public static readonly Color WarmGold = new Color(1f, 0.93f, 0.64f, 1f);
         public static readonly Color Green = new Color(0.46f, 0.95f, 0.56f, 1f);
         public static readonly Color Red = new Color(1f, 0.4f, 0.3f, 1f);

@@ -156,6 +156,8 @@ namespace DominoRush.Core.Config
                 if (raid.revengeHours < 1) errors.Add("raid.revengeHours must be positive");
             }
 
+            if (config.tour == null || config.tour.growthPercent < 0 || config.tour.coinBonusPercent < 0 || config.tour.worldBonusPercent < 0) errors.Add("tour needs a growth and a coin bonus");
+
             var incoming = config.incoming;
             if (incoming == null || incoming.windowHours < 1 || incoming.maxPerReturn < 0 || incoming.startAfterPushes < 0) errors.Add("incoming needs a window, a limit per return and a start");
             else
@@ -169,7 +171,7 @@ namespace DominoRush.Core.Config
             if (combo == null || combo.perfectWindowMs < 1 || combo.goodWindowMs < combo.perfectWindowMs || combo.goodWindowMs > 230) errors.Add("combo needs a perfect window inside a good window of at most 230 ms");
             else if (combo.goodCoins < 0 || combo.perfectCoins < combo.goodCoins || combo.harmonyCoins < 0 || combo.pairCoins < 0 || combo.tripleCoins < combo.pairCoins || combo.fourCoins < combo.tripleCoins) errors.Add("combo coins must be non-negative and grow with the grade and the run");
             else if (combo.goodPercent < 0 || combo.perfectPercent < combo.goodPercent || combo.harmonyPercent < 0 || combo.pairPercent < 0 || combo.triplePercent < combo.pairPercent || combo.fourPercent < combo.triplePercent) errors.Add("combo percents must be non-negative and grow with the grade and the run");
-            else if (combo.stormEnergy < 1) errors.Add("combo.stormEnergy must be at least 1");
+            else if (combo.stormEnergy < 1 || combo.laneGift < 0) errors.Add("combo.stormEnergy must be at least 1 and laneGift non-negative");
 
             if (config.worldRewards == null || config.worldRewards.landmarkGems < 0 || config.worldRewards.worldGems < 0) errors.Add("worldRewards must be non-negative");
             if (config.build == null || config.build.coinsPerStar < 0 || config.build.gemsPerStar < 0 || config.build.autoMaxStars < 1 || config.build.autoMaxStars > 3) errors.Add("build rewards must be non-negative and autoMaxStars within 1..3");
@@ -262,6 +264,8 @@ namespace DominoRush.Core.Config
                 if (profile.startingVaultCoins < 0 || profile.vaultIncomePerDayCoins < 0 || profile.vaultCapCoins < profile.startingVaultCoins) errors.Add("rival " + profile.id + " vault must fit within its cap");
                 if (profile.shieldChanceBp < 0 || profile.shieldChanceBp > 10000) errors.Add("rival " + profile.id + " shieldChanceBp must be within 0..10000");
                 if (profile.strikeWindowBp < 1000 || profile.strikeWindowBp > 20000) errors.Add("rival " + profile.id + " strikeWindowBp must be within 1000..20000");
+                if (profile.strikeBonusBp < 1000 || profile.strikeBonusBp > 30000) errors.Add("rival " + profile.id + " strikeBonusBp must be within 1000..30000");
+                if (profile.strikeMissBp < 1000 || profile.strikeMissBp > 10000) errors.Add("rival " + profile.id + " strikeMissBp must be within 1000..10000");
             }
         }
 
@@ -332,7 +336,7 @@ namespace DominoRush.Core.Config
 
             if (streaks.days == null || streaks.days.Length != 7) errors.Add("streaks.days must have seven days");
             if (streaks.missFallbackDays < 1) errors.Add("streaks.missFallbackDays must be at least 1");
-            if (streaks.minHoursBetween < 1) errors.Add("streaks.minHoursBetween must be positive");
+            if (streaks.minHoursBetween < 0) errors.Add("streaks.minHoursBetween must be non-negative");
             if (streaks.days == null) return;
             for (var i = 0; i < streaks.days.Length; i++)
             {

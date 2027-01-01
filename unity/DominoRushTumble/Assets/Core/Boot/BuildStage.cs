@@ -94,10 +94,10 @@ namespace DominoRush.Core.Boot
             var startMat = GreyboxWorldBuilder.MakeMaterial(new Color(0.32f, 0.88f, 0.45f), 0f, 0.45f, true);
             var finishMat = GreyboxWorldBuilder.MakeMaterial(new Color(1f, 0.82f, 0.24f), 0.3f, 0.6f, true);
             var nodeMat = GreyboxWorldBuilder.MakeMaterial(new Color(0.3f, 0.44f, 0.86f), 0f, 0.35f);
-            var buildPlaneMat = GreyboxWorldBuilder.MakeMaterial(new Color(0.13f, 0.21f, 0.56f), 0f, 0.35f);
+            var buildPlaneMat = GreyboxWorldBuilder.MakeMaterial(GreyboxWorldBuilder.BoardColors[Mathf.Clamp(BuildCampaign.WorldIndex(lvl.WorldId), 0, GreyboxWorldBuilder.BoardColors.Length - 1)], 0f, 0.35f);
             var gemMat = GreyboxWorldBuilder.MakeMaterial(new Color(0.2f, 0.82f, 1f), 0.2f, 0.75f, true);
 
-            // A royal blue board with a gold edge: ivory stones stand out on it in every world.
+            // A dark board in the colour of the level's world, with a gold edge: ivory stones stand out on each of them.
             var minZ = float.MaxValue;
             var maxZ = float.MinValue;
             var minX = float.MaxValue;

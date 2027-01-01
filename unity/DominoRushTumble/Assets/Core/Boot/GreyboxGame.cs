@@ -481,6 +481,7 @@ namespace DominoRush.Core.Boot
 
             FtueStageKey = null;
             UpdateFtueStage();
+            RefreshWorld(); // a returning player finds the kingdom as it was
         }
 
         private void GrantDailyGift()
@@ -585,7 +586,7 @@ namespace DominoRush.Core.Boot
             var top = new[] { new Color(0.13f, 0.44f, 0.94f), new Color(0.36f, 0.62f, 0.98f), new Color(0.06f, 0.04f, 0.18f), new Color(0.24f, 0.56f, 1f), new Color(0.3f, 0.66f, 0.86f), new Color(0.02f, 0.03f, 0.14f) };
             var horizon = new[] { new Color(0.55f, 0.84f, 1f), new Color(1f, 0.78f, 0.88f), new Color(0.36f, 0.22f, 0.6f), new Color(0.6f, 0.84f, 1f), new Color(0.7f, 0.9f, 1f), new Color(0.3f, 0.2f, 0.5f) };
             var light = new[] { new Color(1f, 0.95f, 0.78f), new Color(1f, 0.92f, 0.86f), new Color(0.74f, 0.72f, 1f), new Color(1f, 0.97f, 0.9f), new Color(1f, 0.9f, 0.72f), new Color(0.66f, 0.74f, 1f) };
-            var strength = new[] { 1.05f, 1.0f, 1.05f, 1.1f, 1.05f, 1.0f };
+            var strength = new[] { 1.05f, 1.0f, 1.3f, 1.1f, 1.05f, 1.35f };
             var sky = new[] { new Color(0.68f, 0.86f, 1f), new Color(0.86f, 0.84f, 1f), new Color(0.72f, 0.66f, 1f), new Color(0.74f, 0.88f, 1f), new Color(0.78f, 0.84f, 0.94f), new Color(0.62f, 0.66f, 1f) };
             var bounce = new[] { new Color(0.6f, 0.56f, 0.42f), new Color(0.72f, 0.5f, 0.56f), new Color(0.46f, 0.38f, 0.66f), new Color(0.66f, 0.7f, 0.66f), new Color(0.62f, 0.52f, 0.4f), new Color(0.42f, 0.38f, 0.62f) };
             var night = world == 2 || world == 5;
@@ -777,7 +778,6 @@ namespace DominoRush.Core.Boot
         {
             if (Busy || Session == null) return;
             var landmarkName = index >= 0 && index < Session.Kingdom.Landmarks.Count ? Session.Kingdom.Landmarks[index].name : "Landmark";
-            var worldBefore = Session.Kingdom.WorldId;
             var result = Session.TryUpgradeLandmark(index);
             if (!result.ok)
             {
@@ -820,15 +820,15 @@ namespace DominoRush.Core.Boot
                 AudioDirector.Haptic(HapticStrength.Heavy);
                 if (Rig != null) Rig.SetShot(CameraShot.WorldComplete);
                 ShowWorldBeacon();
+                RefreshWorld(); // the finished kingdom stays in view; ReturnHome opens the next one
+                Busy = true;
                 var completedWorldName = Session.Kingdom.WorldName;
+                var tour = Session.Kingdom.Tour;
                 Session.AdvanceWorldIfComplete();
-                if (Session.Kingdom.WorldId != worldBefore)
-                {
-                    SetBanner(completedWorldName + " complete! +" + Config.worldRewards.worldGems + " gems. " + Session.Kingdom.WorldName + " unlocked!");
-                }
+                if (Session.Kingdom.Tour > tour) SetBanner(DominoRush.Core.UI.UiContent.TourLine(Session, Config));
                 else
                 {
-                    SetBanner("All " + Config.worlds.Length + " worlds are complete! Your kingdom is whole again.");
+                    SetBanner(completedWorldName + " complete! +" + Config.worldRewards.worldGems + " gems. " + Session.Kingdom.WorldName + " unlocked!");
                 }
             }
             else if (result.landmarkCompleted)
@@ -845,10 +845,10 @@ namespace DominoRush.Core.Boot
                 SetBanner(landmarkName + " upgraded: " + result.newStep + " of " + Config.design.upgradeStepsPerLandmark);
             }
 
-            RefreshWorld();
+            if (!result.worldCompleted) RefreshWorld();
             StartCoroutine(PopLandmark(result.landmarkIndex));
             if (returnHome != null) StopCoroutine(returnHome);
-            returnHome = StartCoroutine(ReturnHome(result.worldCompleted ? 3.5f : 1.8f));
+            returnHome = StartCoroutine(result.worldCompleted ? OpenNextWorld() : ReturnHome(1.8f));
             SaveNow();
             UpdateFtueStage();
         }
@@ -856,9 +856,18 @@ namespace DominoRush.Core.Boot
         private float lastActive;
         private Coroutine returnHome;
 
+        private IEnumerator OpenNextWorld()
+        {
+            yield return new WaitForSeconds(3.5f);
+            Busy = false;
+            RefreshWorld();
+            if (Rig != null) Rig.SetShot(CameraShot.Home);
+        }
+
         private IEnumerator ReturnHome(float seconds)
         {
             yield return new WaitForSeconds(seconds);
+            if (Director != null) Director.EndStrike();
             if (!Busy && Rig != null && (BuildMode == null || !BuildMode.Active)) Rig.SetShot(CameraShot.Home);
         }
 
@@ -905,7 +914,8 @@ namespace DominoRush.Core.Boot
             if (Busy || Session == null || !Session.HasPendingToken) return;
             if (Session.PendingTokenKind == "raid")
             {
-                var launch = Session.ResolveRaid(targetId, Math.Max(0, stokeBonusBp));
+                var combo = Session.RaidComboPercent;
+                var launch = Session.ResolveRaid(targetId, stokeBonusBp);
                 if (!launch.ok)
                 {
                     SetBanner("The raid did not go through. Try again.");
@@ -916,7 +926,10 @@ namespace DominoRush.Core.Boot
                 AudioDirector.PlayRaid();
                 AudioDirector.PlayCoin();
                 AudioDirector.Haptic(HapticStrength.Medium);
-                SetBanner((stokeBonusBp >= 0 ? (stokeBonusBp == 0 ? "Off the mark! " : DominoRush.Features.Raid.StokeMath.Grade(stokeBonusBp) + "! ") : "Raid won! ") + "+" + launch.stolen + " coins"
+                var rival = Session.Raids.Rivals.Find(r => r.id == launch.targetId);
+                var grade = DominoRush.Features.Raid.StokeMath.Grade(Math.Max(0, stokeBonusBp), rival != null ? rival.profile.strikeBonusBp : 10000);
+                Director.StrikeRival(launch.targetId, stokeBonusBp > 0 ? grade : stokeBonusBp == 0 ? "OFF THE MARK" : "RAID WON", launch.stolen, false);
+                SetBanner((stokeBonusBp >= 0 ? (stokeBonusBp == 0 ? "Off the mark! " : grade + "! ") : "Raid won! ") + "+" + launch.stolen + " coins" + (combo > 0 ? " with your combo" : string.Empty)
                     + (launch.revenge ? ", with revenge bonus" : launch.shieldBroken ? ". Their shield took half" : string.Empty));
             }
             else if (Session.PendingTokenKind == "wreck")
@@ -931,11 +944,14 @@ namespace DominoRush.Core.Boot
 
                 AudioDirector.PlayWreck();
                 AudioDirector.Haptic(HapticStrength.Medium);
+                Director.StrikeRival(wreck.targetId, wreck.shieldBroken ? "SHIELD BROKEN" : "DIRECT HIT", wreck.coins, true);
                 SetBanner((wreck.shieldBroken ? "Their shield is broken! +" : "Their landmark is down! +") + wreck.coins + " coins");
             }
 
             PromptKind = null;
             PromptResult = null;
+            if (returnHome != null) StopCoroutine(returnHome);
+            returnHome = StartCoroutine(ReturnHome(1.5f));
             RefreshWorld();
             SaveNow();
             UpdateFtueStage();
@@ -957,7 +973,8 @@ namespace DominoRush.Core.Boot
         {
             ShowFtueOverlay = false;
             FtueStageKey = null;
-            if (Session != null) Session.MarkFtueFinished();
+            var gift = Session != null ? Session.MarkFtueFinished() : 0;
+            if (gift > 0) SetBanner("Rocco's gift: +" + gift + " pushes!");
             SaveNow();
         }
 
@@ -988,6 +1005,8 @@ namespace DominoRush.Core.Boot
             Session = new PrototypeSession(Config, SeededRng.NewSeed());
             Session.ApplyRegen();
             Ftue.Reset();
+            if (returnHome != null) StopCoroutine(returnHome);
+            ShowInviteTeaser = ShowFtueOverlay = false; // the lessons start over
             PromptKind = null;
             PromptResult = null;
             ShowRaid = ShowAlbum = ShowEvents = ShowSettings = false;
@@ -1115,6 +1134,13 @@ namespace DominoRush.Core.Boot
                 FtueStageBubble = stage.bubble;
                 if (stage.key != ftueAcknowledgedStage) ShowFtueOverlay = true;
             }
+        }
+
+        // An older save that rested on the finished last world moves on when it loads.
+        public void ShowNewTour()
+        {
+            SetBanner(DominoRush.Core.UI.UiContent.TourLine(Session, Config));
+            RefreshWorld();
         }
 
         private void RefreshWorld()

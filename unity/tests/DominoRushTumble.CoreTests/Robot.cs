@@ -40,7 +40,7 @@ internal static class Robot
             new Persona { Name = "expert, Guard", Hours = morningToNight, Hit = 1, Perfect = 1, Puzzles = 60, PuzzleStars = 3, Lane = LaneIds.Guard },
         };
         var campaign = BuildCampaign.FromCatalogJson(File.ReadAllText(Path.Combine(repo, "unity", "DominoRushTumble", "Assets", "Resources", "build-levels.json")));
-        Console.WriteLine("player | pushes a day | day each world was finished (median) | day the album was full | coins a push | combo share | raided a week | coins / gems left on day 90 | longest run of days with nothing new to build");
+        Console.WriteLine("player | pushes a day | day each world was finished (median) | day the album was full | coins a push | combo share | raided a week | coins / gems left on day 90 | longest run of days with nothing new to build | worlds built by day 90, tours included | cards");
         foreach (var persona in personas) Live(config, campaign, persona);
         Tally(campaign);
     }
@@ -50,7 +50,7 @@ internal static class Robot
         var worlds = config.worlds.Length;
         var finished = Enumerable.Range(0, worlds).Select(_ => new List<double>()).ToArray();
         var album = new List<double>();
-        long pushes = 0, tumbleCoins = 0, comboCoins = 0, attacks = 0, coinsLeft = 0, gemsLeft = 0;
+        long pushes = 0, tumbleCoins = 0, comboCoins = 0, attacks = 0, coinsLeft = 0, gemsLeft = 0, worldsBuilt = 0, albumDone = 0;
         var droughts = new List<double>();
         for (var p = 0; p < Players; p++)
         {
@@ -84,7 +84,7 @@ internal static class Robot
                         comboCoins += session.ClaimCombo(combo);
                         pushes++;
                         built |= Build(config, session);
-                        while (done < session.Kingdom.CompletedWorlds) finished[done++].Add(day + 1);
+                        while (done < Math.Min(worlds, session.Kingdom.CompletedWorlds)) finished[done++].Add(day + 1);
                     }
                 }
 
@@ -98,8 +98,8 @@ internal static class Robot
                 session.ClaimLeagueReward();
                 foreach (var award in session.AchievementViews()) session.ClaimAchievement(award.id);
                 built |= Build(config, session);
-                while (done < session.Kingdom.CompletedWorlds) finished[done++].Add(day + 1);
-                if (albumDay < 0 && session.Album.UniqueCards >= session.Album.LiveCards) { albumDay = day + 1; album.Add(albumDay); }
+                while (done < Math.Min(worlds, session.Kingdom.CompletedWorlds)) finished[done++].Add(day + 1);
+                if (albumDay < 0 && session.Album.LiveSets == config.album.liveSets && session.Album.UniqueCards >= session.Album.LiveCards) { albumDay = day + 1; album.Add(albumDay); }
                 dry = built ? 0 : dry + 1;
                 longest = Math.Max(longest, dry);
                 if (session.Reconcile() != 0) throw new Exception(persona.Name + " player " + p + " day " + day + ": coins off by " + session.Reconcile());
@@ -108,6 +108,8 @@ internal static class Robot
             attacks += session.IncomingWrecks;
             coinsLeft += session.Coins;
             gemsLeft += session.Gems;
+            worldsBuilt += session.Kingdom.CompletedWorlds;
+            albumDone += session.Album.UniqueCards;
             droughts.Add(longest);
         }
 
@@ -119,7 +121,7 @@ internal static class Robot
         };
         Console.WriteLine(persona.Name + " | " + (pushes / (double)Players / Days).ToString("0.0", CultureInfo.InvariantCulture) + " | " + string.Join(" ", finished.Select(median)) + " | " + median(album) + " | " +
             (tumbleCoins / (double)pushes).ToString("0", CultureInfo.InvariantCulture) + " | " + (100.0 * comboCoins / Math.Max(1, comboCoins + tumbleCoins)).ToString("0", CultureInfo.InvariantCulture) + "% | " +
-            (attacks * 7.0 / Players / Days).ToString("0.0", CultureInfo.InvariantCulture) + " | " + coinsLeft / Players + " / " + gemsLeft / Players + " | " + median(droughts));
+            (attacks * 7.0 / Players / Days).ToString("0.0", CultureInfo.InvariantCulture) + " | " + coinsLeft / Players + " / " + gemsLeft / Players + " | " + median(droughts) + " | " + (worldsBuilt / (double)Players).ToString("0.0", CultureInfo.InvariantCulture) + " | " + albumDone / Players);
     }
 
     private static string LaneFor(PrototypeSession session)

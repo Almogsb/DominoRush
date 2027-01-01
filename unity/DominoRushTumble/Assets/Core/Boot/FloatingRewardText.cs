@@ -12,7 +12,8 @@ namespace DominoRush.Core.Boot
         private GameObject gameObject;
         private Transform transform;
         private TextMesh textMesh;
-        private readonly TextMesh[] outline = new TextMesh[4];
+        private readonly TextMesh[] outline = new TextMesh[8];
+        private static readonly Color Ink = new Color(0.06f, 0.05f, 0.3f).linear; // text colours reach the shader as they are
         private Vector3 origin;
         private Transform rider; // set: the origin is in this transform's space, so the text keeps its place on the screen
         private Color color = Color.white;
@@ -46,14 +47,14 @@ namespace DominoRush.Core.Boot
                 renderer.reflectionProbeUsage = ReflectionProbeUsage.Off;
             }
 
-            // Dark copies at four corners, heavier below: an outline that reads over sky, grass and sand alike.
+            // Dark copies all around, heavier below: an outline that reads over sky, grass and sand alike.
             var copies = new GameObject[outline.Length];
             for (var i = 0; i < copies.Length; i++) copies[i] = Object.Instantiate(gameObject);
             for (var i = 0; i < copies.Length; i++)
             {
                 copies[i].name = "Outline" + i;
                 copies[i].transform.SetParent(transform, false);
-                copies[i].transform.localPosition = new Vector3(i % 2 == 0 ? -0.035f : 0.035f, i < 2 ? 0.025f : -0.06f, 0.03f);
+                copies[i].transform.localPosition = new Vector3(Mathf.Cos(i * Mathf.PI / 4f) * 0.046f, (Mathf.Sin(i * Mathf.PI / 4f) * 0.046f) - 0.014f, 0.03f);
                 outline[i] = copies[i].GetComponent<TextMesh>();
             }
 
@@ -74,7 +75,7 @@ namespace DominoRush.Core.Boot
             foreach (var copy in outline)
             {
                 copy.text = textMesh.text;
-                copy.color = new Color(0.06f, 0.05f, 0.3f, color.a);
+                copy.color = new Color(Ink.r, Ink.g, Ink.b, color.a);
             }
 
             transform.position = position;
@@ -116,7 +117,7 @@ namespace DominoRush.Core.Boot
             transform.localScale = Vector3.one * scale;
             var alpha = t < 0.55f ? 1f : 1f - ((t - 0.55f) / 0.45f);
             textMesh.color = new Color(color.r, color.g, color.b, color.a * Mathf.Clamp01(alpha));
-            foreach (var copy in outline) copy.color = new Color(0.06f, 0.05f, 0.3f, color.a * Mathf.Clamp01(alpha * alpha));
+            foreach (var copy in outline) copy.color = new Color(Ink.r, Ink.g, Ink.b, color.a * Mathf.Clamp01(alpha * alpha));
         }
 
         public void Hide()

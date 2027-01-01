@@ -71,7 +71,7 @@ namespace DominoRush.Core.Boot
                 yield return Pages("sheet-" + name);
                 if (name == "shop")
                 {
-                    Press("Sku:coins-600");
+                    Press("Sku:coins-pouch");
                     yield return new WaitForSecondsRealtime(0.5f);
                     yield return Shot("confirm-buy");
                     Press("Yes");
@@ -226,6 +226,8 @@ namespace DominoRush.Core.Boot
             {
                 var started = Time.unscaledTime;
                 Press("PushButton");
+                while (push == 1 && !Director.WaitingForTap) yield return null;
+                if (push == 1) { yield return new WaitForSecondsRealtime(0.5f); yield return Shot("lesson"); Director.TapCombo(); }
                 while (Busy) yield return null;
                 Debug.Log("PACE push " + push + ": " + (Time.unscaledTime - started).ToString("0.0") + " s, outcome " + Session.LastResult.outcome + ", coins " + Session.Coins);
                 yield return new WaitForSecondsRealtime(1f);
@@ -236,7 +238,7 @@ namespace DominoRush.Core.Boot
                     yield return new WaitForSecondsRealtime(0.8f);
                     yield return Shot("push" + push + "-strike");
                     Press("Strike");
-                    yield return new WaitForSecondsRealtime(1.2f);
+                    yield return new WaitForSecondsRealtime(0.45f);
                     yield return Shot("push" + push + "-raided");
                 }
 

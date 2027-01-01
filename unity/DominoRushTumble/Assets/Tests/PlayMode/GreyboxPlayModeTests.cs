@@ -54,7 +54,7 @@ namespace DominoRush.Tests.PlayMode
                 Assert.IsNotNull(game.Hud, "HUD not created");
                 Assert.IsNotNull(UnityEngine.EventSystems.EventSystem.current, "EventSystem present for pointer input");
                 Assert.IsNotNull(game.MainCamera, "camera missing");
-                Assert.AreEqual("g0-tumble-v4", game.Config.configVersion);
+                Assert.AreEqual("g0-tumble-v5", game.Config.configVersion);
                 Assert.AreEqual(6, game.World.landmarks.Count);
                 Assert.GreaterOrEqual(game.World.dominoes.Count, 40);
                 Assert.AreEqual(3, game.World.rivals.Count);
@@ -106,7 +106,7 @@ namespace DominoRush.Tests.PlayMode
 
                 Assert.IsTrue(game.Ftue.IsCoreLoopComplete, "FTUE incomplete: " + game.Ftue.Summary());
                 Assert.IsNotNull(game.Hud.Controller, "UGUI controller missing");
-                Assert.GreaterOrEqual(game.Hud.Controller.ButtonCount, 14, "UGUI HUD built from runtime buttons");
+                Assert.GreaterOrEqual(game.Hud.Controller.ButtonCount, 10, "UGUI HUD built from runtime buttons, before the lanes appear");
                 foreach (var sheet in new[] { "hub", "raid", "album", "quests", "events", "pass", "shop", "privacy", "league", "world", "how", "awards", "settings" })
                 {
                     game.Hud.Controller.OpenSheetByName(sheet);
@@ -170,6 +170,7 @@ namespace DominoRush.Tests.PlayMode
                 Assert.AreEqual(reloaded.Config.pushes.start, reloaded.Session.Pushes);
                 Assert.AreEqual(0, reloaded.Session.Coins);
                 Assert.AreEqual(0, reloaded.Session.TotalPushes);
+                Assert.IsFalse(reloaded.ShowInviteTeaser, "the lessons start over after deleting the progress");
 
                 reloaded.RequestPush();
                 var waitTimeout = 4f;
@@ -277,9 +278,47 @@ namespace DominoRush.Tests.PlayMode
             }
         }
 
+        [UnityTest]
+        public IEnumerator ReturningPlayerFindsTheKingdomAsItWas()
+        {
+            var game = Object.FindFirstObjectByType<GreyboxGame>();
+            game.RequestReset();
+            yield return null;
+            game.Session.AddCoinsForTesting(5000, 0);
+            Assert.IsTrue(game.Session.TryUpgradeLandmark(0).ok);
+            game.SaveNow();
+            Object.DestroyImmediate(game.gameObject);
+            yield return null;
+
+            game = new GameObject("SecondLaunch").AddComponent<GreyboxGame>();
+            yield return null;
+            yield return null;
+            Assert.AreEqual(1, game.Session.Kingdom.Landmarks[0].step, "the save was loaded");
+            Assert.IsFalse(game.World.landmarks[0].root.transform.Find("Ruin").gameObject.activeSelf, "the built landmark is no ruin after a restart");
+        }
+
+        [UnityTest]
+        public IEnumerator FinishedWorldStaysInViewBeforeTheNextOne()
+        {
+            var game = Object.FindFirstObjectByType<GreyboxGame>();
+            game.RequestReset();
+            yield return null;
+            game.Session.AddCoinsForTesting(900000, 0);
+            for (var step = 0; step < 4; step++)
+            {
+                for (var i = 0; i < 6; i++) game.RequestUpgradeLandmark(i);
+            }
+
+            Assert.AreEqual(1, game.Session.Kingdom.WorldIndex, "the rules are in the next world");
+            Assert.AreEqual(0, game.World.themeWorldIndex, "the finished one is still on the screen");
+            yield return new WaitForSeconds(4f);
+            Assert.AreEqual(1, game.World.themeWorldIndex, "then the next world opens");
+            Assert.IsFalse(game.Busy);
+        }
+
         private static IEnumerator WaitSettled(GreyboxGame game)
         {
-            var timeout = 10f;
+            var timeout = 15f; // the first push waits up to 12 game seconds for the lesson's tap
             while (game.Busy && timeout > 0f)
             {
                 timeout -= Time.unscaledDeltaTime;

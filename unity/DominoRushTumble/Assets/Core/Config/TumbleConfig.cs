@@ -23,6 +23,7 @@ namespace DominoRush.Core.Config
         public IncomingConfig incoming;
         public ComboConfig combo;
         public MaterialsConfig materials;
+        public TourConfig tour;
         public AlbumConfig album;
         public DailiesConfig dailies;
         public WorldConfig[] worlds;
@@ -56,6 +57,7 @@ namespace DominoRush.Core.Config
         public int capacity;
         public int regenMinutes;
         public int ftuePushes;
+        public int ropesGift; // paid once, when the scripted first pushes are over
     }
 
     [Serializable]
@@ -158,6 +160,7 @@ namespace DominoRush.Core.Config
         public CoinRange coinsLarge;
         public CoinRange jackpot;
         public int shieldOverflowCoins;
+        public CoinRange pocketCoins; // what a push pays besides a card, a shield, a raid or a wreck
         public int relicCards;
         public int jackpotRelicCards;
         public int wreckShieldCoins;
@@ -227,6 +230,8 @@ namespace DominoRush.Core.Config
         public int vaultCapCoins;
         public int shieldChanceBp;
         public int strikeWindowBp;
+        public int strikeBonusBp; // how much of the strike bonus this rival pays: the narrow window earns more
+        public int strikeMissBp; // what is left of the haul when the strike misses
     }
 
     [Serializable]
@@ -256,6 +261,7 @@ namespace DominoRush.Core.Config
         public int fourPercent;
         public int harmonyPercent;
         public int stormEnergy;
+        public int laneGift; // cards (Relics) or shields (Guard) for a harmony or four in a row
     }
 
     // What a landmark costs besides coins: one step takes shields, one takes relic dust. One number for each world.
@@ -266,6 +272,15 @@ namespace DominoRush.Core.Config
         public int[] shields;
         public int dustStep;
         public int[] dust;
+    }
+
+    // After the last world the journey starts again with taller prices and a lasting bonus.
+    [Serializable]
+    public sealed class TourConfig
+    {
+        public int growthPercent;
+        public int coinBonusPercent;
+        public int worldBonusPercent; // pushes and raids pay more in every later world
     }
 
     [Serializable]

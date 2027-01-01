@@ -7,8 +7,8 @@ using System.Text;
 using System.Threading.Tasks;
 using DominoRush.Features.Build;
 
-// "dotnet run -c Release -- --puzzles": writes the puzzle catalog of the Unity game from the 60 levels in config/build/levels
-// (shared with the server, never changed here). Copies and puzzles that cannot be lost are replaced, every board of every
+// "dotnet run -c Release -- --puzzles": writes the puzzle catalog of the Unity game from the 60 levels in config/puzzle-seeds
+// (never changed here). Copies and puzzles that cannot be lost are replaced, every board of every
 // puzzle is tried, and the star goals and the order follow what those boards score. The same input gives the same file.
 internal static class Puzzles
 {
@@ -34,6 +34,19 @@ internal static class Puzzles
         public readonly List<int> Scores = new List<int>();
         public readonly List<string> Seen = new List<string>();
         public double Wins => Scores.Count / (double)Math.Max(1, Boards);
+    }
+
+    // Each world brings something new: the first stones only, then the side road with its Bouncer and the Heavy, the Chain, the Mystery.
+    private static bool Known(string stone, int world)
+    {
+        return stone == BuildStones.Bouncer || stone == BuildStones.Heavy ? world >= 1 : stone == BuildStones.Chain ? world >= 2 : stone != BuildStones.Mystery || world >= 4;
+    }
+
+    // Two puzzles that differ only in where a gem lies play the same.
+    private static string Family(BuildLevel level)
+    {
+        var parts = Signature(level).Split('|');
+        return parts[0] + "|" + parts[1] + "|" + parts[3];
     }
 
     public static string Signature(BuildLevel level)
@@ -106,6 +119,12 @@ internal static class Puzzles
         return complete ? facts : null;
     }
 
+    // These places always have a side branch: a choice of road, not only of stones.
+    private static bool Forked(int world, int place)
+    {
+        return world > 0 && (place == 3 || place == 5 || place == 6 || place == 8);
+    }
+
     private static BuildLevel Invent(Random random, int world, int place)
     {
         var level = new BuildLevel { SchemaVersion = 1, LevelVersion = 2, LevelId = "new-01", WorldId = BuildCampaign.WorldOrder[world], Chapter = 1, DisplayName = "New" };
@@ -123,7 +142,7 @@ internal static class Puzzles
         if (hazard >= 0) bag.Add(BuildStones.Shield);
         level.StoneBudget = length;
         if (random.Next(3) == 0 && place >= 2 && world + place > 2) { level.StoneBudget--; bag.Add(BuildStones.Wild); } // one gap to bridge
-        if (random.Next(4) == 0 && place >= 4)
+        if (Forked(world, place))
         {
             var fork = 2 + random.Next(length - 3);
             level.Nodes.Add(new BuildNode("b0", 2, 0, fork + 1, BuildNodeKinds.Branch));
@@ -133,12 +152,12 @@ internal static class Puzzles
             bag.Add(BuildStones.Bouncer);
         }
 
-        var extras = new[] { BuildStones.Gem, BuildStones.Fire, BuildStones.Chain, BuildStones.Heavy, BuildStones.Gem, BuildStones.Fire, BuildStones.Chain, world >= 4 ? BuildStones.Mystery : BuildStones.Heavy };
+        var extras = new[] { BuildStones.Gem, BuildStones.Fire, BuildStones.Chain, BuildStones.Heavy, BuildStones.Gem, BuildStones.Fire, BuildStones.Chain, BuildStones.Mystery, BuildStones.Gold }.Where(s => Known(s, world)).ToArray();
         var wanted = level.StoneBudget + (place < 3 ? 0 : 1); // one stone too many: something has to stay out
         while (bag.Count < wanted)
         {
             var stone = random.Next(3) == 0 ? BuildStones.Gold : extras[random.Next(extras.Length)];
-            if (bag.Count(s => s == stone) < 2) bag.Add(stone); // three of a kind make a dull choice
+            if (bag.Count(s => s == stone) < (stone == BuildStones.Gold ? 3 : 2)) bag.Add(stone); // three of a kind make a dull choice
         }
 
         foreach (var stone in bag.OrderBy(s => Array.FindIndex(BuildStones.All, d => d.Id == s))) level.Inventory[stone] = level.Inventory.TryGetValue(stone, out var n) ? n + 1 : 1;
@@ -199,12 +218,12 @@ internal static class Puzzles
     {
         for (var slack = 1.0; slack < 20; slack *= 1.15)
         {
-            var batch = Enumerable.Range(0, 400).Select(_ => Invent(random, world, place)).Where(l => !taken.Contains(Signature(l)) && Promising(l, random, WinShare[place])).Take(24).ToList();
+            var batch = Enumerable.Range(0, 400).Select(_ => Invent(random, world, place)).Where(l => !taken.Contains(Family(l)) && Promising(l, random, WinShare[place])).Take(24).ToList();
             var facts = InParallel(batch, level => Measure(level, MaxBoards));
             for (var i = 0; i < batch.Count; i++)
             {
                 if (!Good(facts[i], world, place, slack) || facts[i].Wins > WinShare[place] * slack || facts[i].Wins < WinShare[place] * 0.3 / slack) continue;
-                taken.Add(Signature(batch[i]));
+                taken.Add(Family(batch[i]));
                 return new KeyValuePair<BuildLevel, Facts>(batch[i], facts[i]);
             }
         }
@@ -227,11 +246,11 @@ internal static class Puzzles
 
     public static void Write(string repo)
     {
-        var old = Directory.GetFiles(Path.Combine(repo, "config", "build", "levels"), "*.json").Select(f => BuildLevelCodec.Parse(File.ReadAllText(f))).ToList();
+        var old = Directory.GetFiles(Path.Combine(repo, "config", "puzzle-seeds"), "*.json").Select(f => BuildLevelCodec.Parse(File.ReadAllText(f))).ToList();
         var campaign = new BuildCampaign(old);
         var taken = new HashSet<string>();
         var worlds = BuildCampaign.WorldOrder.Select(id => campaign.LevelsForWorld(id)).ToList();
-        var keep = worlds.Select(list => list.Select(level => taken.Add(Signature(level))).ToArray()).ToList();
+        var keep = worlds.Select(list => list.Select(level => taken.Add(Family(level))).ToArray()).ToList();
         var output = new List<BuildLevel>[worlds.Count];
         var log = new List<string>[worlds.Count];
         var watch = System.Diagnostics.Stopwatch.StartNew();
@@ -244,7 +263,7 @@ internal static class Puzzles
             for (var i = 0; i < worlds[w].Count; i++)
             {
                 // The very first puzzle stays. A finale and a first level keep their place, so they are judged for it; the rest for a middle one.
-                if (w + i == 0 || (!(w == 0 && i < 3) && keep[w][i] && Good(measured[i], w, i == 0 || i == 9 ? i : 5, 1))) { pool.Add(new KeyValuePair<BuildLevel, Facts>(worlds[w][i], measured[i])); continue; }
+                if (w + i == 0 || (!(w == 0 && i < 3) && worlds[w][i].Inventory.Keys.All(s => Known(s, w)) && (!Forked(w, i) || worlds[w][i].Edges.Exists(e => e.Branch)) && keep[w][i] && Good(measured[i], w, i == 0 || i == 9 ? i : 5, 1))) { pool.Add(new KeyValuePair<BuildLevel, Facts>(worlds[w][i], measured[i])); continue; }
                 var found = Search(random, w, i, taken);
                 Console.Error.WriteLine(watch.Elapsed.TotalSeconds.ToString("0.0", CultureInfo.InvariantCulture) + " s: " + worlds[w][i].LevelId + " replaced, boards " + found.Value.Boards);
                 found.Key.WorldId = worlds[w][i].WorldId;
@@ -264,7 +283,8 @@ internal static class Puzzles
                 level.LevelId = worlds[w][0].LevelId.Substring(0, 3) + (i + 1).ToString("00", CultureInfo.InvariantCulture);
                 level.LevelVersion = 2;
                 level.Chapter = i < 5 ? 1 : 2;
-                var three = Target(facts, w + i == 0 ? 1 : Math.Min(Share(w, i), facts.Wins * 0.35));
+                var three = Target(facts, w + i == 0 ? 0.5 : // the first puzzle cannot be lost, but three stars take a second look
+                     Math.Min(Share(w, i), facts.Wins * 0.35));
                 var two = Math.Min(three - 8, Target(facts, facts.Wins * 0.7));
                 level.Goals.Clear();
                 level.Goals.Add(new BuildStarGoal(1, BuildGoalKinds.ToppleAll, 0));
@@ -282,7 +302,7 @@ internal static class Puzzles
 
         foreach (var line in log.SelectMany(l => l)) Console.WriteLine(line);
         var text = Encode(output.SelectMany(l => l));
-        File.WriteAllText(Path.Combine(repo, "config", "g0", "build-levels.v2.json"), text);
+        File.WriteAllText(Path.Combine(repo, "config", "build-levels.v2.json"), text);
         File.WriteAllText(Path.Combine(repo, "unity", "DominoRushTumble", "Assets", "Resources", "build-levels.json"), text);
     }
 
