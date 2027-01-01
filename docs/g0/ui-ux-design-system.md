@@ -73,6 +73,9 @@ A postponed rival choice can be reopened from Rocco's hint or the Rivals sheet.
 - **Post-processing:** the values live in `GreyboxGame.SetupPostProcessing`. Neutral tonemapping, because ACES turned white to grey and the candy colours to mud.
 - **Shapes (`ShapeMeshes`):** every box and cylinder has cut, smoothly lit edges; crystals are faceted. Each world floor has its own drawn pattern (`_Pattern` in the toon shader), so it stays sharp at any size.
 - **Course stones:** smooth, minimal slabs. They stand blank; each turns up its sign as it falls (`SignedStone` in the toon shader, one distance field texture, sharp at 4K). Small stones are ivory with the sign in the element colour; the big stone that ends each run is gold while hidden, then takes the colour itself. The signs are original art, drawn by `Tools~/make_element_signs.py`. Golden Dominoes turns the ivory to gold.
+- **Between pushes:** the fallen line stands up again after 1.5 s, blank side out, from the far end to the player.
+- **Words over the world:** texts and element signs keep their place on the screen while the camera moves. One verdict (PERFECT!, GOOD) shows at a time, with the sign under it.
+- **Deleting:** the bright button keeps the progress; the deleting one is quiet.
 - **Element combo:** while the line falls, a track with four circles replaces PUSH. A circle shows "?" until the wave enters its part of the line. Tap on touch down as the light crosses it. Each element has its own trail (grit, gusts, tongues, ripples).
 - **Sharpness:** UI corners are drawn at twice the layout size and icons at 256 px. On phones the 3D picture is at most 1080 wide, or 1440 with 7 GB of memory or more; menus are always full size.
 - **Six worlds:** Sunny Valley, Candy Harbor, Crystal Cavern, Sky Garden, Toy Factory, Moon Festival (palettes, themed landmarks, Rocco outfits, ambient clouds/butterflies/floaters/smoke, spinners).

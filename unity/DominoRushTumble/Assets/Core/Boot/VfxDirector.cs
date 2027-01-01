@@ -314,7 +314,7 @@ namespace DominoRush.Core.Boot
             var reach = cam != null ? Mathf.Clamp(Vector3.Distance(cam.transform.position, position) / 9f, 0.3f, 1.6f) : 1f;
             if (perfect) SpawnBeam(position, color, 1.1f * reach, 4.5f * reach, 0.45f);
             if (perfect) Flash(color, 0.1f, 0.2f);
-            PopSign(element, position + (Vector3.up * (1.2f + reach)), (perfect ? 1.9f : 1.3f) * reach, 0.7f);
+            if (cam != null) PopSign(element, cam.transform.position + (cam.transform.forward * 9f) + (cam.transform.up * 0.9f), perfect ? 1.35f : 1f, 0.6f); // under the verdict
         }
 
         // The signs that made the bonus, side by side in front of the player.
@@ -324,7 +324,7 @@ namespace DominoRush.Core.Boot
             EnsureCamera();
             if (cam == null) return;
             var eye = cam.transform;
-            var at = eye.position + (eye.forward * 9f) + (eye.up * 1.9f);
+            var at = eye.position + (eye.forward * 9f) + (eye.up * 2.6f); // above the text, which rises to 1.7
             if (combo.IsHarmony)
             {
                 for (var i = 0; i < signs.Length; i++) PopSign(combo.Element(i), at + (eye.right * ((i - 1.5f) * 1.05f)), 1f, 1.5f);
@@ -339,10 +339,12 @@ namespace DominoRush.Core.Boot
         {
             var sign = signs[element];
             if (sign == null || sign.quad.gameObject == null) return;
-            sign.position = position;
+            // On the screen, like the texts: the camera moves on while it shows. Drawn at a third of the distance and size,
+            // which looks the same and keeps it in front of the stones at the player's feet.
+            sign.position = cam.transform.InverseTransformPoint(position) / 3f;
             sign.age = 0f;
             sign.life = life;
-            sign.size = size;
+            sign.size = size / 3f;
             sign.color = Color.Lerp(GreyboxWorldBuilder.ElementLight[element], Color.white, 0.35f);
             sign.quad.gameObject.SetActive(true);
             TickSigns(0f);
@@ -352,7 +354,7 @@ namespace DominoRush.Core.Boot
         {
             foreach (var sign in signs)
             {
-                if (sign == null || sign.quad.gameObject == null || !sign.quad.gameObject.activeSelf) continue;
+                if (cam == null || sign == null || sign.quad.gameObject == null || !sign.quad.gameObject.activeSelf) continue;
                 sign.age += delta;
                 var t = sign.age / sign.life;
                 if (t >= 1f)
@@ -362,8 +364,8 @@ namespace DominoRush.Core.Boot
                 }
 
                 var pop = t < 0.18f ? Mathf.Lerp(0.3f, 1.2f, t / 0.18f) : Mathf.Lerp(1.2f, 1f, Mathf.Clamp01((t - 0.18f) / 0.15f));
-                sign.quad.transform.position = sign.position + (Vector3.up * (t * 0.35f));
-                sign.quad.transform.rotation = cam != null ? cam.transform.rotation : Quaternion.identity;
+                sign.quad.transform.position = cam.transform.TransformPoint(sign.position) + (cam.transform.up * (t * 0.12f));
+                sign.quad.transform.rotation = cam.transform.rotation;
                 sign.quad.transform.localScale = new Vector3(sign.size * pop, sign.size * pop, 1f);
                 var c = sign.color;
                 c.a = Mathf.Clamp01((1f - t) * 2.5f);
@@ -520,9 +522,10 @@ namespace DominoRush.Core.Boot
             SpawnSparkle(position, VfxPools.WarmGold, 0.25f, 0.12f, 0.35f);
         }
 
-        public void FloatingText(string text, Vector3 position, Color color, float scale)
+        // ride: stay at this place on the screen while the camera turns to its next shot.
+        public FloatingRewardText FloatingText(string text, Vector3 position, Color color, float scale, bool ride = true)
         {
-            if (!initialized || font == null || string.IsNullOrEmpty(text)) return;
+            if (!initialized || font == null || string.IsNullOrEmpty(text)) return null;
             EnsureCamera();
             if (cam != null)
             {
@@ -536,7 +539,8 @@ namespace DominoRush.Core.Boot
             textCursor++;
             if (textCursor >= TextPoolSize) textCursor = 0;
             var floating = texts[index];
-            if (floating != null) floating.Show(text, position, color, scale, FloatingRewardText.Lifetime);
+            if (floating != null) floating.Show(text, position, color, scale, FloatingRewardText.Lifetime, ride && cam != null ? cam.transform : null);
+            return floating;
         }
 
         public void SparkleBurst(Vector3 position, Color color, int count, float speed)

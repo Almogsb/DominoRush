@@ -838,7 +838,7 @@ namespace DominoRush.Core.Boot
         private void ScoreText(VfxDirector vfx, string text, Vector3 stone, Color color)
         {
             scoreTextSlot = (scoreTextSlot + 1) % 6;
-            vfx.FloatingText(text, stone + new Vector3(scoreTextSlot % 2 == 0 ? 1.05f : -1.05f, 0.7f + (scoreTextSlot / 2 * 0.45f), 0f), color, 0.5f);
+            vfx.FloatingText(text, stone + new Vector3(scoreTextSlot % 2 == 0 ? 1.05f : -1.05f, 0.7f + (scoreTextSlot / 2 * 0.45f), 0f), color, 0.5f, false);
         }
 
         private IEnumerator ToppleRoutine(BuildToppleResult result)

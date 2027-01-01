@@ -12,6 +12,7 @@ namespace DominoRush.Core.Boot
     {
         public const float SkipAfterSeconds = 0.55f;
 
+        private const float StandDelay = 1.5f; // time to look at the signs that came up
         private const float RoccoSpinDuration = 0.65f;
         private const float RoccoSquashDuration = 0.34f;
         private const float RoccoAnticipateDuration = 0.28f;
@@ -24,6 +25,8 @@ namespace DominoRush.Core.Boot
         private VfxDirector vfx;
         private bool[] clackPlayed = new bool[0];
         private float chainStartTime = -1f;
+        private float standTime = -1f; // when the fallen line starts to stand up again
+        private Quaternion[] fallenRotations;
         private int chainStones;
         private string chainMaterial = "wood";
         private float cardLife;
@@ -53,6 +56,8 @@ namespace DominoRush.Core.Boot
         public ElementCombo ActiveCombo => combo != null && !skipping && chainStartTime >= 0f && ChainTime < TumbleTimelineBuilder.ChainSeconds + 0.1f ? combo : null;
         public float ChainTime => Time.time - chainStartTime;
 
+        private FloatingRewardText gradeText;
+
         public void TapCombo()
         {
             var running = ActiveCombo;
@@ -69,7 +74,8 @@ namespace DominoRush.Core.Boot
             if (vfx == null) return;
             var stone = world.dominoes[((beat + 1) * ElementCombo.StonesPerElement) - 1].pivot.position;
             vfx.ElementHit(running.Element(beat), stone, perfect);
-            vfx.FloatingText(perfect ? "PERFECT!" : "GOOD", AheadOfCamera(2.2f), perfect ? VfxPools.Gold : VfxPools.White, perfect ? 1.05f : 0.85f);
+            if (gradeText != null) gradeText.Hide(); // one verdict at a time
+            gradeText = vfx.FloatingText(perfect ? "PERFECT!" : "GOOD", AheadOfCamera(2.2f), perfect ? VfxPools.Gold : VfxPools.White, perfect ? 1.05f : 0.85f);
             if (perfect && cameraRig != null) cameraRig.Shake(0.05f, 0.16f);
         }
 
@@ -92,6 +98,7 @@ namespace DominoRush.Core.Boot
             var name = combo.IsHarmony ? "HARMONY!" : run == 4 ? "FOUR IN A ROW!" : run == 3 ? "TRIPLE!" : run == 2 ? "PAIR!" : "COMBO";
             fx.FloatingText(name + " +" + coins, AheadOfCamera(0.5f), VfxPools.Gold, plain ? 0.85f : 1.1f);
             if (plain) return;
+            if (gradeText != null) gradeText.Hide(); // the signs need its place
             fx.Celebrate(combo, run, lastBeat);
             if (audioDirector != null) audioDirector.PlayRedeem(run > 2 || combo.IsHarmony);
         }
@@ -176,6 +183,12 @@ namespace DominoRush.Core.Boot
             }
 
             chainStartTime = -1f;
+            if (chainStones > 0)
+            {
+                standTime = Time.time + StandDelay;
+                fallenRotations = world.dominoes.ConvertAll(stone => stone.pivot.rotation).ToArray();
+            }
+
             EndHitStop();
             if (cameraRig != null) cameraRig.SetFollow(0f);
             if (cardLife > 0f) cardLife = 0f;
@@ -380,6 +393,7 @@ namespace DominoRush.Core.Boot
             {
                 UpdateDominoesAbsolute(Time.time - chainStartTime);
             }
+            else if (standTime >= 0f) StandStones();
 
             if (cardLife > 0f && world.cardVisual != null)
             {
@@ -532,6 +546,22 @@ namespace DominoRush.Core.Boot
             }
         }
 
+        // The line rises from the far end towards the player and turns its blank side out, ready to hide the next four
+        // elements. Starting a push earlier snaps it up at once (ResetDominoes).
+        private void StandStones()
+        {
+            var last = world.dominoes.Count - 1;
+            var elapsedStand = Time.time - standTime;
+            for (var i = 0; i <= last; i++)
+            {
+                var u = AccessibilitySettings.ReducedMotion ? (elapsedStand >= 0f ? 1f : 0f) : Mathf.Clamp01((elapsedStand - ((last - i) * 0.018f)) / 0.3f);
+                if (u <= 0f) continue;
+                world.dominoes[i].pivot.rotation = Quaternion.Slerp(fallenRotations[i], world.dominoes[i].restRotation, Mathf.SmoothStep(0f, 1f, u));
+                if (u >= 0.5f) world.ShowStone(i, -1);
+                if (i == 0 && u >= 1f) standTime = -1f;
+            }
+        }
+
         // Gravity-style fall (slow start, fast hit), then a short damped rebound off the next stone.
         private static float FallCurve(float u)
         {
@@ -591,6 +621,7 @@ namespace DominoRush.Core.Boot
             }
 
             chainStartTime = -1f;
+            standTime = -1f;
             chainStones = 0;
             cardLife = 0f;
             if (vfx != null) vfx.ClearAll();

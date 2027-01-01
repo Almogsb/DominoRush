@@ -151,7 +151,7 @@ namespace DominoRush.Core.Boot
             {
                 case CameraShot.BigMoment: return focusPosition + new Vector3(0f, 1.0f, 1.3f);
                 case CameraShot.Raid: return focusPosition + new Vector3(4.4f, 1.5f, 1.0f);
-                case CameraShot.Upgrade: return landmark + new Vector3(-0.25f * landmark.x, 8.2f, -7.2f);
+                case CameraShot.Upgrade: return landmark + new Vector3(-0.25f * landmark.x, 8.2f, -7.2f) + (landmark.z < 2f && landmark.x < 0f ? new Vector3(0.9f, 1.8f, 2.6f) : Vector3.zero); // Rocco stands in front of the near left plot: look over him
                 case CameraShot.WorldComplete: return homePosition + new Vector3(0f, 2.4f, -2.0f);
                 case CameraShot.PushIn: return focusPosition;
                 default: return homePosition;

@@ -141,6 +141,10 @@ namespace DominoRush.Tests.PlayMode
                 game.RequestPush();
                 yield return WaitSettled(game);
                 Assert.IsTrue(game.Session.LastResult.charged, "charged push path exercised");
+                var line = game.World.dominoes;
+                Assert.Greater(Quaternion.Angle(line[10].pivot.rotation, line[10].restRotation), 5f, "the line has fallen");
+                yield return new WaitForSeconds(3.5f);
+                Assert.IsTrue(line.TrueForAll(stone => Quaternion.Angle(stone.pivot.rotation, stone.restRotation) < 0.1f), "the line stands up again for the next push");
 
                 game.SaveNow();
                 var coinsBefore = game.Session.Coins;

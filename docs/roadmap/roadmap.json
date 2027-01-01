@@ -1,6 +1,6 @@
 ﻿{
     "schemaVersion":  1,
-    "updatedAt":  "2027-01-01T23:30:00+09:00",
+    "updatedAt":  "2027-01-01T23:50:00+09:00",
     "product":  "Domino Rush 2.0 - Tumble Kingdoms (Unity 6 client + .NET server)",
     "currentPhase":  "phase-0",
     "phaseWeights":  {
@@ -1404,6 +1404,11 @@
                      }
                  ],
     "log":  [
+                {
+                    "at":  "2027-01-01T23:50:00+09:00",
+                    "title":  "Unity release 1: fixes after the merge",
+                    "detail":  "Fixes after the release 1 merge. The fallen line stands up again, blank, before the next push. Combo texts and signs stay on screen while the camera turns and no longer cover each other. Rocco no longer hides the near left landmark during its upgrade. Butterflies fade out near the camera. Deleting all progress is no longer the bright button. The half-second stalls seen on the development laptop are waits in the Windows display step with its NVIDIA card (8 of 8 runs side by side), none with the Intel card (0 of 4), with no processor time used; the game code is not the cause. Not run on a phone."
+                },
                 {
                     "at":  "2027-01-01T23:30:00+09:00",
                     "title":  "Unity release 1: hidden elements and combo",
