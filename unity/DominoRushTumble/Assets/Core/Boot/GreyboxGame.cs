@@ -71,6 +71,19 @@ namespace DominoRush.Core.Boot
             go.AddComponent<GreyboxGame>();
         }
 
+        // "Try again" on the error screen: the bootstrap above runs once per launch, so a reloaded scene needs its own.
+        public static void Reload()
+        {
+            UnityEngine.SceneManagement.SceneManager.sceneLoaded += BootstrapAfterReload;
+            UnityEngine.SceneManagement.SceneManager.LoadScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene().buildIndex);
+        }
+
+        private static void BootstrapAfterReload(UnityEngine.SceneManagement.Scene scene, UnityEngine.SceneManagement.LoadSceneMode mode)
+        {
+            UnityEngine.SceneManagement.SceneManager.sceneLoaded -= BootstrapAfterReload;
+            Bootstrap();
+        }
+
         private void Awake()
         {
             Application.targetFrameRate = 60;
@@ -502,8 +515,8 @@ namespace DominoRush.Core.Boot
             CaptureAmbientHomes();
 
             Rig = gameObject.AddComponent<CameraRig>();
-            var homePosition = new Vector3(0f, 12.4f, -13.5f);
-            var homeRotation = Quaternion.LookRotation(new Vector3(0f, 1.5f, 4.1f) - homePosition);
+            var homePosition = new Vector3(0f, 10.5f, -14.5f);
+            var homeRotation = Quaternion.LookRotation(new Vector3(0f, 0.2f, 4.1f) - homePosition);
             var focusPosition = new Vector3(0f, 7.2f, -6.9f);
             var focusRotation = Quaternion.LookRotation(new Vector3(0f, 1.0f, 4.5f) - focusPosition);
             Rig.Configure(MainCamera, homePosition, homeRotation, focusPosition, focusRotation);
@@ -514,6 +527,52 @@ namespace DominoRush.Core.Boot
             Director = gameObject.AddComponent<TumblePresentationDirector>();
             Director.Configure(World, AudioDirector, Rig, this);
             SetupPostProcessing();
+        }
+
+        private Material valleySky;
+        private Material worldSky;
+
+        // Sky, sunlight and bounce light of each world. The valley keeps its photographed sky.
+        private void ApplyAtmosphere(int world)
+        {
+            if (valleySky == null) valleySky = RenderSettings.skybox;
+            var top = new[] { Color.white, new Color(0.36f, 0.62f, 0.98f), new Color(0.06f, 0.04f, 0.18f), new Color(0.24f, 0.56f, 1f), new Color(0.3f, 0.66f, 0.86f), new Color(0.02f, 0.03f, 0.14f) };
+            var horizon = new[] { Color.white, new Color(1f, 0.78f, 0.88f), new Color(0.36f, 0.22f, 0.6f), new Color(0.9f, 0.96f, 1f), new Color(1f, 0.88f, 0.66f), new Color(0.3f, 0.2f, 0.5f) };
+            var light = new[] { new Color(1f, 0.95f, 0.78f), new Color(1f, 0.92f, 0.86f), new Color(0.74f, 0.72f, 1f), new Color(1f, 0.97f, 0.9f), new Color(1f, 0.9f, 0.72f), new Color(0.66f, 0.74f, 1f) };
+            var strength = new[] { 1.05f, 1.0f, 1.05f, 1.1f, 1.05f, 1.0f };
+            var sky = new[] { new Color(0.68f, 0.86f, 1f), new Color(0.86f, 0.84f, 1f), new Color(0.72f, 0.66f, 1f), new Color(0.74f, 0.88f, 1f), new Color(0.78f, 0.84f, 0.94f), new Color(0.62f, 0.66f, 1f) };
+            var bounce = new[] { new Color(0.6f, 0.56f, 0.42f), new Color(0.72f, 0.5f, 0.56f), new Color(0.46f, 0.38f, 0.66f), new Color(0.66f, 0.7f, 0.66f), new Color(0.62f, 0.52f, 0.4f), new Color(0.42f, 0.38f, 0.62f) };
+            var night = world == 2 || world == 5;
+
+            if (world > 0 && worldSky == null)
+            {
+                var shader = Shader.Find("DominoRush/SkyGradient");
+                if (shader != null) worldSky = new Material(shader);
+            }
+
+            if (world > 0 && worldSky != null)
+            {
+                worldSky.SetColor("_TopColor", top[world]);
+                worldSky.SetColor("_HorizonColor", horizon[world]);
+                worldSky.SetColor("_BottomColor", horizon[world]);
+                worldSky.SetColor("_SunColor", night ? new Color(0.94f, 0.94f, 1f) : new Color(1f, 0.92f, 0.72f));
+                worldSky.SetVector("_SunDirection", night ? new Vector4(0.16f, 0.24f, 1f, 0f) : new Vector4(0.35f, 0.5f, 0.6f, 0f));
+                worldSky.SetFloat("_SunSize", world == 5 ? 0.13f : world == 2 ? 0.005f : 0.045f); // the festival has its big moon, the cavern no sun
+                worldSky.SetFloat("_SunIntensity", world == 5 ? 1.1f : world == 2 ? 0f : 4f);
+                worldSky.SetFloat("_SunGlow", world == 2 ? 0f : 0.5f);
+                worldSky.SetFloat("_CloudCoverage", night ? 0f : world == 3 ? 0.62f : 0.46f);
+                worldSky.SetColor("_CloudColor", night ? top[world] : Color.white);
+            }
+
+            RenderSettings.skybox = world > 0 && worldSky != null ? worldSky : valleySky;
+            RenderSettings.reflectionIntensity = night ? 0.35f : 1f;
+            RenderSettings.ambientSkyColor = sky[world];
+            RenderSettings.ambientEquatorColor = world == 0 ? new Color(0.86f, 0.9f, 0.72f) : Color.Lerp(sky[world], horizon[world], 0.5f);
+            RenderSettings.ambientGroundColor = bounce[world];
+            var key = FindFirstObjectByType<Light>();
+            if (key == null) return;
+            key.color = light[world];
+            key.intensity = strength[world];
         }
 
         public void PlayHudCoinStream(Vector3 worldPosition, int amount)
@@ -696,7 +755,7 @@ namespace DominoRush.Core.Boot
                 AudioDirector.PlayBuildTap();
                 AudioDirector.PlayUpgrade();
                 AudioDirector.Haptic(HapticStrength.Light);
-                SetBanner("Repaired " + landmarkName + "! +" + Config.incoming.rebuildRewardCoins + " coins");
+                SetBanner("Repaired " + landmarkName + "! " + Config.incoming.rebuildRewardCoins + " coins back");
             }
             else if (result.worldCompleted)
             {
@@ -708,18 +767,18 @@ namespace DominoRush.Core.Boot
                 Session.AdvanceWorldIfComplete();
                 if (Session.Kingdom.WorldId != worldBefore)
                 {
-                    SetBanner(completedWorldName + " complete! " + Session.Kingdom.WorldName + " unlocked!");
+                    SetBanner(completedWorldName + " complete! +" + Config.worldRewards.worldGems + " gems. " + Session.Kingdom.WorldName + " unlocked!");
                 }
                 else
                 {
-                    SetBanner(completedWorldName + " complete! More worlds are coming soon.");
+                    SetBanner("All " + Config.worlds.Length + " worlds are complete! Your kingdom is whole again.");
                 }
             }
             else if (result.landmarkCompleted)
             {
                 AudioDirector.PlayJackpot();
                 AudioDirector.Haptic(HapticStrength.Medium);
-                SetBanner(landmarkName + " is finished!");
+                SetBanner(landmarkName + " is finished! +" + Config.worldRewards.landmarkGems + " gems");
             }
             else
             {
@@ -731,8 +790,34 @@ namespace DominoRush.Core.Boot
 
             RefreshWorld();
             StartCoroutine(PopLandmark(result.landmarkIndex));
+            if (returnHome != null) StopCoroutine(returnHome);
+            returnHome = StartCoroutine(ReturnHome(result.worldCompleted ? 3.5f : 1.8f));
             SaveNow();
             UpdateFtueStage();
+        }
+
+        private float lastActive;
+        private Coroutine returnHome;
+
+        private IEnumerator ReturnHome(float seconds)
+        {
+            yield return new WaitForSeconds(seconds);
+            if (!Busy && Rig != null && (BuildMode == null || !BuildMode.Active)) Rig.SetShot(CameraShot.Home);
+        }
+
+        // What the player bought is worn in every world.
+        public void ApplyCosmetics()
+        {
+            if (World == null || Session == null) return;
+            GreyboxWorldBuilder.SetRoccoOutfit(World, Session.Shop.IsOwned("rocco-skin") ? "astro" : GreyboxWorldBuilder.OutfitForWorld(World.themeWorldIndex));
+            GreyboxWorldBuilder.SetGoldenDominoes(World, Session.Shop.IsOwned("golden-dominoes"));
+        }
+
+        // Attacks found on return are shown once: the board and the save follow first.
+        public void ShowAttackDamage()
+        {
+            RefreshWorld();
+            SaveNow();
         }
 
         public void RequestIncomingWreck()
@@ -740,11 +825,12 @@ namespace DominoRush.Core.Boot
             if (Busy || Session == null) return;
             var result = Session.SimulateIncomingWreck();
             RefreshWorld();
-            if (result.blocked)
+            if (!result.ok) SetBanner("Nothing is built yet, so there is nothing to attack.");
+            else if (result.blocked)
             {
                 AudioDirector.PlayShield();
                 AudioDirector.Haptic(HapticStrength.Light);
-                SetBanner("Your shield blocked a wreck! Raid them back for a bonus.");
+                SetBanner("Your shield blocked an attack! +" + result.coins + " coins");
             }
             else if (result.ok && result.landmarkIndex >= 0)
             {
@@ -774,7 +860,7 @@ namespace DominoRush.Core.Boot
                 AudioDirector.PlayCoin();
                 AudioDirector.Haptic(HapticStrength.Medium);
                 SetBanner((stokeBonusBp >= 0 ? DominoRush.Features.Raid.StokeMath.Grade(stokeBonusBp) + " timing! " : "Raid won! ") + "+" + launch.stolen + " coins"
-                    + (launch.revenge ? ", with " + launch.bonusCoins + " for revenge" : string.Empty));
+                    + (launch.revenge ? ", with revenge bonus" : launch.shieldBroken ? ". Their shield took half" : string.Empty));
             }
             else if (Session.PendingTokenKind == "wreck")
             {
@@ -788,7 +874,7 @@ namespace DominoRush.Core.Boot
 
                 AudioDirector.PlayWreck();
                 AudioDirector.Haptic(HapticStrength.Medium);
-                SetBanner(wreck.shieldBroken ? "Wreck won! Their shield is broken." : "Wreck won! Their landmark is damaged.");
+                SetBanner((wreck.shieldBroken ? "Their shield is broken! +" : "Their landmark is down! +") + wreck.coins + " coins");
             }
 
             PromptKind = null;
@@ -838,7 +924,7 @@ namespace DominoRush.Core.Boot
 
             if (SaveStore != null && File.Exists(SaveStore.FilePath))
             {
-                try { File.Delete(SaveStore.FilePath); } catch { }
+                try { File.Delete(SaveStore.FilePath); File.Delete(SaveStore.BackupPath); } catch { }
             }
 
             if (SaveStore == null) SetPersistenceEnabled(true);
@@ -861,13 +947,14 @@ namespace DominoRush.Core.Boot
             Session.ApplyDailyGrants();
             RefreshWorld();
             SaveNow();
-            SetBanner("Daily cycle applied: +" + (Config.daily.questsEventsCoins + Config.daily.giftsCoins + Config.daily.adsCoins) + " coins, Sparring vaults accrued, pushes refilled.");
+            SetBanner("One day passed: rival vaults grew and pushes are full.");
         }
 
         // Phones kill backgrounded apps without warning, so progress is written when the app leaves the screen.
         private void OnApplicationPause(bool paused)
         {
             if (paused) SaveNow();
+            else if (Session != null && AudioDirector != null && !Busy) GrantDailyGift(); // back after midnight without a restart
         }
 
         private void OnApplicationQuit()
@@ -972,6 +1059,7 @@ namespace DominoRush.Core.Boot
             if (World.themeWorldIndex != Session.Kingdom.WorldIndex)
             {
                 GreyboxWorldBuilder.ApplyWorldTheme(World, Config, Session.Kingdom.WorldIndex);
+                ApplyAtmosphere(World.themeWorldIndex);
             }
 
             for (var i = 0; i < World.landmarks.Count && i < Session.Kingdom.Landmarks.Count; i++)
@@ -981,6 +1069,7 @@ namespace DominoRush.Core.Boot
             }
 
             if (World.playerShieldRing != null) World.playerShieldRing.SetActive(Session.Shields > 0);
+            ApplyCosmetics();
         }
 
         private void ShowWorldBeacon()
@@ -1080,6 +1169,9 @@ namespace DominoRush.Core.Boot
         private void Update()
         {
             if (World == null) return;
+            // A player reading a menu or looking around needs fewer frames: half rate saves battery.
+            if (Busy || Input.touchCount > 0 || Input.anyKey || (BuildMode != null && BuildMode.Active)) lastActive = Time.unscaledTime;
+            UnityEngine.Rendering.OnDemandRendering.renderFrameInterval = Time.unscaledTime - lastActive > 10f ? 2 : 1;
             var dt = Time.deltaTime;
             var spin = dt * 40f;
             for (var i = 0; i < World.landmarks.Count; i++)

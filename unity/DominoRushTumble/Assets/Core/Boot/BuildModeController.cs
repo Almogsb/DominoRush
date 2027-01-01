@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using DominoRush.Core.Accessibility;
 using DominoRush.Core.UI;
+using DominoRush.Core.State;
 using DominoRush.Features.Build;
 using UnityEngine;
 using UnityEngine.UI;
@@ -86,7 +87,7 @@ namespace DominoRush.Core.Boot
 
         public void Open()
         {
-            if (Active || game == null || game.World == null) return;
+            if (Active || game == null || game.World == null || game.Busy) return;
             EnsureCampaign();
             if (campaign == null || campaign.Levels.Count == 0) return;
             Active = true;
@@ -118,7 +119,7 @@ namespace DominoRush.Core.Boot
             if (stage != null) stage.Clear();
             if (ui != null && ui.Canvas != null) Destroy(ui.Canvas.gameObject);
             ui = null;
-            if (game != null && game.World != null) GreyboxWorldBuilder.SetRoccoOutfit(game.World, GreyboxWorldBuilder.OutfitForWorld(game.World.themeWorldIndex));
+            if (game != null) game.ApplyCosmetics();
             RestoreCamera();
             SetTumbleWorldVisible(true);
             if (game.Hud != null)
@@ -235,7 +236,7 @@ namespace DominoRush.Core.Boot
             if (game.World.cardVisual != null) game.World.cardVisual.SetActive(false);
             if (game.World.beacon != null) game.World.beacon.SetActive(false);
             if (game.World.playerShieldRing != null) game.World.playerShieldRing.SetActive(visible && game.Session != null && game.Session.Shields > 0);
-            if (game.World.candyProps != null) game.World.candyProps.SetActive(visible && game.World.themeWorldIndex == 1);
+            if (game.World.scenery != null) game.World.scenery.SetActive(visible);
         }
 
         // ---------- level select ----------
@@ -403,6 +404,7 @@ namespace DominoRush.Core.Boot
             skipReplay = false;
             LastResult = null;
             currentLevel = level;
+            planned = false;
             placements.Clear();
             ClearScreen();
             ScreenState = "build";
@@ -692,6 +694,7 @@ namespace DominoRush.Core.Boot
             if (Busy || currentLevel == null) return;
             foreach (var pair in new List<KeyValuePair<int, string>>(placements)) stage.RemoveStone(pair.Key);
             placements.Clear();
+            planned = true;
             var plan = BuildAutoPlanner.Plan(currentLevel);
             foreach (var placement in plan)
             {
@@ -700,13 +703,14 @@ namespace DominoRush.Core.Boot
             }
 
             selectedStone = FirstAvailableStone();
-            ShowToast("A working plan is on the board. Tap TOPPLE!");
+            ShowToast("A plan for one star. Build your own for three!");
             UpdateUi();
         }
 
         private void OnClear()
         {
             if (Busy || currentLevel == null) return;
+            planned = false;
             foreach (var pair in new List<KeyValuePair<int, string>>(placements)) stage.RemoveStone(pair.Key);
             placements.Clear();
             UpdateUi();
@@ -1002,16 +1006,10 @@ namespace DominoRush.Core.Boot
                 if (game != null) game.PlayHudCelebration(result.Stars >= 3);
             }
 
-            // Persist best stars.
-            if (game != null && game.Session != null)
-            {
-                var updated = BuildCampaign.MergeBest(StarsMap(), currentLevel.LevelId, result.Stars);
-                game.Session.SetBuildStars(BuildCampaign.EncodeStars(updated));
-                game.SaveNow();
-            }
-
+            var reward = game.Session.RecordBuildResult(currentLevel.LevelId, result.Stars, planned);
+            game.SaveNow();
             Busy = false;
-            ShowResult(result);
+            ShowResult(result, reward);
         }
 
         private string SpeedLabel()
@@ -1102,12 +1100,15 @@ namespace DominoRush.Core.Boot
             }
         }
 
-        private void ShowResult(BuildToppleResult result)
+        private bool planned; // the board came from AUTO, which counts for one star
+
+        private void ShowResult(BuildToppleResult result, BuildRewardResult reward)
         {
+            var stars = reward.countedStars;
             ScreenState = "result";
             if (overlayRoot != null) Destroy(overlayRoot.gameObject);
             string note;
-            if (result.IsSuccess) note = result.Stars >= 3 ? "A perfect run!" : "The chain reached the finish. Try again for more stars.";
+            if (result.IsSuccess) note = stars >= 3 ? "A perfect run!" : planned ? "AUTO earns one star. Build your own run for all three." : "The chain reached the finish. Try again for more stars.";
             else if (result.Stalls.Count > 0)
             {
                 var reason = result.Stalls[0].Reason;
@@ -1124,7 +1125,7 @@ namespace DominoRush.Core.Boot
             UiFactory.PreferredHeight(starRow.gameObject, 190f);
             for (var i = 0; i < 3; i++)
             {
-                var earned = i < result.Stars;
+                var earned = i < stars;
                 var star = UiFactory.RichIcon(starRow, "Star" + i, earned ? "star" : "glyph_star", i == 1 ? 190f : 150f);
                 star.rectTransform.anchoredPosition = new Vector2((i - 1) * 190f, i == 1 ? 14f : -10f);
                 if (!earned) star.color = UiTheme.WellLip;
@@ -1132,16 +1133,17 @@ namespace DominoRush.Core.Boot
             }
 
             UiFactory.Label(column, "Note", note, UiTheme.Body, UiTheme.Muted, TextAnchor.MiddleCenter);
+            if (reward.newStars > 0) GameUiController.AddRewardTiles(column, reward.coins, 0, 0, 0, reward.gems);
             var stats = UiFactory.MakeRow(column, "Stats", UiFactory.Tall(136f), 16f);
             Stat(stats, "Score", result.Score.ToString(CultureInfo.InvariantCulture));
-            Stat(stats, "Gems", result.Gems.ToString(CultureInfo.InvariantCulture));
+            Stat(stats, "Gem stones", result.Gems.ToString(CultureInfo.InvariantCulture));
             Stat(stats, "Stones", result.Placements.Count.ToString(CultureInfo.InvariantCulture));
             if (result.BridgesUsed > 0) Stat(stats, "Bridges", result.BridgesUsed.ToString(CultureInfo.InvariantCulture));
             if (result.Replays > 0) Stat(stats, "Replays", result.Replays.ToString(CultureInfo.InvariantCulture));
 
             // The strongest button is always the most useful next step.
             var next = campaign.NextLevel(currentLevel);
-            var nextUnlocked = next != null && result.Stars >= 1 && campaign.IsLevelUnlocked(next.WorldId, next.LevelId, StarsMap());
+            var nextUnlocked = next != null && stars >= 1 && campaign.IsLevelUnlocked(next.WorldId, next.LevelId, StarsMap());
             if (nextUnlocked) UiFactory.PreferredHeight(UiFactory.ButtonPrimary(column, "Next", "Next level", () => StartLevel(next)).gameObject, UiFactory.Tall(124f));
             else UiFactory.PreferredHeight(UiFactory.ButtonPrimary(column, "Retry", "Try again", () => StartLevel(currentLevel)).gameObject, UiFactory.Tall(124f));
             var row = UiFactory.MakeRow(column, "Buttons", UiFactory.Tall(104f), 20f);

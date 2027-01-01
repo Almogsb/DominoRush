@@ -5,18 +5,18 @@ namespace DominoRush.Features.Tumble
 {
     public static class TumbleTimelineBuilder
     {
+        public const int CourseStones = 48; // every push topples the whole line: a run that stops half-way reads as a failure
         public const float ChainStart = 0.12f;
         public const float OutcomeBannerAt = 1.55f;
         public const float SettledAt = 2.25f;
 
-        public static TumbleTimelineEvent[] Build(TumbleConfig config, string lane, TumbleResult result, SeededRng rng)
+        public static TumbleTimelineEvent[] Build(TumbleConfig config, string lane, TumbleResult result)
         {
             var events = new List<TumbleTimelineEvent>();
             var outcome = result.outcome;
             var material = lane == LaneIds.Relics ? "candy" : (lane == LaneIds.Guard ? "stone" : "wood");
             if (result.charged) material = "gold";
-            var baseStones = BaseStones(outcome);
-            var stones = baseStones + rng.Range(0, 8);
+            var stones = CourseStones;
             var chainDuration = ChainDuration(outcome);
 
             events.Add(new TumbleTimelineEvent { t = 0f, kind = "lineup" });
@@ -106,21 +106,6 @@ namespace DominoRush.Features.Tumble
                 case TumbleOutcomes.Shield: return 1.0f;
                 case TumbleOutcomes.CoinsMedium: return 0.95f;
                 default: return 0.9f;
-            }
-        }
-
-        private static int BaseStones(string outcome)
-        {
-            switch (outcome)
-            {
-                case TumbleOutcomes.Jackpot: return 48;
-                case TumbleOutcomes.CoinsLarge: return 34;
-                case TumbleOutcomes.Raid: return 30;
-                case TumbleOutcomes.Wreck: return 26;
-                case TumbleOutcomes.Relic: return 24;
-                case TumbleOutcomes.Shield: return 20;
-                case TumbleOutcomes.CoinsMedium: return 18;
-                default: return 12;
             }
         }
     }

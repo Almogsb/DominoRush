@@ -32,15 +32,16 @@ namespace DominoRush.Core.UI
         private static readonly Dictionary<string, SheetStyle> SheetStyles = new Dictionary<string, SheetStyle>
         {
             { "hub", new SheetStyle("Kingdom", "Everything beyond the board", "crown", UiTheme.Violet) },
-            { "raid", new SheetStyle("Rivals", "Sparring partners, not real players", "raid", UiTheme.Coral) },
+            { "raid", new SheetStyle("Rivals", "Computer players with real vaults", "raid", UiTheme.Coral) },
             { "album", new SheetStyle("Relic album", "Finish a set for a big reward", "album", UiTheme.Violet) },
             { "quests", new SheetStyle("Quests", "Small goals, daily rewards", "quests", UiTheme.Mint) },
             { "events", new SheetStyle("Events", "Here for a limited time", "events", UiTheme.Pink) },
             { "pass", new SheetStyle("Tumble Pass", "Play, climb tiers, collect", "pass", UiTheme.Blue) },
-            { "shop", new SheetStyle("Shop", "Preview: nothing here costs real money", "shop", UiTheme.Coral) },
+            { "shop", new SheetStyle("Shop", "Spend the gems you earn by playing", "shop", UiTheme.Coral) },
             { "guild", new SheetStyle("Guild", "Preview with sample members", "guild", UiTheme.Mint) },
-            { "league", new SheetStyle("League", "Preview with sample rivals", "league", UiTheme.Violet) },
+            { "league", new SheetStyle("League", "A weekly race against computer players", "league", UiTheme.Violet) },
             { "how", new SheetStyle("How rewards work", "The rules, in plain words", "how", UiTheme.Blue) },
+            { "privacy", new SheetStyle("Privacy", "What this game keeps, and where", "how", UiTheme.Blue) },
             { "settings", new SheetStyle("Settings", "Sound, comfort and privacy", "settings", UiTheme.Ink) },
             { "world", new SheetStyle("World map", "Build landmarks to travel on", "world", UiTheme.Mint) },
             { "dev", new SheetStyle("Developer", "Only in development builds", "settings", UiTheme.Ink) },
@@ -69,7 +70,7 @@ namespace DominoRush.Core.UI
 
         private void OpenSheet(string name)
         {
-            if (!SheetStyles.ContainsKey(name)) return;
+            if (!SheetStyles.ContainsKey(name) || (name == "guild" && !game.Config.guild.enabled)) return;
             if (game.AudioDirector != null) game.AudioDirector.PlayUiOpen();
             ShowSheet(name, -1f);
         }
@@ -120,6 +121,7 @@ namespace DominoRush.Core.UI
                 case "guild": BuildGuildSheet(content); break;
                 case "league": BuildLeagueSheet(content); break;
                 case "how": BuildHowSheet(content); break;
+                case "privacy": BuildPrivacySheet(content); break;
                 case "settings": BuildSettingsSheet(content); break;
                 case "world": BuildWorldSheet(content); break;
                 case "dev": if (Debug.isDebugBuild) BuildDevSheet(content); break;
@@ -239,12 +241,12 @@ namespace DominoRush.Core.UI
             UiFactory.Pin(pill, 1f, 0.5f, -28f, 0f, pill.sizeDelta.x, 56f);
         }
 
-        private static readonly string[] RewardKinds = { "coin", "card", "shield", "push" };
+        private static readonly string[] RewardKinds = { "coin", "gem", "card", "shield", "push" };
 
         // Picture + amount for each part of a reward.
-        private static float RewardChips(Transform parent, float x, float y, int coins, int cards, int shields, int pushes, bool big = false)
+        private static float RewardChips(Transform parent, float x, float y, int coins, int cards, int shields, int pushes, bool big = false, int gems = 0)
         {
-            var values = new[] { coins, cards, shields, pushes };
+            var values = new[] { coins, gems, cards, shields, pushes };
             var size = big ? 52f : 42f;
             for (var i = 0; i < values.Length; i++)
             {
@@ -261,7 +263,7 @@ namespace DominoRush.Core.UI
         }
 
         // Goal with a reward: quests, weekly, milestones and awards all look and behave the same.
-        private void RewardRow(RectTransform content, string icon, string title, int coins, int cards, int shields, int pushes, int progress, int target, bool claimed, Action onClaim, string detail = null)
+        private void RewardRow(RectTransform content, string icon, string title, int coins, int cards, int shields, int pushes, int progress, int target, bool claimed, Action onClaim, string detail = null, int gems = 0)
         {
             var ready = !claimed && progress >= target;
             var root = (RectTransform)UiFactory.Card(content, "RewardRow").transform.parent;
@@ -282,7 +284,7 @@ namespace DominoRush.Core.UI
                 UiFactory.Fit(detailLabel);
             }
 
-            RewardChips(root, 150f, -height * 0.5f + 60f, coins, cards, shields, pushes);
+            RewardChips(root, 150f, -height * 0.5f + 60f, coins, cards, shields, pushes, false, gems);
             var bar = UiFactory.ProgressBar(root, "Progress", target > 0 ? progress / (float)target : 1f, ready || claimed ? UiTheme.Mint : SheetAccent, 14f);
             var track = (RectTransform)bar.transform.parent;
             UiFactory.Anchor(track, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0f));
@@ -341,11 +343,13 @@ namespace DominoRush.Core.UI
             NavTile(row, "world", UiTheme.Mint, "World map", session.Kingdom.WorldName, 0, () => OnRail(RailWorld));
             NavTile(row, "raid", UiTheme.Coral, "Rivals", session.Raids.Rivals.Count + " to raid", session.HasPendingToken ? 1 : 0, () => OnRail(RailRaid));
             row = TileRow(content, 300f);
-            NavTile(row, "guild", UiTheme.Mint, "Guild", "Chest level " + session.Guild.ChestLevel, GuildReady(session), () => OnRail(RailGuild));
-            NavTile(row, "league", UiTheme.Violet, "League", "Rank " + session.League.Rank, LeagueReady(session), () => OnRail(RailLeague));
+            NavTile(row, "events", UiTheme.Pink, "Events", "Limited-time goals", eventsReady, () => OnRail(RailEvents));
+            NavTile(row, "pass", UiTheme.Blue, "Tumble Pass", "Tier " + session.Pass.Tier + " of " + game.Config.pass.tiers, session.Pass.DailyReadyCount(), () => OnRail(RailPass));
             row = TileRow(content, 300f);
+            NavTile(row, "league", UiTheme.Violet, "League", "Rank " + session.League.Rank, LeagueReady(session), () => OnRail(RailLeague));
             NavTile(row, "trophy", UiTheme.Gold, "Awards", session.Achievements.ClaimedCount + " of " + session.AchievementViews().Count + " claimed", session.ReadyAchievementCount(), () => OnRail(RailAwards));
-            NavTile(row, "how", UiTheme.Blue, "How it works", "Odds and fair play", 0, () => OpenSheet("how"));
+            if (game.Config.guild.enabled) RowButton(Row(content, "guild", UiTheme.Mint, "Guild", "Chest level " + session.Guild.ChestLevel, 260f), "Open", false, () => OpenSheet("guild"));
+            RowButton(Row(content, "how", UiTheme.Blue, "How it works", "Odds and fair play", 260f), "Open", false, () => OpenSheet("how"));
         }
 
         // ---------- Rivals ----------
@@ -365,7 +369,7 @@ namespace DominoRush.Core.UI
             {
                 var revenge = session.RevengeTargetId == rival.id;
                 var row = Row(content, "crown", UiTheme.Coral, rival.name,
-                    "Vault " + UiText.FormatNumber(rival.vault) + "\n" + (rival.shield > 0 ? "Shield up" : "No shield") + ", " + (rival.damagedLandmarks == 0 ? "nothing damaged" : rival.damagedLandmarks + " damaged"), 270f, 176f);
+                    "Vault " + UiText.FormatNumber(rival.vault) + ", +" + UiText.FormatNumber(rival.profile.vaultIncomePerDayCoins) + " a day\n" + StrikeDifficulty(rival.profile.strikeWindowBp) + (rival.shield > 0 ? ", shield up" : ", no shield"), 270f, 176f);
                 var steal = UiFactory.Label(row, "StealHint", "You can take", UiTheme.Tiny, UiTheme.Muted, TextAnchor.MiddleRight);
                 UiFactory.Pin(steal.rectTransform, 1f, 0.5f, -28f, 32f, 230f, 40f);
                 UiFactory.Fit(steal);
@@ -381,7 +385,10 @@ namespace DominoRush.Core.UI
                 }
             }
 
-            Note(content, "One raid takes at most " + UiText.FormatNumber(config.rivals.stealCapCoins) + " coins. If a rival hits you, raiding them back within " + config.raid.revengeHours + " hours pays " + config.raid.revengeBonusBp / 100 + "% more.");
+            Section(content, "How raids work");
+            Explain(content, "raid", UiTheme.Coral, "Pick your risk", "A rich rival pays more but is harder to hit. A perfect strike doubles the coins.");
+            Explain(content, "shield", UiTheme.Blue, "They raid too", "While you are away rivals may damage a landmark. A shield stops one attack and pays " + config.incoming.blockRewardCoins + " coins.");
+            Note(content, "One raid takes at most " + UiText.FormatNumber(config.rivals.stealCapCoins) + " coins before the strike bonus. A shield halves it. If a rival hits you, raiding them back within " + config.raid.revengeHours + " hours pays " + config.raid.revengeBonusBp / 100 + "% more.");
         }
 
         // ---------- Album ----------
@@ -426,7 +433,7 @@ namespace DominoRush.Core.UI
                 }
             }
 
-            Note(content, "Duplicates turn into " + config.duplicateDust + " dust each.");
+            Note(content, "A finished set also pays " + config.setCompletionGems + " gems. Duplicates turn into " + config.duplicateDust + " dust each, and into " + config.completeCardCoins + " coins once every relic is yours.");
         }
 
         private static void AlbumCard(Transform line, int index, bool owned)
@@ -468,9 +475,9 @@ namespace DominoRush.Core.UI
                 {
                     var claim = game.Session.ClaimDailyQuest(index);
                     if (game.AudioDirector != null) game.AudioDirector.PlayRedeem(claim.ok && claim.doubled);
-                    if (claim.ok) ShowBanner(claim.doubled ? "Quest reward doubled! +" + claim.coins + " coins" : "Quest reward claimed: " + RewardText(claim.coins, claim.cards, claim.shields, claim.pushes));
+                    if (claim.ok) ShowBanner("Quest reward claimed: " + RewardText(claim.coins, claim.cards, claim.shields, claim.pushes, claim.gems));
                     else ShowBanner("This quest is not finished yet.");
-                });
+                }, null, slot.gems);
             }
 
             var weekly = session.Quests.WeeklySlot();
@@ -482,7 +489,7 @@ namespace DominoRush.Core.UI
                     var claim = game.Session.ClaimWeeklyQuest();
                     if (game.AudioDirector != null) game.AudioDirector.PlayRedeem(claim.ok);
                     ShowBanner(claim.ok ? "Weekly reward claimed!" : "The weekly quest is not finished yet.");
-                });
+                }, null, weekly.gems);
             }
 
             Section(content, "Seven-day streak");
@@ -507,10 +514,10 @@ namespace DominoRush.Core.UI
                 var name = UiFactory.Label(tile.transform, "Name", "Day " + (i + 1), UiTheme.Tiny, isNext ? UiTheme.SelectedText : UiTheme.Muted, TextAnchor.MiddleCenter, true);
                 Place(name.rectTransform, 0.72f, 1f, 6f, -6f, 0f, -4f);
                 UiFactory.Fit(name);
-                var kind = day.card > 0 ? "card" : day.shield > 0 ? "shield" : day.push > 0 ? "push" : "coin";
+                var kind = day.gem > 0 ? "gem" : day.card > 0 ? "card" : day.shield > 0 ? "shield" : day.push > 0 ? "push" : "coin";
                 var art = UiFactory.RichIcon(tile.transform, "Icon", kind, 68f);
                 art.color = new Color(1f, 1f, 1f, past ? 0.35f : 1f);
-                var amount = UiFactory.Label(tile.transform, "Amount", past ? string.Empty : day.coins > 0 ? UiText.FormatNumber(day.coins) : "+1", 27, isNext ? UiTheme.SelectedText : UiTheme.Text, TextAnchor.MiddleCenter, true);
+                var amount = UiFactory.Label(tile.transform, "Amount", past ? string.Empty : day.gem > 0 ? "+" + day.gem : day.coins > 0 ? UiText.FormatNumber(day.coins) : "+1", 27, isNext ? UiTheme.SelectedText : UiTheme.Text, TextAnchor.MiddleCenter, true);
                 Place(amount.rectTransform, 0f, 0.28f, 6f, -6f, 6f, 0f);
                 UiFactory.Fit(amount);
                 if (past) UiFactory.Pin(UiFactory.Glyph(tile.transform, "check", AccessibilitySettings.HighContrast ? UiTheme.Accent : UiTheme.OnTint(UiTheme.Mint), 40f).rectTransform, 0.5f, 0f, 0f, 10f, 40f, 40f);
@@ -522,7 +529,7 @@ namespace DominoRush.Core.UI
                 if (game.AudioDirector != null) game.AudioDirector.PlayRedeem(claim.ok);
                 if (!claim.ok) { ShowBanner("Come back tomorrow for the next day."); return; }
                 var day = days[Mathf.Clamp(claim.day - 1, 0, days.Length - 1)];
-                ShowRewardDialog("Day " + claim.day + " reward", day.coins, day.card, day.shield, day.push);
+                ShowRewardDialog("Day " + claim.day + " reward", day.coins, day.card, day.shield, day.push, day.gem);
             }));
             PanelButton(root, button, 108f);
             UiFactory.SetButtonInteractable(button, ready);
@@ -540,10 +547,11 @@ namespace DominoRush.Core.UI
             return null;
         }
 
-        private static string RewardText(int coins, int cards, int shields, int pushes)
+        private static string RewardText(int coins, int cards, int shields, int pushes, int gems = 0)
         {
             var parts = new List<string>();
             if (coins > 0) parts.Add(UiText.FormatNumber(coins) + " coins");
+            if (gems > 0) parts.Add(gems + " gems");
             if (cards > 0) parts.Add(cards + (cards == 1 ? " card" : " cards"));
             if (shields > 0) parts.Add(shields + (shields == 1 ? " shield" : " shields"));
             if (pushes > 0) parts.Add(pushes + (pushes == 1 ? " push" : " pushes"));
@@ -560,6 +568,7 @@ namespace DominoRush.Core.UI
                 case "raidsOrWrecks": return "Win " + target + " raid" + plural + " or wreck" + plural;
                 case "chargedPushes": return "Use " + target + " charged push" + (target == 1 ? string.Empty : "es");
                 case "bigMoments": return "Trigger " + target + " big win" + plural;
+                case "buildWins": return "Win " + target + " puzzle" + plural;
                 default: return metric + " " + target;
             }
         }
@@ -570,6 +579,7 @@ namespace DominoRush.Core.UI
             {
                 case "pushes": return "push";
                 case "upgrades": return "build";
+                case "buildWins": return "star";
                 case "raidsOrWrecks": return "raid";
                 case "chargedPushes": return "flame";
                 case "cards": return "card";
@@ -641,24 +651,7 @@ namespace DominoRush.Core.UI
             var config = game.Config.pass;
             var atTop = pass.Tier >= config.tiers;
             Hero(content, "pass", "Tier " + pass.Tier + " of " + config.tiers, atTop ? "Every tier is open. Well played!" : config.xpPerTier - pass.Xp % config.xpPerTier + " XP to the next tier", atTop ? 1f : pass.Xp % config.xpPerTier / (float)config.xpPerTier);
-            if (!pass.PremiumUnlocked)
-            {
-                var row = Row(content, "crown", UiTheme.Gold, "Premium track", "A second reward on every tier. Free in this preview.", 270f, 150f);
-                RowButton(row, "Unlock", true, () => SheetAction(() =>
-                {
-                    var result = game.Session.PurchaseSku("pass-premium");
-                    ShowBanner(result.ok ? "Premium track unlocked!" : "The premium track could not be unlocked.");
-                }), 220f);
-            }
-
-            var head = UiFactory.CreateRect("Heads", content);
-            UiFactory.PreferredHeight(head.gameObject, UiFactory.Tall(48f));
-            var free = UiFactory.Label(head, "Free", "Free", UiTheme.Body, UiTheme.Muted, TextAnchor.LowerCenter, true);
-            UiFactory.Anchor(free.rectTransform, new Vector2(0f, 0f), new Vector2(0.43f, 1f), new Vector2(0.5f, 0.5f));
-            free.rectTransform.offsetMin = free.rectTransform.offsetMax = Vector2.zero;
-            var premium = UiFactory.Label(head, "Premium", "Premium", UiTheme.Body, UiTheme.Muted, TextAnchor.LowerCenter, true);
-            UiFactory.Anchor(premium.rectTransform, new Vector2(0.57f, 0f), new Vector2(1f, 1f), new Vector2(0.5f, 0.5f));
-            premium.rectTransform.offsetMin = premium.rectTransform.offsetMax = Vector2.zero;
+            Note(content, "Pushes, quests, landmarks and raids earn XP. A new season starts in " + FormatSeconds((int)(pass.SeasonEndsUtc(session.Clock()) - session.Clock()).TotalSeconds) + "; rewards you forget are paid out then.");
 
             for (var tier = 1; tier <= config.tiers; tier++)
             {
@@ -670,44 +663,41 @@ namespace DominoRush.Core.UI
                     var line = UiFactory.Solid(row, "Line", reached ? UiTheme.Selected : UiTheme.Track);
                     line.raycastTarget = false;
                     var half = (UiFactory.Tall(118f) - 84f) * 0.5f; // from the disc above to this one
-                    UiFactory.Pin(line.rectTransform, 0.5f, 1f, 0f, half + 20f, 10f, half * 2f + 20f);
+                    UiFactory.Pin(line.rectTransform, 0f, 1f, 45f, half + 20f, 10f, half * 2f + 20f);
                 }
 
                 var node = UiFactory.AddOverlay(row, "Node", ProceduralTextures.Circle(), reached ? UiTheme.Selected : UiTheme.Track);
-                UiFactory.Pin(node.rectTransform, 0.5f, 0.5f, 0f, 0f, 84f, 84f);
+                UiFactory.Pin(node.rectTransform, 0f, 0.5f, 8f, 0f, 84f, 84f);
                 var number = UiFactory.Label(node.transform, "Number", tier.ToString(CultureInfo.InvariantCulture), 32, reached ? UiTheme.SelectedText : UiTheme.Muted, TextAnchor.MiddleCenter, true);
                 UiFactory.Stretch(number.rectTransform);
-                PassCell(row, tier, false, pass.FreeCoins(tier), 0, reached, pass.IsFreeClaimed(tier));
-                PassCell(row, tier, true, pass.PremiumCoins(tier), tier % config.premiumEveryTiers == 0 ? config.premiumMilestoneCards : 0, reached && pass.PremiumUnlocked, pass.IsPremiumClaimed(tier));
+                PassCell(row, tier, pass.FreeCoins(tier), pass.FreeGems(tier), reached, pass.IsFreeClaimed(tier));
                 if (tier == Mathf.Max(1, pass.Tier) && pass.Tier > 3) scrollTarget = row;
             }
         }
 
-        private void PassCell(RectTransform row, int tier, bool premium, int coins, int cards, bool open, bool claimed)
+        private void PassCell(RectTransform row, int tier, int coins, int gems, bool open, bool claimed)
         {
             var ready = open && !claimed;
-            var face = UiFactory.Surface(row, premium ? "Premium" : "Free", 30, ready ? UiTheme.ButtonPrimary : claimed ? UiTheme.InfoFill : UiTheme.Card, ready ? 0.16f : claimed ? 0f : 0.07f, ready ? 8f : 0f);
+            var face = UiFactory.Surface(row, "Free", 30, ready ? UiTheme.ButtonPrimary : claimed ? UiTheme.InfoFill : UiTheme.Card, ready ? 0.16f : claimed ? 0f : 0.07f, ready ? 8f : 0f);
             var cell = (RectTransform)face.transform.parent;
-            UiFactory.Anchor(cell, new Vector2(premium ? 0.57f : 0f, 0f), new Vector2(premium ? 1f : 0.43f, 1f), new Vector2(0.5f, 0.5f));
-            cell.offsetMin = cell.offsetMax = Vector2.zero;
-            var x = RewardChips(face.transform, 20f, 0f, coins, cards, 0, 0, true);
+            UiFactory.Anchor(cell, new Vector2(0f, 0f), new Vector2(1f, 1f), new Vector2(0.5f, 0.5f));
+            cell.offsetMin = new Vector2(116f, 0f);
+            cell.offsetMax = Vector2.zero;
+            var x = RewardChips(face.transform, 20f, 0f, coins, 0, 0, 0, true, gems);
             if (ready) foreach (var label in face.GetComponentsInChildren<Text>()) label.color = UiTheme.PrimaryText;
             else if (!claimed) UiFactory.Pin(UiFactory.Glyph(face.transform, "lock", UiTheme.Muted, 34f).rectTransform, 1f, 0.5f, -20f, 0f, 34f, 34f);
             else UiFactory.Pin(UiFactory.Glyph(face.transform, "check", AccessibilitySettings.HighContrast ? UiTheme.Accent : UiTheme.OnTint(UiTheme.Mint), 48f).rectTransform, 1f, 0.5f, -20f, 0f, 48f, 48f);
             if (!ready) return;
-            if (cards == 0)
-            {
-                var claimText = UiFactory.Label(face.transform, "Claim", "Claim", 32, UiTheme.PrimaryText, TextAnchor.MiddleRight, true);
-                Place(claimText.rectTransform, 0f, 1f, x - 14f, -24f, 0f, 0f);
-                UiFactory.Fit(claimText);
-            }
+            var claimText = UiFactory.Label(face.transform, "Claim", "Claim", 32, UiTheme.PrimaryText, TextAnchor.MiddleRight, true);
+            Place(claimText.rectTransform, 0f, 1f, x - 14f, -24f, 0f, 0f);
+            UiFactory.Fit(claimText);
 
             UiFactory.MakeButton(cell.gameObject, face, face.rectTransform, 8f, () => SheetAction(() =>
             {
                 Click();
-                var claim = game.Session.ClaimPassTier(tier, premium);
+                var claim = game.Session.ClaimPassTier(tier, false);
                 if (game.AudioDirector != null) game.AudioDirector.PlayRedeem(claim.ok);
-                ShowBanner(claim.ok ? "Tier " + tier + " claimed: " + RewardText(coins, cards, 0, 0) : "This tier is not open yet.");
+                ShowBanner(claim.ok ? "Tier " + tier + " claimed: " + RewardText(coins, 0, 0, 0, gems) : "This tier is not open yet.");
             }));
         }
 
@@ -717,98 +707,51 @@ namespace DominoRush.Core.UI
         {
             switch (sku.id)
             {
-                case "starter-pack": return "chest";
+                case "shield-pair": return "shield";
                 case "coins-600": return "pouch";
                 case "coins-1800": return "bag";
-                case "coins-4000": return "chestbig";
                 case "push-refill": return "refill";
                 case "rocco-skin": return "skin";
-                case "kingdom-frame": return "frame";
-                case "pass-premium": return "pass";
+                case "golden-dominoes": return "push";
                 default: return "shop";
             }
         }
 
         private static string SkuDetail(ShopSku sku)
         {
-            if (sku.unlocksPass) return "A second reward on every tier";
-            if (!string.IsNullOrEmpty(sku.cosmetic)) return "A new look, no gameplay effect";
+            if (!string.IsNullOrEmpty(sku.cosmetic)) return "A new look, yours forever";
             return RewardText(sku.coins, sku.cards, sku.shields, sku.pushes);
-        }
-
-        private static string SkuPrice(ShopSku sku)
-        {
-            return sku.gems > 0 ? UiText.FormatNumber(sku.gems) : (sku.priceLabel ?? string.Empty).Replace(" (simulated)", string.Empty);
         }
 
         private void BuildShopSheet(RectTransform content)
         {
             var session = game.Session;
-            var skus = new List<ShopSku>();
-            foreach (var sku in game.Config.shop.skus) if (sku != null) skus.Add(sku);
+            Hero(content, "gem", UiText.FormatNumber(session.Gems) + " gems", "Earn more from quests, puzzles, landmarks, level-ups and the pass.");
+            ShopSection(content, "Help", sku => string.IsNullOrEmpty(sku.cosmetic) && sku.coins == 0);
+            ShopSection(content, "Coins", sku => sku.coins > 0);
+            ShopSection(content, "Looks", sku => !string.IsNullOrEmpty(sku.cosmetic));
+            Note(content, "You can spend up to " + game.Config.shop.dailySpendCapGems + " gems a day; today you have spent " + session.Shop.SpendTodayGems + ".");
+        }
 
-            var starter = skus.Find(s => s.id == "starter-pack");
-            if (starter != null && !session.Shop.IsOwned(starter.id))
+        private void ShopSection(RectTransform content, string title, Predicate<ShopSku> wanted)
+        {
+            RectTransform row = null;
+            foreach (var sku in game.Config.shop.skus)
             {
-                var root = Hero(content, "chest", starter.name, SkuDetail(starter) + ". One time only.");
-                UiFactory.PreferredHeight(root.gameObject, UiFactory.Tall(316f));
-                var face = root.Find("Fill");
-                foreach (var name in new[] { "Icon", "Title", "Sub" })
-                {
-                    var part = (RectTransform)face.Find(name);
-                    part.anchorMin = new Vector2(part.anchorMin.x, 0.4f + part.anchorMin.y * 0.6f);
-                    part.anchorMax = new Vector2(part.anchorMax.x, 0.4f + part.anchorMax.y * 0.6f);
-                }
-
-                var buy = UiFactory.Button(face, "Buy", SkuPrice(starter), AccessibilitySettings.HighContrast ? UiTheme.ButtonPrimary : UiTheme.White, AccessibilitySettings.HighContrast ? UiTheme.PrimaryText : UiTheme.Ink, () => { Click(); ConfirmPurchase(starter); }, 38);
-                var rect = (RectTransform)buy.transform;
-                UiFactory.Anchor(rect, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0f));
-                rect.offsetMin = new Vector2(28f, 26f);
-                rect.offsetMax = new Vector2(-28f, 26f + UiFactory.Tall(98f));
-                UiFactory.SetButtonInteractable(buy, session.Shop.IsAvailable(starter, session.FirstSocialWin));
-            }
-
-            Section(content, "Coins");
-            var row = TileRow(content, 340f);
-            foreach (var sku in skus) if (sku.id.StartsWith("coins-")) SkuTile(row, sku);
-
-            Section(content, "Extras");
-            row = null;
-            foreach (var sku in skus)
-            {
-                if (sku.id.StartsWith("coins-") || sku.id == "starter-pack") continue;
+                if (sku == null || !wanted(sku)) continue;
+                if (row == null) Section(content, title);
                 if (row == null || row.childCount == 2) row = TileRow(content, 340f);
                 SkuTile(row, sku);
             }
-
-            Section(content, "Free rewards");
-            foreach (var placement in game.Config.ads.placements)
-            {
-                var id = placement.id;
-                // Built from the amount that is paid: the config's own label says 150 coins but pays 120.
-                var name = placement.rewardType == "coins" ? "+" + RewardText(placement.amount, 0, 0, 0) : placement.name.Replace("Reward: ", string.Empty);
-                var left = session.Ads.Remaining(id);
-                var line = Row(content, placement.rewardType == "coins" ? "coin" : placement.rewardType == "push" ? "push" : "quests", UiTheme.Coral, name.Substring(0, 1).ToUpperInvariant() + name.Substring(1), left > 0 ? left + " of " + placement.dailyCap + " left today" : "All used. Back tomorrow.", 260f);
-                if (left <= 0) { DoneMark(line, "Used"); continue; }
-                RowButton(line, "Watch", false, () => SheetAction(() =>
-                {
-                    var claim = game.Session.WatchAd(id);
-                    if (game.AudioDirector != null) game.AudioDirector.PlayRedeem(claim.ok);
-                    ShowBanner(claim.ok ? "Simulated ad finished. Reward added!" : claim.error == "PushesFull" ? PushesFullText : "No ad available right now.");
-                }));
-            }
-
-            Note(content, "Everything here is simulated. No real money is charged, no ads are shown, and each pack lists exactly what is inside. You can spend up to " + game.Config.shop.dailySpendCapGems + " gems a day; today you have spent " + session.Shop.SpendTodayGems + ".");
         }
 
         private void SkuTile(Transform row, ShopSku sku)
         {
             var session = game.Session;
-            var owned = sku.oneTime && session.Shop.IsOwned(sku.id) || sku.unlocksPass && session.Pass.PremiumUnlocked;
+            var owned = sku.oneTime && session.Shop.IsOwned(sku.id);
             var available = session.Shop.IsAvailable(sku, session.FirstSocialWin);
             var shortBy = sku.gems - session.Gems;
             var face = UiFactory.Card(row, "Sku:" + sku.id, 38);
-            var root = face.transform.parent;
             var art = UiFactory.RichIcon(face.transform, "Icon", SkuIcon(sku), 132f);
             UiFactory.Pin(art.rectTransform, 0.5f, 1f, 0f, -18f, 132f, 132f);
             var title = UiFactory.Label(face.transform, "Title", sku.name, 29, UiTheme.Text, TextAnchor.MiddleCenter, true);
@@ -818,30 +761,30 @@ namespace DominoRush.Core.UI
             var detail = UiFactory.Label(face.transform, "Detail", owned ? "Yours" : !available ? "Not available yet" : shortBy > 0 ? shortBy + " more gems needed" : SkuDetail(sku), UiTheme.Tiny, UiTheme.Muted, TextAnchor.MiddleCenter);
             Place(detail.rectTransform, 0.32f, 0.42f, 10f, -10f, 0f, 0f);
             UiFactory.Fit(detail, 0.7f);
-            var button = UiFactory.ButtonDark(face.transform, "Buy", owned ? "Owned" : SkuPrice(sku), () => { Click(); ConfirmPurchase(sku); }, 33);
+            var button = UiFactory.ButtonDark(face.transform, "Buy", owned ? "Owned" : UiText.FormatNumber(sku.gems), () => { Click(); ConfirmPurchase(sku); }, 33);
             var rect = (RectTransform)button.transform;
             UiFactory.Anchor(rect, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0f));
             rect.offsetMin = new Vector2(16f, 16f);
             rect.offsetMax = new Vector2(-16f, 16f + UiFactory.Tall(84f));
-            if (sku.gems > 0 && !owned) UiFactory.AddButtonIcon(button, "gem", 46f);
+            if (!owned) UiFactory.AddButtonIcon(button, "gem", 46f);
             UiFactory.SetButtonInteractable(button, available && !owned && shortBy <= 0);
-            if (sku.id == "coins-4000" && !owned)
-            {
-                var pill = UiFactory.Pill(root, "Best", "Most coins", UiTheme.Accent, UiTheme.AccentText, UiTheme.Tiny, 42f);
-                UiFactory.Pin(pill, 0.5f, 1f, 0f, 14f, pill.sizeDelta.x, 42f);
-            }
         }
 
         private void ConfirmPurchase(ShopSku sku)
         {
-            var price = sku.gems > 0 ? "This uses " + sku.gems + " of your " + game.Session.Gems + " gems." : "Price shown: " + SkuPrice(sku) + ". This is a preview, so no real money is charged.";
+            var price = "This uses " + sku.gems + " of your " + game.Session.Gems + " gems.";
             ShowConfirm(SkuIcon(sku), "Get " + sku.name + "?", SkuDetail(sku) + ".\n" + price, "Get it", "Not now", () => SheetAction(() =>
             {
                 var result = game.Session.PurchaseSku(sku.id);
                 if (!result.ok) { ShowBanner(PurchaseError(result.error)); return; }
                 if (game.AudioDirector != null) game.AudioDirector.PlayRedeem(true);
                 if (sku.coins + sku.cards + sku.shields + sku.pushes > 0) ShowRewardDialog(sku.name, sku.coins, sku.cards, sku.shields, sku.pushes);
-                else ShowBanner(sku.name + " is yours!");
+                else
+                {
+                    game.ApplyCosmetics();
+                    PlayHudCelebration(true);
+                    ShowBanner(sku.name + " is yours! Take a look at the board.");
+                }
             }));
         }
 
@@ -936,22 +879,20 @@ namespace DominoRush.Core.UI
             var league = session.League;
             var config = game.Config.league;
             var rank = league.Rank;
-            var reward = config.tierCoins[league.TierIndex()];
             Hero(content, "league", "You are number " + rank, league.Crowns + " crowns this week, " + config.size + " players");
-            var row = Row(content, "coin", UiTheme.Gold, "Weekly reward", UiText.FormatNumber(reward) + " coins for your rank", 270f);
-            if (league.ClaimedThisWeek) DoneMark(row, "Claimed");
-            else RowButton(row, "Claim", true, () => SheetAction(() =>
+            if (league.RewardReady) RowButton(Row(content, "coin", UiTheme.Gold, "Last week: rank " + league.PendingRank, UiText.FormatNumber(config.tierCoins[league.TierIndex(league.PendingRank)]) + " coins", 270f), "Claim", true, () => SheetAction(() =>
             {
                 var result = game.Session.ClaimLeagueReward();
                 if (game.AudioDirector != null) game.AudioDirector.PlayRedeem(result.ok);
-                ShowBanner(result.ok ? "League reward: +" + UiText.FormatNumber(result.coins) + " coins" : "Already claimed this week.");
+                ShowBanner(result.ok ? "League reward: +" + UiText.FormatNumber(result.coins) + " coins" : "Nothing to claim yet.");
             }));
+            Row(content, "events", UiTheme.Violet, "Week ends in " + FormatSeconds((int)(league.WeekEndsUtc(session.Clock()) - session.Clock()).TotalSeconds), UiText.FormatNumber(config.tierCoins[league.TierIndex(rank)]) + " coins at your rank");
 
             Section(content, "Prizes");
             var prizes = TileRow(content, 164f);
             for (var i = 0; i < config.tierCoins.Length; i++)
             {
-                var mine = i == league.TierIndex();
+                var mine = i == league.TierIndex(rank);
                 var tile = UiFactory.Surface(prizes, "Prize", 30, mine ? UiTheme.Selected : UiTheme.Card, 0.08f);
                 var from = i == 0 ? 1 : config.tierMaxRanks[i - 1] + 1;
                 var name = UiFactory.Label(tile.transform, "Ranks", from == config.tierMaxRanks[i] ? "Top " + from : from + " to " + config.tierMaxRanks[i], UiTheme.Tiny, mine ? UiTheme.SelectedText : UiTheme.Muted, TextAnchor.MiddleCenter);
@@ -972,7 +913,7 @@ namespace DominoRush.Core.UI
 
         private void LeagueRow(RectTransform content, int place, bool you)
         {
-            PersonRow(content, you ? "You" : "Rival " + place, null, place.ToString(CultureInfo.InvariantCulture), place, you, you ? game.Session.League.Crowns + " crowns" : null);
+            PersonRow(content, you ? "You" : UiContent.LeagueName(place), null, place.ToString(CultureInfo.InvariantCulture), place, you, you ? game.Session.League.Crowns + " crowns" : null);
         }
 
         // ---------- How rewards work ----------
@@ -983,9 +924,16 @@ namespace DominoRush.Core.UI
             Explain(content, "push", UiTheme.Coral, "Every push", "The lane you pick changes the odds. The result is decided before the dominoes start to fall, so skipping never changes it.");
             Explain(content, "star", UiTheme.Violet, "Big wins are guaranteed", "A big win comes within " + config.pity.bigMomentWithinPushes + " pushes, and something useful within " + config.pity.meaningfulWithinPushes + ". The countdown is always on the home screen.");
             Explain(content, "flame", UiTheme.Pink, "Charged pushes", "Every " + game.Session.ChargeMax + " pushes you get a stronger one. More than 60% of them are big wins.");
-            Explain(content, "raid", UiTheme.Coral, "Raids", "Rivals are sparring partners, never real players. A raid takes " + (config.rivals.stealShareBp / 100f).ToString("0.#", CultureInfo.InvariantCulture) + "% of a vault, up to " + UiText.FormatNumber(config.rivals.stealCapCoins) + " coins. Revenge within " + config.raid.revengeHours + " hours adds " + config.raid.revengeBonusBp / 100 + "%.");
-            Explain(content, "shield", UiTheme.Blue, "Shields", "You can hold " + config.shields.cap + ". Each one blocks a single raid or wreck.");
-            Explain(content, "shop", UiTheme.Mint, "Fair play", "No wagers, no paid random packs, no cash-out and no pop-up ads. Every pack shows what is inside. Guilds, leagues and rivals are previews until online play arrives.");
+            Explain(content, "raid", UiTheme.Coral, "Raids", "Rivals are computer players, never real people. A raid takes " + (config.rivals.stealShareBp / 100f).ToString("0.#", CultureInfo.InvariantCulture) + "% of a vault, up to " + UiText.FormatNumber(config.rivals.stealCapCoins) + " coins. Revenge within " + config.raid.revengeHours + " hours adds " + config.raid.revengeBonusBp / 100 + "%.");
+            Explain(content, "shield", UiTheme.Blue, "Shields", "You can hold " + config.shields.cap + ". Rivals may attack while you are away; each shield blocks one attack and pays " + config.incoming.blockRewardCoins + " coins.");
+            Explain(content, "shop", UiTheme.Mint, "Fair play", "No real-money purchases and no ads. Gems come from playing: quests, puzzles, landmarks, levels and the pass. Everything in the shop shows exactly what you get.");
+        }
+
+        private void BuildPrivacySheet(RectTransform content)
+        {
+            Explain(content, "shield", UiTheme.Blue, "It stays on your device", "Your progress and settings are saved on this device only. There is no account and no sign-in.");
+            Explain(content, "how", UiTheme.Blue, "Nothing is sent", "The game works offline. It does not collect, send or sell personal data, and it has no ads.");
+            Explain(content, "world", UiTheme.Blue, "You are in control", "Settings, Start over erases all progress. Removing the game removes its files too.");
         }
 
         // ---------- World ----------
@@ -1073,8 +1021,9 @@ namespace DominoRush.Core.UI
             ToggleRow(content, "Faster topples", "Dominoes fall at higher speed", AccessibilitySettings.AutoFast, () => AccessibilitySettings.AutoFast = !AccessibilitySettings.AutoFast);
 
             Section(content, "Privacy and help");
-            ToggleRow(content, "Share play statistics", "Saved on this device. Nothing is sent.", AccessibilitySettings.AnalyticsConsent, () => AccessibilitySettings.AnalyticsConsent = !AccessibilitySettings.AnalyticsConsent);
+            ToggleRow(content, "Share play statistics", "Kept on this device. Nothing is sent.", AccessibilitySettings.AnalyticsConsent, () => AccessibilitySettings.AnalyticsConsent = !AccessibilitySettings.AnalyticsConsent);
             RowButton(Row(content, null, UiTheme.Ink, "How rewards work", "Odds, limits and fair play", 260f, 128f), "Open", false, () => OpenSheet("how"));
+            RowButton(Row(content, null, UiTheme.Ink, "Privacy", "What the game keeps, and where", 260f, 128f), "Open", false, () => OpenSheet("privacy"));
             // Dev tools (free gems, state overlay) ship only in development builds.
             if (Debug.isDebugBuild) RowButton(Row(content, null, UiTheme.Ink, "Developer tools", "Test gems, wrecks and performance", 260f, 128f), "Open", false, () => OpenSheet("dev"));
             RowButton(Row(content, null, UiTheme.Ink, "Start over", "Deletes all progress on this device", 260f, 128f), "Reset", false, ConfirmReset);
@@ -1122,8 +1071,8 @@ namespace DominoRush.Core.UI
                 perfBack.gameObject.SetActive(perfVisible);
             });
             DevRow(content, "Incoming wreck", "Tests shield, repair and revenge", "Run", () => game.RequestIncomingWreck());
-            DevRow(content, "Daily cycle", "Daily coins, rival vaults, push refill", "Run", () => game.RequestDailyCycle());
-            DevRow(content, "Test gems", "For simulated shop items", "+100", () =>
+            DevRow(content, "Daily cycle", "Rival vaults grow, pushes refill", "Run", () => game.RequestDailyCycle());
+            DevRow(content, "Test gems", "For the shop", "+100", () =>
             {
                 game.Session.AddGems(100);
                 ShowBanner("+100 test gems");

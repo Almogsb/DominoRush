@@ -628,6 +628,7 @@ namespace DominoRush.Core.UI
         public static Button MakeButton(GameObject root, Image target, RectTransform face, float depth, Action onClick)
         {
             target.raycastTarget = true;
+            target.raycastPadding = new Vector4(-12f, -12f, -12f, -12f); // a finger is wider than the drawn button
             var button = root.AddComponent<Button>();
             button.targetGraphic = target;
             button.colors = PressColors();

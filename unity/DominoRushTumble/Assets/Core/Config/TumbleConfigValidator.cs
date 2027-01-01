@@ -4,7 +4,7 @@ namespace DominoRush.Core.Config
 {
     public static class TumbleConfigValidator
     {
-        public const int SupportedSchemaVersion = 2;
+        public const int SupportedSchemaVersion = 3;
 
         private static readonly string[] OutcomeIds =
         {
@@ -13,7 +13,7 @@ namespace DominoRush.Core.Config
 
         private static readonly string[] MetricIds =
         {
-            "pushes", "upgrades", "raidsOrWrecks", "chargedPushes", "bigMoments", "deck",
+            "pushes", "upgrades", "raidsOrWrecks", "chargedPushes", "bigMoments", "buildWins",
         };
 
         public static List<string> Validate(TumbleConfig config)
@@ -72,6 +72,7 @@ namespace DominoRush.Core.Config
                 if (rewards.shieldOverflowCoins < 0) errors.Add("rewards.shieldOverflowCoins must be non-negative");
                 if (rewards.relicCards < 1) errors.Add("rewards.relicCards must be at least 1");
                 if (rewards.jackpotRelicCards < 0) errors.Add("rewards.jackpotRelicCards must be non-negative");
+                if (rewards.wreckShieldCoins < 1 || rewards.wreckDamageCoins < rewards.wreckShieldCoins) errors.Add("rewards wreck coins must be positive, damage at least the shield break");
             }
 
             var pity = config.pity;
@@ -134,11 +135,12 @@ namespace DominoRush.Core.Config
             else
             {
                 if (rivals.rivalCount < 1) errors.Add("rivals.rivalCount must be positive");
-                if (rivals.vaultIncomePerDayCoins < 0) errors.Add("rivals.vaultIncomePerDayCoins must be non-negative");
-                if (rivals.vaultCapCoins <= 0) errors.Add("rivals.vaultCapCoins must be positive");
                 if (rivals.stealShareBp <= 0 || rivals.stealShareBp > 10000) errors.Add("rivals.stealShareBp must be in (0, 10000]");
                 if (rivals.stealCapCoins <= 0) errors.Add("rivals.stealCapCoins must be positive");
-                if (rivals.rivalShieldChanceBp < 0 || rivals.rivalShieldChanceBp > 10000) errors.Add("rivals.rivalShieldChanceBp must be within 0..10000");
+                if (rivals.minVaultForRaid <= 0) errors.Add("rivals.minVaultForRaid must be positive");
+                if (rivals.shieldedStealBp <= 0 || rivals.shieldedStealBp > 10000) errors.Add("rivals.shieldedStealBp must be in (0, 10000]");
+                if (rivals.maxAccrualDays < 1) errors.Add("rivals.maxAccrualDays must be positive");
+                ValidateRivalProfiles(errors, rivals);
             }
 
             var raid = config.raid;
@@ -154,6 +156,18 @@ namespace DominoRush.Core.Config
                 if (raid.revengeHours < 1) errors.Add("raid.revengeHours must be positive");
             }
 
+            var incoming = config.incoming;
+            if (incoming == null || incoming.windowHours < 1 || incoming.maxPerReturn < 0 || incoming.startAfterPushes < 0) errors.Add("incoming needs a window, a limit per return and a start");
+            else
+            {
+                if (incoming.attackChanceBp < 0 || incoming.attackChanceBp > 10000) errors.Add("incoming.attackChanceBp must be within 0..10000");
+                if (incoming.repairCoins < 0 || incoming.blockRewardCoins < 0) errors.Add("incoming coins must be non-negative");
+                if (incoming.rebuildRewardCoins < 0 || incoming.rebuildRewardCoins > incoming.repairCoins) errors.Add("incoming.rebuildRewardCoins must not exceed repairCoins");
+            }
+
+            if (config.worldRewards == null || config.worldRewards.landmarkGems < 0 || config.worldRewards.worldGems < 0) errors.Add("worldRewards must be non-negative");
+            if (config.build == null || config.build.coinsPerStar < 0 || config.build.gemsPerStar < 0 || config.build.autoMaxStars < 1 || config.build.autoMaxStars > 3) errors.Add("build rewards must be non-negative and autoMaxStars within 1..3");
+
             var album = config.album;
             if (album == null)
             {
@@ -167,7 +181,7 @@ namespace DominoRush.Core.Config
                 if (album.duplicateDust < 1) errors.Add("album.duplicateDust must be positive");
                 if (album.craftCostDust < 1) errors.Add("album.craftCostDust must be positive");
                 if (album.setCompletionCoins < 0) errors.Add("album.setCompletionCoins must be non-negative");
-                if (album.tradesPerDay < 0) errors.Add("album.tradesPerDay must be non-negative");
+                if (album.setCompletionGems < 0 || album.completeCardCoins < 0) errors.Add("album rewards must be non-negative");
             }
 
             var worlds = config.worlds ?? new WorldConfig[0];
@@ -203,18 +217,6 @@ namespace DominoRush.Core.Config
                 }
             }
 
-            var daily = config.daily;
-            if (daily == null)
-            {
-                errors.Add("daily is required");
-            }
-            else
-            {
-                if (daily.questsEventsCoins < 0) errors.Add("daily.questsEventsCoins must be non-negative");
-                if (daily.giftsCoins < 0) errors.Add("daily.giftsCoins must be non-negative");
-                if (daily.adsCoins < 0) errors.Add("daily.adsCoins must be non-negative");
-            }
-
             if (config.dailies == null || config.dailies.giftPushes < 0) errors.Add("dailies.giftPushes must be non-negative");
             else if (config.dailies.minHoursForGift < 1) errors.Add("dailies.minHoursForGift must be positive");
 
@@ -231,6 +233,21 @@ namespace DominoRush.Core.Config
             ValidateAcceptance(errors, config.acceptance);
 
             return errors;
+        }
+
+        private static void ValidateRivalProfiles(List<string> errors, RivalsConfig rivals)
+        {
+            var profiles = rivals.profiles ?? new RivalProfile[0];
+            if (profiles.Length != rivals.rivalCount) errors.Add("rivals.profiles must match rivals.rivalCount");
+            var ids = new HashSet<string>();
+            foreach (var profile in profiles)
+            {
+                if (profile == null || string.IsNullOrEmpty(profile.id) || string.IsNullOrEmpty(profile.name)) { errors.Add("rival needs an id and a name"); continue; }
+                if (!ids.Add(profile.id)) errors.Add("rival " + profile.id + " is duplicated");
+                if (profile.startingVaultCoins < 0 || profile.vaultIncomePerDayCoins < 0 || profile.vaultCapCoins < profile.startingVaultCoins) errors.Add("rival " + profile.id + " vault must fit within its cap");
+                if (profile.shieldChanceBp < 0 || profile.shieldChanceBp > 10000) errors.Add("rival " + profile.id + " shieldChanceBp must be within 0..10000");
+                if (profile.strikeWindowBp < 1000 || profile.strikeWindowBp > 20000) errors.Add("rival " + profile.id + " strikeWindowBp must be within 1000..20000");
+            }
         }
 
         private static void ValidateLaneWeights(List<string> errors, string laneId, string name, LaneWeights weights)
@@ -286,8 +303,8 @@ namespace DominoRush.Core.Config
             if (!ids.Add(quest.id)) errors.Add("quest " + quest.id + " is duplicated");
             if (System.Array.IndexOf(MetricIds, quest.metric) < 0) errors.Add("quest " + quest.id + " metric " + quest.metric + " is invalid");
             if (quest.target < 1) errors.Add("quest " + quest.id + " target must be positive");
-            if (quest.coins < 0 || quest.card < 0 || quest.shield < 0 || quest.push < 0) errors.Add("quest " + quest.id + " rewards must be non-negative");
-            if (quest.coins + quest.card + quest.shield + quest.push <= 0) errors.Add("quest " + quest.id + " must grant a reward");
+            if (quest.coins < 0 || quest.card < 0 || quest.shield < 0 || quest.push < 0 || quest.gem < 0) errors.Add("quest " + quest.id + " rewards must be non-negative");
+            if (quest.coins + quest.card + quest.shield + quest.push + quest.gem <= 0) errors.Add("quest " + quest.id + " must grant a reward");
         }
 
         private static void ValidateStreaks(List<string> errors, StreakConfig streaks)
@@ -307,8 +324,8 @@ namespace DominoRush.Core.Config
                 var day = streaks.days[i];
                 if (day == null) continue;
                 if (day.day != i + 1) errors.Add("streak day at index " + i + " must be " + (i + 1));
-                if (day.coins < 0 || day.push < 0 || day.card < 0 || day.shield < 0) errors.Add("streak day " + day.day + " rewards must be non-negative");
-                if (day.coins + day.push + day.card + day.shield <= 0) errors.Add("streak day " + day.day + " must grant a reward");
+                if (day.coins < 0 || day.push < 0 || day.card < 0 || day.shield < 0 || day.gem < 0) errors.Add("streak day " + day.day + " rewards must be non-negative");
+                if (day.coins + day.push + day.card + day.shield + day.gem <= 0) errors.Add("streak day " + day.day + " must grant a reward");
             }
         }
 
@@ -357,6 +374,8 @@ namespace DominoRush.Core.Config
             if (pass.tiers != 30) errors.Add("pass.tiers must be 30");
             if (pass.xpPerTier < 1) errors.Add("pass.xpPerTier must be positive");
             if (pass.freeTierCoins < 0 || pass.premiumTierCoins < 0) errors.Add("pass tier coins must be non-negative");
+            if (pass.seasonDays < 1) errors.Add("pass.seasonDays must be positive");
+            if (pass.freeEveryTiers < 1 || pass.freeMilestoneGems < 0) errors.Add("pass free milestones must be valid");
             if (pass.premiumEveryTiers < 1) errors.Add("pass.premiumEveryTiers must be positive");
         }
 
@@ -383,6 +402,8 @@ namespace DominoRush.Core.Config
                 if (!ids.Add(sku.id)) errors.Add("shop sku " + sku.id + " is duplicated");
                 if (string.IsNullOrEmpty(sku.name)) errors.Add("shop sku " + sku.id + " needs a name");
                 if (sku.coins < 0 || sku.cards < 0 || sku.shields < 0 || sku.pushes < 0 || sku.gems < 0 || sku.priceCents < 0) errors.Add("shop sku " + sku.id + " values must be non-negative");
+                // No store billing exists yet: an item with a money price could only be given away or faked.
+                if (sku.gems < 1 || sku.priceCents != 0) errors.Add("shop sku " + sku.id + " must cost gems, not money");
                 if (string.IsNullOrEmpty(sku.priceLabel)) errors.Add("shop sku " + sku.id + " needs a deterministic priceLabel");
             }
         }
@@ -398,7 +419,6 @@ namespace DominoRush.Core.Config
             if (string.IsNullOrEmpty(ads.label)) errors.Add("ads.label is required");
             if (ads.interstitials) errors.Add("ads.interstitials must stay false (no interstitials)");
             var placements = ads.placements ?? new AdPlacement[0];
-            if (placements.Length == 0) errors.Add("ads.placements must not be empty");
             var ids = new HashSet<string>();
             foreach (var placement in placements)
             {
@@ -419,7 +439,7 @@ namespace DominoRush.Core.Config
         {
             "pushes", "upgrades", "bigMoments", "raidsOrWrecks", "chargedPushes", "cards", "setsCompleted",
             "worldsCompleted", "landmarksCompleted", "level", "streakClaims", "questsClaimed", "eventsClaimed",
-            "passTiersClaimed", "shopPurchases",
+            "passTiersClaimed", "shopPurchases", "buildStars",
         };
 
         private static void ValidateAchievements(List<string> errors, AchievementDef[] achievements)
@@ -447,7 +467,7 @@ namespace DominoRush.Core.Config
                 if (levels.thresholds[i] <= 0 || (i > 0 && levels.thresholds[i] <= levels.thresholds[i - 1])) { errors.Add("levels.thresholds must rise"); break; }
             }
 
-            if (levels.levelUpPushes < 0 || levels.levelUpCoins < 0) errors.Add("levels rewards must be non-negative");
+            if (levels.levelUpPushes < 0 || levels.levelUpCoins < 0 || levels.levelUpGems < 0) errors.Add("levels rewards must be non-negative");
         }
 
         private static void ValidateLeague(List<string> errors, LeagueConfig league)

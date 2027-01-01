@@ -11,6 +11,7 @@ namespace DominoRush.Core.Boot
         public Quaternion restRotation;
         public Quaternion toppleRotation;
         public int index;
+        public Material material; // its own look, restored when the golden set is not owned
     }
 
     public sealed class LandmarkView
@@ -66,7 +67,6 @@ namespace DominoRush.Core.Boot
         public GameObject cardVisual;
         public GameObject beacon;
         public GameObject playerShieldRing;
-        public GameObject candyProps;
         public readonly Dictionary<string, GameObject> roccoOutfits = new Dictionary<string, GameObject>();
         public string roccoOutfit = "explorer";
         public readonly List<Transform> clouds = new List<Transform>();
@@ -79,6 +79,9 @@ namespace DominoRush.Core.Boot
         public Material groundMaterial;
         public Material beachMaterial;
         public Material waterMaterial;
+        public Transform nature; // the valley's own trees, flowers and hills
+        public GameObject scenery; // the same for every later world, built when it is reached
+        public Material groundNow;
         public int themeWorldIndex = -1;
         public readonly List<Transform> coins = new List<Transform>();
         public readonly List<Vector3> coinVelocities = new List<Vector3>();
@@ -199,15 +202,20 @@ namespace DominoRush.Core.Boot
                     AddPips(body.transform, (i * 5 + 3) % 7, 0.25f, face * 0.52f, pipMaterial);
                     AddPips(body.transform, (i * 3 + 1) % 7, -0.25f, face * 0.52f, pipMaterial);
                 }
+                MergeParts(body.transform, null);
                 domino.pivot = pivot;
                 domino.body = body.transform;
+                domino.material = body.GetComponent<Renderer>().sharedMaterial;
                 domino.restRotation = pivot.rotation;
                 domino.toppleRotation = pivot.rotation * Quaternion.Euler(82f, 0f, 0f);
                 world.dominoes.Add(domino);
             }
 
-            BuildEnvironment(root, palette, world);
-            BuildAmbientLife(root, palette, world);
+            world.nature = new GameObject("Nature").transform;
+            world.nature.SetParent(root, false);
+            BuildEnvironment(world.nature, palette, world);
+            BuildAmbientLife(world.nature, palette, world);
+            MergeParts(world.nature, world);
             BuildRocco(world, root, palette);
             var worldCfg = config.worlds[0];
             for (var i = 0; i < worldCfg.landmarks.Length; i++)
@@ -223,8 +231,6 @@ namespace DominoRush.Core.Boot
                 world.rivals.Add(BuildRival(root, i, new Vector3(x, 0f, 14.2f), palette));
             }
 
-            world.candyProps = BuildCandyProps(root, palette);
-            world.candyProps.SetActive(false);
 
             world.cardVisual = AddPrimitive(root, PrimitiveType.Cube, "RelicCard", new Vector3(0f, 2.2f, 2.5f), new Vector3(0.9f, 0.06f, 1.3f), palette.gold);
             world.cardVisual.transform.rotation = Quaternion.Euler(70f, 0f, 0f);
@@ -263,11 +269,11 @@ namespace DominoRush.Core.Boot
             var ground = new[]
             {
                 new Color(0.46f, 0.74f, 0.36f),
-                new Color(0.32f, 0.84f, 0.56f),
-                new Color(0.2f, 0.24f, 0.42f),
-                new Color(0.58f, 0.86f, 0.54f),
-                new Color(0.62f, 0.66f, 0.74f),
-                new Color(0.14f, 0.16f, 0.36f),
+                new Color(0.98f, 0.62f, 0.74f),
+                new Color(0.5f, 0.43f, 0.78f),
+                new Color(0.62f, 0.86f, 0.62f),
+                new Color(0.95f, 0.72f, 0.38f),
+                new Color(0.36f, 0.38f, 0.72f),
             };
             var beach = new[]
             {
@@ -283,7 +289,7 @@ namespace DominoRush.Core.Boot
                 new Color(0.02f, 0.6f, 0.9f),
                 new Color(0.95f, 0.38f, 0.62f),
                 new Color(0.05f, 0.22f, 0.46f),
-                new Color(0.28f, 0.72f, 0.98f),
+                new Color(0.72f, 0.88f, 1f),
                 new Color(0.34f, 0.5f, 0.86f),
                 new Color(0.08f, 0.1f, 0.3f),
             };
@@ -296,15 +302,18 @@ namespace DominoRush.Core.Boot
                 new Color(0.82f, 0.94f, 1f),
                 new Color(0.62f, 0.72f, 1f),
             };
-            // Photo textures carry their own colour: the world palette only tints them lightly.
-            var textured = world.groundMaterial != null && world.groundMaterial.mainTexture != null;
-            SetColor(world.groundMaterial, textured ? ground[worldIndex] * 2.6f : ground[worldIndex]);
+            // Grass belongs to the valley; later worlds stand on their own ground colour.
+            world.groundNow = worldIndex == 0 ? world.groundMaterial : MakeMaterial(ground[worldIndex], 0f, 0.25f);
+            foreach (var renderer in world.groundRenderer.GetComponentsInChildren<Renderer>()) renderer.sharedMaterial = world.groundNow;
+            var textured = world.beachMaterial != null && world.beachMaterial.mainTexture != null;
             SetColor(world.beachMaterial, textured ? beach[worldIndex] * 2.1f : beach[worldIndex]);
             SetWaterColors(world.waterMaterial, deep[worldIndex], foam[worldIndex]);
-            if (world.candyProps != null) world.candyProps.SetActive(worldIndex == 1);
             SetRoccoOutfit(world, OutfitForWorld(worldIndex));
 
             var palette = CreatePalette();
+            world.nature.gameObject.SetActive(worldIndex == 0);
+            if (world.scenery != null) Object.Destroy(world.scenery);
+            world.scenery = worldIndex == 0 ? null : BuildScenery(world.root, worldIndex, palette);
             if (worldIndex == 2)
             {
                 palette.stone = MakeMaterial(new Color(0.42f, 0.38f, 0.66f), 0f, 0.35f);
@@ -425,13 +434,6 @@ namespace DominoRush.Core.Boot
             {
                 if (Model(root, "rock_single_" + "ABC"[i % 3], rockSpots[i], 0.7f, i * 37f) != null) continue;
                 Part(root, PrimitiveType.Sphere, "Rock_" + i, rockSpots[i] + new Vector3(0f, 0.16f, 0f), new Vector3(0.75f, 0.42f, 0.65f), p.stone, new Vector3(0f, i * 37f, i * 9f));
-            }
-
-            for (var i = 0; i < 10; i++)
-            {
-                var x = -6.2f + (i % 3) * 6.2f + ((i / 3) % 2 == 0 ? -0.4f : 0.5f);
-                var z = -3.2f + (i / 3) * 4.2f + (i % 2) * 0.6f;
-                Part(root, PrimitiveType.Sphere, "Flower_" + i, new Vector3(x, 0.22f, z), new Vector3(0.22f, 0.28f, 0.22f), i % 3 == 0 ? p.pink : (i % 3 == 1 ? p.yellow : p.white));
             }
 
             // Clouds and distant floating islands for depth.
@@ -681,37 +683,221 @@ namespace DominoRush.Core.Boot
             }
         }
 
-        private static GameObject BuildCandyProps(Transform root, Palette p)
+        private static readonly Vector3[] TreeSpots =
         {
-            var props = new GameObject("CandyProps").transform;
-            props.SetParent(root, false);
-            var lollipops = new[]
+            new Vector3(-5.6f, 0f, -2.6f), new Vector3(5.7f, 0f, -2.3f), new Vector3(-6.9f, 0f, 2.7f), new Vector3(7.0f, 0f, 3.1f),
+            new Vector3(-6.6f, 0f, 7.3f), new Vector3(6.7f, 0f, 7.6f), new Vector3(-5.6f, 0f, 11.6f), new Vector3(5.7f, 0f, 11.8f),
+        };
+
+        private static readonly Vector3[] SmallSpots =
+        {
+            new Vector3(-2.6f, 0f, -4.4f), new Vector3(2.8f, 0f, -4.2f), new Vector3(-2.3f, 0f, 2.9f), new Vector3(2.4f, 0f, 2.7f),
+            new Vector3(-2.4f, 0f, 7.0f), new Vector3(2.5f, 0f, 7.2f), new Vector3(-7.4f, 0f, 5.0f), new Vector3(7.5f, 0f, 5.3f),
+        };
+
+        // What grows and stands around the landmarks of worlds 2 to 6, out to the horizon.
+        private static GameObject BuildScenery(Transform parent, int worldIndex, Palette p)
+        {
+            var root = new GameObject("Scenery_" + worldIndex).transform;
+            root.SetParent(parent, false);
+            for (var i = 0; i < TreeSpots.Length + SmallSpots.Length; i++)
             {
-                new Vector3(-6.4f, 0f, 5.4f), new Vector3(6.6f, 0f, 5.7f), new Vector3(-6.0f, 0f, 8.6f),
-                new Vector3(6.2f, 0f, 9.0f), new Vector3(-2.9f, 0f, 12.0f), new Vector3(3.1f, 0f, 12.1f),
-            };
-            for (var i = 0; i < lollipops.Length; i++)
-            {
-                var l = new GameObject("Lollipop_" + i).transform;
-                l.SetParent(props, false);
-                l.localPosition = lollipops[i];
-                l.localRotation = Quaternion.Euler(0f, i * 31f, 0f);
-                Part(l, PrimitiveType.Cylinder, "Stick", new Vector3(0f, 0.65f, 0f), new Vector3(0.08f, 0.65f, 0.08f), p.white);
-                Part(l, PrimitiveType.Cylinder, "Candy", new Vector3(0f, 1.55f, 0f), new Vector3(0.75f, 0.09f, 0.75f), i % 2 == 0 ? p.pink : p.mint, new Vector3(90f, 0f, 0f));
-                Part(l, PrimitiveType.Cylinder, "CandySwirl", new Vector3(0f, 1.55f, 0.05f), new Vector3(0.48f, 0.1f, 0.48f), p.white, new Vector3(90f, 0f, 0f));
+                var tall = i < TreeSpots.Length;
+                var t = new GameObject((tall ? "Tall_" : "Small_") + i).transform;
+                t.SetParent(root, false);
+                t.localPosition = tall ? TreeSpots[i] : SmallSpots[i - TreeSpots.Length];
+                t.localRotation = Quaternion.Euler(0f, i * 47f, 0f);
+                t.localScale = Vector3.one * (0.9f + (i % 3) * 0.14f);
+                if (tall) BuildTallProp(t, worldIndex, i, p);
+                else BuildSmallProp(t, worldIndex, i, p);
             }
 
-            var gumdrops = new[]
+            BuildHorizon(root, worldIndex, p);
+            MergeParts(root, null);
+            return root.gameObject;
+        }
+
+        private static void BuildTallProp(Transform t, int worldIndex, int i, Palette p)
+        {
+            switch (worldIndex)
             {
-                new Vector3(-5.3f, 0.2f, -2.4f), new Vector3(5.5f, 0.2f, -2.2f), new Vector3(-5.2f, 0.2f, 10.6f),
-                new Vector3(5.4f, 0.2f, 10.8f), new Vector3(-1.9f, 0.2f, 5.6f), new Vector3(2.1f, 0.2f, 5.4f),
+                case 1: // lollipops and candy canes
+                    t.localRotation = Quaternion.Euler(0f, (i % 3 - 1) * 16f, 0f);
+                    if (i % 2 == 0)
+                    {
+                        Part(t, PrimitiveType.Cylinder, "Stick", new Vector3(0f, 1f, 0f), new Vector3(0.12f, 1f, 0.12f), p.white);
+                        Part(t, PrimitiveType.Cylinder, "Candy", new Vector3(0f, 2.5f, 0f), new Vector3(1.5f, 0.12f, 1.5f), i % 4 == 0 ? p.red : p.mint, new Vector3(90f, 0f, 0f));
+                        Part(t, PrimitiveType.Cylinder, "Swirl", new Vector3(0f, 2.5f, -0.02f), new Vector3(1.0f, 0.13f, 1.0f), p.white, new Vector3(90f, 0f, 0f));
+                        Part(t, PrimitiveType.Cylinder, "Core", new Vector3(0f, 2.5f, -0.04f), new Vector3(0.5f, 0.14f, 0.5f), i % 4 == 0 ? p.red : p.mint, new Vector3(90f, 0f, 0f));
+                    }
+                    else
+                    {
+                        for (var k = 0; k < 6; k++) Part(t, PrimitiveType.Cylinder, "Cane" + k, new Vector3(0f, 0.2f + k * 0.4f, 0f), new Vector3(0.28f, 0.2f, 0.28f), k % 2 == 0 ? p.red : p.white);
+                        for (var k = 1; k <= 5; k++)
+                        {
+                            var a = Mathf.PI * (1f - k / 5f);
+                            Part(t, PrimitiveType.Sphere, "Hook" + k, new Vector3(0.4f + Mathf.Cos(a) * 0.4f, 2.4f + Mathf.Sin(a) * 0.4f, 0f), new Vector3(0.32f, 0.32f, 0.32f), k % 2 == 0 ? p.red : p.white);
+                        }
+                    }
+
+                    break;
+                case 2: // crystal clusters
+                {
+                    var glow = new[] { CrystalCyan, CrystalViolet, CrystalPink };
+                    Part(t, PrimitiveType.Sphere, "Rock", new Vector3(0f, 0.1f, 0f), new Vector3(1.9f, 0.7f, 1.7f), p.dark);
+                    for (var k = 0; k < 4; k++)
+                    {
+                        var lean = new Vector3((k - 1.5f) * 9f, k * 50f, (k - 1.5f) * -13f);
+                        Part(t, PrimitiveType.Cube, "Crystal" + k, new Vector3((k - 1.5f) * 0.36f, 0.9f + (k % 2) * 0.45f, (k % 2) * 0.24f), new Vector3(0.34f, 1.8f + (k % 2) * 0.9f, 0.34f), MakeMaterial(glow[(i + k) % 3], 0.2f, 0.8f, true), lean);
+                    }
+
+                    break;
+                }
+                case 3: // marble columns in bloom
+                    Part(t, PrimitiveType.Cylinder, "Foot", new Vector3(0f, 0.12f, 0f), new Vector3(0.95f, 0.12f, 0.95f), p.white);
+                    Part(t, PrimitiveType.Cylinder, "Column", new Vector3(0f, 1.3f, 0f), new Vector3(0.5f, 1.2f, 0.5f), p.cream);
+                    Part(t, PrimitiveType.Cylinder, "Head", new Vector3(0f, 2.55f, 0f), new Vector3(0.95f, 0.1f, 0.95f), p.white);
+                    Part(t, PrimitiveType.Sphere, "Leaves", new Vector3(0f, 2.95f, 0f), new Vector3(1.5f, 0.9f, 1.5f), p.leafLight);
+                    Part(t, PrimitiveType.Sphere, "BloomA", new Vector3(-0.4f, 3.15f, -0.45f), new Vector3(0.55f, 0.45f, 0.55f), p.pink);
+                    Part(t, PrimitiveType.Sphere, "BloomB", new Vector3(0.45f, 2.95f, -0.5f), new Vector3(0.45f, 0.4f, 0.45f), i % 2 == 0 ? p.yellow : p.purple);
+                    break;
+                case 4: // towers of toy blocks
+                {
+                    var blocks = new[] { p.red, p.yellow, p.sky, p.mint };
+                    for (var k = 0; k < 3; k++)
+                    {
+                        var size = 1.1f - k * 0.2f;
+                        Part(t, PrimitiveType.Cube, "Block" + k, new Vector3(0f, 0.55f + k * 0.94f, 0f), new Vector3(size, 0.94f, size), blocks[(i + k) % 4], new Vector3(0f, k * 23f, 0f));
+                        Part(t, PrimitiveType.Cylinder, "Dot" + k, new Vector3(0f, 0.55f + k * 0.94f, 0f), new Vector3(size * 0.5f, size * 0.52f, size * 0.5f), p.white, new Vector3(90f, k * 23f, 0f));
+                    }
+
+                    break;
+                }
+                default: // lantern posts and plum trees
+                    if (i % 2 == 0)
+                    {
+                        Part(t, PrimitiveType.Cylinder, "Post", new Vector3(0f, 1.3f, 0f), new Vector3(0.12f, 1.3f, 0.12f), p.roof);
+                        Part(t, PrimitiveType.Cube, "Arm", new Vector3(0f, 2.5f, 0f), new Vector3(1.5f, 0.1f, 0.12f), p.roof);
+                        for (var side = -1; side <= 1; side += 2) Part(t, PrimitiveType.Sphere, "Lantern" + side, new Vector3(side * 0.6f, 2.05f, 0f), new Vector3(0.55f, 0.68f, 0.55f), MakeMaterial(new Color(1f, 0.56f, 0.2f), 0f, 0.5f, true));
+                    }
+                    else
+                    {
+                        Part(t, PrimitiveType.Cylinder, "Trunk", new Vector3(0f, 0.7f, 0f), new Vector3(0.3f, 0.7f, 0.3f), p.roof, new Vector3(0f, 0f, 8f));
+                        Part(t, PrimitiveType.Sphere, "BlossomA", new Vector3(-0.1f, 1.9f, 0f), new Vector3(1.9f, 1.0f, 1.7f), p.pink);
+                        Part(t, PrimitiveType.Sphere, "BlossomB", new Vector3(0.45f, 2.3f, 0.1f), new Vector3(1.2f, 0.8f, 1.2f), p.candyStripe);
+                    }
+
+                    break;
+            }
+        }
+
+        private static void BuildSmallProp(Transform t, int worldIndex, int i, Palette p)
+        {
+            switch (worldIndex)
+            {
+                case 1:
+                    Part(t, PrimitiveType.Sphere, "Gumdrop", new Vector3(0f, 0.2f, 0f), new Vector3(0.7f, 0.62f, 0.7f), i % 3 == 0 ? p.yellow : i % 3 == 1 ? p.mint : p.purple);
+                    break;
+                case 2:
+                    Part(t, PrimitiveType.Cube, "Shard", new Vector3(0f, 0.4f, 0f), new Vector3(0.22f, 0.95f, 0.22f), MakeMaterial(i % 2 == 0 ? CrystalCyan : CrystalPink, 0.2f, 0.8f, true), new Vector3(10f, 30f, 14f));
+                    Part(t, PrimitiveType.Sphere, "Stone", new Vector3(0.3f, 0.08f, 0f), new Vector3(0.6f, 0.34f, 0.5f), p.dark);
+                    break;
+                case 3:
+                    Part(t, PrimitiveType.Cylinder, "Planter", new Vector3(0f, 0.2f, 0f), new Vector3(0.75f, 0.2f, 0.75f), p.white);
+                    Part(t, PrimitiveType.Sphere, "Flowers", new Vector3(0f, 0.5f, 0f), new Vector3(0.7f, 0.45f, 0.7f), i % 2 == 0 ? p.pink : p.yellow);
+                    break;
+                case 4:
+                    Part(t, PrimitiveType.Cylinder, "Gear", new Vector3(0f, 0.42f, 0f), new Vector3(0.84f, 0.09f, 0.84f), p.gold, new Vector3(90f, 0f, 0f));
+                    for (var k = 0; k < 3; k++) Part(t, PrimitiveType.Cube, "Teeth" + k, new Vector3(0f, 0.42f, 0f), new Vector3(1.04f, 0.2f, 0.16f), p.gold, new Vector3(0f, 0f, k * 60f));
+                    break;
+                default:
+                    Part(t, PrimitiveType.Cylinder, "Stone", new Vector3(0f, 0.22f, 0f), new Vector3(0.36f, 0.22f, 0.36f), p.cream);
+                    Part(t, PrimitiveType.Cube, "Light", new Vector3(0f, 0.56f, 0f), new Vector3(0.36f, 0.3f, 0.36f), MakeMaterial(new Color(1f, 0.74f, 0.3f), 0f, 0.5f, true));
+                    Part(t, PrimitiveType.Cube, "Cap", new Vector3(0f, 0.76f, 0f), new Vector3(0.62f, 0.1f, 0.62f), p.dark);
+                    break;
+            }
+        }
+
+        private static readonly Color CrystalCyan = new Color(0.24f, 0.9f, 1f);
+        private static readonly Color CrystalViolet = new Color(0.62f, 0.42f, 0.96f);
+        private static readonly Color CrystalPink = new Color(0.96f, 0.46f, 0.86f);
+
+        private static void BuildHorizon(Transform root, int worldIndex, Palette p)
+        {
+            var spots = new[]
+            {
+                new Vector3(-15f, 0f, 34f), new Vector3(16f, 0f, 36f), new Vector3(-4f, 0f, 44f), new Vector3(-28f, 0f, 38f), new Vector3(29f, 0f, 40f), new Vector3(7f, 0f, 50f),
             };
-            for (var i = 0; i < gumdrops.Length; i++)
+            var near = MakeMaterial(new[] { Color.white, new Color(1f, 0.74f, 0.84f), new Color(0.44f, 0.36f, 0.72f), Color.white, new Color(0.86f, 0.42f, 0.34f), new Color(0.3f, 0.3f, 0.62f) }[worldIndex], 0f, 0.15f);
+            var far = MakeMaterial(new[] { Color.white, new Color(0.8f, 0.94f, 0.9f), new Color(0.34f, 0.28f, 0.6f), new Color(0.92f, 0.95f, 1f), new Color(0.5f, 0.62f, 0.8f), new Color(0.24f, 0.24f, 0.54f) }[worldIndex], 0f, 0.15f);
+            for (var i = 0; i < spots.Length; i++)
             {
-                Part(props, PrimitiveType.Sphere, "Gumdrop_" + i, gumdrops[i], new Vector3(0.5f, 0.42f, 0.5f), i % 3 == 0 ? p.pink : (i % 3 == 1 ? p.mint : p.yellow));
+                var mat = i % 2 == 0 ? near : far;
+                switch (worldIndex)
+                {
+                    case 2: // spires of the cavern
+                        for (var k = 0; k < 3; k++) Part(root, PrimitiveType.Cube, "Spire", spots[i] + new Vector3((k - 1) * 4f, 1.5f, k), new Vector3(3f, 9f + (k % 2) * 5f, 3f), k == 1 && i % 2 == 0 ? MakeMaterial(CrystalViolet, 0.2f, 0.7f, true) : mat, new Vector3(8f, 40f + k * 30f, (k - 1) * -12f));
+                        break;
+                    case 4: // factory roofs and chimneys
+                        Part(root, PrimitiveType.Cube, "Hall", spots[i] + new Vector3(0f, 2f, 0f), new Vector3(9f, 6f, 5f), mat);
+                        Part(root, PrimitiveType.Cylinder, "Chimney", spots[i] + new Vector3(3f, 6f, 0f), new Vector3(1.2f, 4f, 1.2f), p.cream);
+                        Part(root, PrimitiveType.Cylinder, "ChimneyBand", spots[i] + new Vector3(3f, 9f, 0f), new Vector3(1.3f, 0.5f, 1.3f), p.red);
+                        break;
+                    default: // soft hills: ice cream, clouds or night mountains
+                        Part(root, PrimitiveType.Sphere, "Hill", spots[i], new Vector3(18f, worldIndex == 5 ? 12f : 8f, 8f), mat);
+                        if (worldIndex == 1) Part(root, PrimitiveType.Sphere, "Cherry", spots[i] + new Vector3(0f, 4.4f, 0f), new Vector3(1.6f, 1.6f, 1.6f), p.red);
+                        if (worldIndex == 3) Part(root, PrimitiveType.Sphere, "Puff", spots[i] + new Vector3(6f, 1f, -1f), new Vector3(10f, 5f, 6f), mat);
+                        break;
+                }
+            }
+        }
+
+        // One renderer per material instead of one per part: the scenery is hundreds of small shapes that never move.
+        // Parts that move (clouds, butterflies, balloons, smoke) and models without readable meshes are left alone.
+        private static void MergeParts(Transform root, GreyboxWorld world)
+        {
+            var moving = new HashSet<Transform>();
+            if (world != null) foreach (var list in new[] { world.clouds, world.butterflies, world.floaters, world.smokePuffs }) moving.UnionWith(list);
+            var groups = new Dictionary<Material, List<CombineInstance>>();
+            var merged = new List<GameObject>();
+            var shadows = new Dictionary<Material, UnityEngine.Rendering.ShadowCastingMode>();
+            foreach (var filter in root.GetComponentsInChildren<MeshFilter>())
+            {
+                if (filter.transform == root || filter.sharedMesh == null || !filter.sharedMesh.isReadable) continue;
+                var renderer = filter.GetComponent<MeshRenderer>();
+                if (renderer == null || renderer.sharedMaterials.Length != 1 || renderer.sharedMaterial == null) continue;
+                var skip = false;
+                for (var t = filter.transform; t != null && t != root; t = t.parent) skip |= moving.Contains(t);
+                if (skip) continue;
+                List<CombineInstance> group;
+                if (!groups.TryGetValue(renderer.sharedMaterial, out group)) groups[renderer.sharedMaterial] = group = new List<CombineInstance>();
+                group.Add(new CombineInstance { mesh = filter.sharedMesh, transform = root.worldToLocalMatrix * filter.transform.localToWorldMatrix });
+                shadows[renderer.sharedMaterial] = renderer.shadowCastingMode;
+                merged.Add(filter.gameObject);
             }
 
-            return props.gameObject;
+            foreach (var go in merged)
+            {
+                go.transform.SetParent(null, false); // gone from the world now; Destroy itself waits for the end of the frame
+                Object.Destroy(go);
+            }
+
+            foreach (var pair in groups)
+            {
+                var mesh = new Mesh { name = "Merged", indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
+                mesh.CombineMeshes(pair.Value.ToArray(), true, true);
+                var go = new GameObject("Merged", typeof(MeshFilter), typeof(MeshRenderer));
+                go.transform.SetParent(root, false);
+                go.GetComponent<MeshFilter>().sharedMesh = mesh;
+                var renderer = go.GetComponent<MeshRenderer>();
+                renderer.sharedMaterial = pair.Key;
+                renderer.shadowCastingMode = shadows[pair.Key];
+            }
+        }
+
+        private static Material PlotMaterial(int worldIndex)
+        {
+            return MakeMaterial(new[] { Color.green, new Color(0.72f, 0.95f, 0.86f), new Color(0.68f, 0.6f, 0.95f), new Color(0.96f, 0.94f, 0.88f), new Color(0.74f, 0.79f, 0.88f), new Color(0.56f, 0.5f, 0.86f) }[worldIndex], 0f, 0.25f);
         }
 
         private static void BuildRocco(GreyboxWorld world, Transform parent, Palette p)
@@ -892,7 +1078,7 @@ namespace DominoRush.Core.Boot
             // One shared material, because landmarks are rebuilt on every world switch.
             if (plotGrassMaterial == null) plotGrassMaterial = RealMaterial("Grass", 6f, 6f, GrassTint);
             var plotGrass = worldIndex == 0 ? plotGrassMaterial : null;
-            AddTexturedTop(Part(root, PrimitiveType.Cylinder, "BaseGrass", new Vector3(0f, 0.13f, 0f), new Vector3(3.15f, 0.05f, 3.05f), plotGrass ?? (worldIndex == 1 ? p.mint : p.leafLight)), plotGrass);
+            AddTexturedTop(Part(root, PrimitiveType.Cylinder, "BaseGrass", new Vector3(0f, 0.13f, 0f), new Vector3(3.15f, 0.05f, 3.05f), plotGrass ?? PlotMaterial(worldIndex)), plotGrass);
             Part(root, PrimitiveType.Quad, "ContactShadow", new Vector3(0f, 0.014f, 0f), new Vector3(4.15f, 4.0f, 1f), BlobShadowMaterial(), new Vector3(90f, 0f, 0f));
             root.localScale = Vector3.one * 1.16f;
 
@@ -918,11 +1104,8 @@ namespace DominoRush.Core.Boot
             Part(ruin, PrimitiveType.Cylinder, "PebbleA", new Vector3(1.25f, 0.16f, 0.78f), new Vector3(0.36f, 0.14f, 0.32f), p.stone);
             Part(ruin, PrimitiveType.Cube, "ToolBox", new Vector3(-1.05f, 0.32f, -0.55f), new Vector3(0.46f, 0.36f, 0.36f), ruinAccent, new Vector3(0f, -18f, 0f));
 
-            float height = worldIndex >= 1 ? BuildModelLandmark(root, id, view, stepCount, worldIndex, index) : -1f;
-            if (height > 0f)
-            {
-            }
-            else if (worldIndex == 1)
+            float height;
+            if (worldIndex == 1)
             {
                 height = BuildCandyLandmark(root, id, p, view, stepCount, -1);
             }
@@ -939,8 +1122,8 @@ namespace DominoRush.Core.Boot
             view.anchor.SetParent(root, false);
             view.anchor.localPosition = new Vector3(0f, height + 0.35f, 0f);
 
-            view.emblem = Part(root, PrimitiveType.Sphere, "Emblem", new Vector3(0f, height + 0.15f, 0f), new Vector3(0.55f, 0.55f, 0.55f), p.gold);
-            view.emblem.transform.localRotation = Quaternion.Euler(0f, 45f, 0f);
+            view.emblem = Part(root, PrimitiveType.Cube, "Emblem", new Vector3(0f, height + 0.35f, 0f), new Vector3(0.2f, 0.2f, 0.2f), p.gold);
+            view.emblem.transform.localRotation = Quaternion.Euler(45f, 0f, 35.3f); // a diamond standing on its tip
             view.damageGroup = new GameObject("Damage").gameObject;
             view.damageGroup.transform.SetParent(root, false);
             Part(view.damageGroup.transform, PrimitiveType.Cube, "BoardA", new Vector3(-0.5f, 0.8f, 0.9f), new Vector3(1.4f, 0.18f, 0.08f), p.wood, new Vector3(18f, 20f, 32f));
@@ -1558,6 +1741,12 @@ namespace DominoRush.Core.Boot
             }
         }
 
+        public static void SetGoldenDominoes(GreyboxWorld world, bool golden)
+        {
+            if (world == null) return;
+            foreach (var domino in world.dominoes) domino.body.GetComponent<Renderer>().sharedMaterial = golden ? world.coinMaterial : domino.material;
+        }
+
         public static void ApplyLandmarkState(LandmarkView view, int step, bool damaged)
         {
             if (view == null) return;
@@ -1634,7 +1823,7 @@ namespace DominoRush.Core.Boot
         }
 
         // Valley landmarks as models: construction stages A-C, then the finished building. One stage shows at a time.
-        private static float BuildModelLandmark(Transform root, string id, LandmarkView view, int stepCount, int worldIndex = 0, int index = 0)
+        private static float BuildModelLandmark(Transform root, string id, LandmarkView view, int stepCount)
         {
             string main; string side; float height;
             switch (id)
@@ -1645,19 +1834,6 @@ namespace DominoRush.Core.Boot
                 case "town-gate": main = "building_tower_A_red"; side = "flag_red"; height = 3.8f; break;
                 case "orchard": main = "trees_A_large"; side = "building_well_red"; height = 2.6f; break;
                 default: main = "building_home_B_red"; side = "barrel"; height = 2.6f; break;
-            }
-
-            if (worldIndex > 0)
-            {
-                // Later worlds: each plot gets a different building, in that world's roof colour.
-                var kinds = new[] { "market", "tavern", "church", "tower_A", "castle", "blacksmith", "lumbermill", "home_A", "windmill", "watermill", "home_B", "well" };
-                var heights = new[] { 2.4f, 2.8f, 3.4f, 3.8f, 3.6f, 2.5f, 2.6f, 2.5f, 3.6f, 2.7f, 2.6f, 1.6f };
-                var colours = new[] { "red", "yellow", "blue", "green", "yellow", "blue" };
-                var props = new[] { "barrel", "crate_A_big", "sack", "flag_red", "wheelbarrow", "resource_lumber" };
-                var k = (index + worldIndex * 5) % kinds.Length;
-                main = "building_" + kinds[k] + "_" + colours[worldIndex % colours.Length];
-                side = props[(index + worldIndex) % props.Length];
-                height = heights[k];
             }
 
             // All-or-nothing: a missing stage or ruin model would leave an empty plot, so fall back to primitives.
@@ -1671,7 +1847,6 @@ namespace DominoRush.Core.Boot
             {
                 foreach (Transform child in ruin) child.gameObject.SetActive(false);
                 Model(ruin, "building_destroyed", new Vector3(0f, 0.18f, 0f), 1.3f, 20f);
-                Model(ruin, "building_scaffolding", new Vector3(0.9f, 0.18f, -0.4f), 1.5f, -30f);
             }
 
             var stages = new[] { "building_stage_A", "building_stage_B", "building_stage_C" };
@@ -1758,10 +1933,11 @@ namespace DominoRush.Core.Boot
             string resourceName;
             switch (type)
             {
-                case PrimitiveType.Sphere: resourceName = "Sphere.fbx"; break;
-                case PrimitiveType.Capsule: resourceName = "Capsule.fbx"; break;
-                case PrimitiveType.Cylinder: resourceName = "Cylinder.fbx"; break;
-                case PrimitiveType.Plane: resourceName = "Plane.fbx"; break;
+                // "New-": the shapes the editor's 3D Object menu makes. The plain names are Unity's old ones, twice the size and blocky.
+                case PrimitiveType.Sphere: resourceName = "New-Sphere.fbx"; break;
+                case PrimitiveType.Capsule: resourceName = "New-Capsule.fbx"; break;
+                case PrimitiveType.Cylinder: resourceName = "New-Cylinder.fbx"; break;
+                case PrimitiveType.Plane: resourceName = "New-Plane.fbx"; break;
                 case PrimitiveType.Quad: resourceName = "Quad.fbx"; break;
                 default: resourceName = "Cube.fbx"; break;
             }
@@ -1797,6 +1973,8 @@ namespace DominoRush.Core.Boot
             if (material == null) return;
             if (material.HasProperty("_DeepColor")) material.SetColor("_DeepColor", deep);
             if (material.HasProperty("_FoamColor")) material.SetColor("_FoamColor", foam);
+            if (material.HasProperty("_ShallowColor")) material.SetColor("_ShallowColor", Color.Lerp(deep, foam, 0.3f));
+            if (material.HasProperty("_SkyColor")) material.SetColor("_SkyColor", Color.Lerp(deep, foam, 0.55f));
         }
 
         // Standard domino pip layouts on one half of a face (local body space, half centred at centreY).
@@ -1811,7 +1989,7 @@ namespace DominoRush.Core.Boot
                 if (!on) continue;
                 var x = slot == 0 ? 0f : (slot == 1 || slot == 3 || slot == 5 ? -dx : dx);
                 var y = slot == 0 || slot >= 5 ? 0f : (slot == 1 || slot == 4 ? dy : -dy);
-                var pip = AddPrimitive(body, PrimitiveType.Sphere, "Pip", new Vector3(x, centreY + y, z), new Vector3(0.17f, 0.077f, 0.08f), material);
+                var pip = Part(body, PrimitiveType.Cylinder, "Pip", new Vector3(x, centreY + y, z), new Vector3(0.17f, 0.03f, 0.077f), material, new Vector3(90f, 0f, 0f));
                 // Hundreds of tiny pips in the shadow pass cost a lot on phones and add nothing visible.
                 pip.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             }

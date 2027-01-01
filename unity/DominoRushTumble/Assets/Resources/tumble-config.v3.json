@@ -1,15 +1,15 @@
 {
-  "schemaVersion": 2,
-  "configVersion": "g0-tumble-v2",
-  "description": "Tumble Kingdoms G0/v2 three-lane economy model for Domino Rush. v1 is frozen and historical; v2 adds Chain Charge, raid target choice with revenge, world 2 (Candy Harbor), quests, streak, live events, pass, deterministic shop sandbox, mock rewarded ads, daily push gift and FTUE stages.",
+  "schemaVersion": 3,
+  "configVersion": "g0-tumble-v3",
+  "description": "Tumble Kingdoms release economy. v2 is frozen and historical; v3 makes raids, rival attacks and gems real, separates the three lanes, lengthens sessions, pays for Build & Topple stars, and leaves out simulated purchases, ads and the guild.",
   "design": {
     "worlds": 6,
     "landmarksPerWorld": 6,
     "upgradeStepsPerLandmark": 4
   },
   "pushes": {
-    "start": 5,
-    "capacity": 5,
+    "start": 10,
+    "capacity": 10,
     "regenMinutes": 20,
     "ftuePushes": 5
   },
@@ -25,24 +25,24 @@
       "name": "Fortune",
       "focus": "coins",
       "weights": {
-        "coinsSmall": 41,
-        "coinsMedium": 22,
-        "coinsLarge": 9,
-        "relic": 5,
-        "shield": 3,
+        "coinsSmall": 34,
+        "coinsMedium": 26,
+        "coinsLarge": 14,
+        "relic": 3,
+        "shield": 2,
         "raid": 11,
         "wreck": 5,
-        "jackpot": 4
+        "jackpot": 5
       },
       "chargedWeights": {
-        "coinsSmall": 10,
+        "coinsSmall": 6,
         "coinsMedium": 12,
-        "coinsLarge": 32,
-        "relic": 6,
-        "shield": 4,
+        "coinsLarge": 38,
+        "relic": 2,
+        "shield": 2,
         "raid": 12,
         "wreck": 6,
-        "jackpot": 18
+        "jackpot": 22
       }
     },
     {
@@ -50,24 +50,24 @@
       "name": "Relics",
       "focus": "cards",
       "weights": {
-        "coinsSmall": 21,
-        "coinsMedium": 16,
-        "coinsLarge": 5,
-        "relic": 30,
-        "shield": 3,
+        "coinsSmall": 28,
+        "coinsMedium": 13,
+        "coinsLarge": 4,
+        "relic": 36,
+        "shield": 2,
         "raid": 11,
-        "wreck": 5,
-        "jackpot": 9
+        "wreck": 4,
+        "jackpot": 2
       },
       "chargedWeights": {
-        "coinsSmall": 10,
-        "coinsMedium": 6,
-        "coinsLarge": 20,
-        "relic": 15,
-        "shield": 4,
-        "raid": 12,
-        "wreck": 7,
-        "jackpot": 26
+        "coinsSmall": 5,
+        "coinsMedium": 5,
+        "coinsLarge": 27,
+        "relic": 26,
+        "shield": 1,
+        "raid": 14,
+        "wreck": 8,
+        "jackpot": 14
       }
     },
     {
@@ -75,24 +75,24 @@
       "name": "Guard",
       "focus": "shields",
       "weights": {
-        "coinsSmall": 25,
-        "coinsMedium": 15,
-        "coinsLarge": 5,
-        "relic": 6,
-        "shield": 30,
+        "coinsSmall": 28,
+        "coinsMedium": 13,
+        "coinsLarge": 4,
+        "relic": 5,
+        "shield": 33,
         "raid": 11,
-        "wreck": 5,
-        "jackpot": 3
+        "wreck": 4,
+        "jackpot": 2
       },
       "chargedWeights": {
-        "coinsSmall": 8,
-        "coinsMedium": 6,
-        "coinsLarge": 24,
-        "relic": 7,
-        "shield": 14,
+        "coinsSmall": 5,
+        "coinsMedium": 5,
+        "coinsLarge": 27,
+        "relic": 3,
+        "shield": 24,
         "raid": 14,
-        "wreck": 9,
-        "jackpot": 18
+        "wreck": 8,
+        "jackpot": 14
       }
     }
   ],
@@ -120,7 +120,9 @@
     },
     "shieldOverflowCoins": 100,
     "relicCards": 1,
-    "jackpotRelicCards": 2
+    "jackpotRelicCards": 2,
+    "wreckShieldCoins": 120,
+    "wreckDamageCoins": 260
   },
   "pity": {
     "meaningfulWithinPushes": 3,
@@ -138,7 +140,7 @@
     "script": [
       {
         "push": 1,
-        "outcome": "coinsMedium"
+        "outcome": "coinsLarge"
       },
       {
         "push": 2,
@@ -167,13 +169,13 @@
       {
         "key": "first_upgrade",
         "title": "Build the kingdom",
-        "bubble": "Tap a glowing landmark to spend coins and repair the realm.",
+        "bubble": "Tap the glowing landmark to spend your coins and rebuild it.",
         "highlight": "landmark"
       },
       {
         "key": "first_raid",
         "title": "Pick your rival",
-        "bubble": "You earned a Raid token. Choose which Sparring rival to visit!",
+        "bubble": "You earned a raid! Pick a rival: richer vaults are harder to hit.",
         "highlight": "rival"
       },
       {
@@ -185,25 +187,52 @@
       {
         "key": "first_shield",
         "title": "Shields protect you",
-        "bubble": "A shield blocks one incoming raid or wreck. Keep up to two.",
+        "bubble": "Rivals may strike while you are away. A shield stops one attack, and you can hold two.",
         "highlight": "shield"
       }
     ]
   },
   "sessions": {
     "perDay": 3,
-    "pushesPerSession": 3
+    "pushesPerSession": 6
   },
   "rivals": {
-    "label": "Sparring Rival",
+    "label": "Sparring partner",
     "rivalCount": 3,
-    "startingVaultCoins": 1000,
-    "vaultIncomePerDayCoins": 480,
-    "vaultCapCoins": 7000,
     "stealShareBp": 1500,
     "stealCapCoins": 1000,
-    "rivalShieldChanceBp": 2500,
-    "minVaultForRaid": 300
+    "minVaultForRaid": 150,
+    "shieldedStealBp": 5000,
+    "maxAccrualDays": 5,
+    "profiles": [
+      {
+        "id": "sparring-1",
+        "name": "Baron Brick",
+        "startingVaultCoins": 4200,
+        "vaultIncomePerDayCoins": 620,
+        "vaultCapCoins": 7000,
+        "shieldChanceBp": 4500,
+        "strikeWindowBp": 5500
+      },
+      {
+        "id": "sparring-2",
+        "name": "Captain Pip",
+        "startingVaultCoins": 2600,
+        "vaultIncomePerDayCoins": 400,
+        "vaultCapCoins": 5000,
+        "shieldChanceBp": 2500,
+        "strikeWindowBp": 10000
+      },
+      {
+        "id": "sparring-3",
+        "name": "Granny Acorn",
+        "startingVaultCoins": 1600,
+        "vaultIncomePerDayCoins": 260,
+        "vaultCapCoins": 3000,
+        "shieldChanceBp": 1000,
+        "strikeWindowBp": 15000
+      }
+    ]
   },
   "raid": {
     "targetChoiceCount": 3,
@@ -211,25 +240,23 @@
     "revengeHours": 12
   },
   "incoming": {
-    "wrecksPerDayBp": 6000,
-    "repairCoins": 100,
-    "rebuildRewardCoins": 80,
-    "damagePauseMinutes": 30,
-    "repairDiscountBp": 5000
+    "windowHours": 8,
+    "attackChanceBp": 6000,
+    "maxPerReturn": 2,
+    "startAfterPushes": 10,
+    "repairCoins": 250,
+    "rebuildRewardCoins": 50,
+    "blockRewardCoins": 150
   },
   "album": {
     "sets": 7,
     "cardsPerSet": 9,
     "liveSets": 2,
     "duplicateDust": 15,
-    "craftCostDust": 240,
-    "setCompletionCoins": 120,
-    "tradesPerDay": 3
-  },
-  "daily": {
-    "questsEventsCoins": 650,
-    "giftsCoins": 55,
-    "adsCoins": 110
+    "craftCostDust": 60,
+    "setCompletionCoins": 400,
+    "setCompletionGems": 20,
+    "completeCardCoins": 60
   },
   "dailies": {
     "giftPushes": 1,
@@ -246,8 +273,8 @@
           "steps": [
             300,
             750,
-            1500,
-            2700
+            1600,
+            3100
           ]
         },
         {
@@ -256,8 +283,8 @@
           "steps": [
             500,
             1200,
-            2300,
-            3800
+            2500,
+            4350
           ]
         },
         {
@@ -266,8 +293,8 @@
           "steps": [
             750,
             1600,
-            3000,
-            4800
+            3250,
+            5500
           ]
         },
         {
@@ -276,8 +303,8 @@
           "steps": [
             700,
             1500,
-            2700,
-            4400
+            2900,
+            5050
           ]
         },
         {
@@ -286,8 +313,8 @@
           "steps": [
             650,
             1400,
-            2500,
-            4100
+            2700,
+            4700
           ]
         },
         {
@@ -296,8 +323,8 @@
           "steps": [
             600,
             1300,
-            2300,
-            3800
+            2500,
+            4350
           ]
         }
       ]
@@ -310,60 +337,60 @@
           "id": "lighthouse",
           "name": "Lighthouse",
           "steps": [
-            405,
-            1013,
-            2025,
-            3645
+            480,
+            1200,
+            2560,
+            4960
           ]
         },
         {
           "id": "candy-shop",
           "name": "Candy Shop",
           "steps": [
-            675,
-            1620,
-            3105,
-            5130
+            800,
+            1920,
+            4000,
+            6960
           ]
         },
         {
           "id": "pier",
           "name": "Pier",
           "steps": [
-            1013,
-            2160,
-            4050,
-            6480
+            1200,
+            2560,
+            5200,
+            8800
           ]
         },
         {
           "id": "carousel",
           "name": "Carousel",
           "steps": [
-            945,
-            2025,
-            3645,
-            5940
+            1120,
+            2400,
+            4640,
+            8080
           ]
         },
         {
           "id": "balloon-dock",
           "name": "Balloon Dock",
           "steps": [
-            878,
-            1890,
-            3375,
-            5535
+            1040,
+            2240,
+            4320,
+            7520
           ]
         },
         {
           "id": "harbor-bell",
           "name": "Harbor Bell",
           "steps": [
-            810,
-            1755,
-            3105,
-            5130
+            960,
+            2080,
+            4000,
+            6960
           ]
         }
       ]
@@ -376,60 +403,60 @@
           "id": "glow-grotto",
           "name": "Glow Grotto",
           "steps": [
-            547,
-            1367,
-            2734,
-            4921
+            720,
+            1800,
+            3840,
+            7440
           ]
         },
         {
           "id": "echo-tunnel",
           "name": "Echo Tunnel",
           "steps": [
-            911,
-            2187,
-            4192,
-            6926
+            1200,
+            2880,
+            6000,
+            10440
           ]
         },
         {
           "id": "crystal-gate",
           "name": "Crystal Gate",
           "steps": [
-            1367,
-            2916,
-            5468,
-            8748
+            1800,
+            3840,
+            7800,
+            13200
           ]
         },
         {
           "id": "prism-hall",
           "name": "Prism Hall",
           "steps": [
-            1276,
-            2734,
-            4921,
-            8019
+            1680,
+            3600,
+            6960,
+            12120
           ]
         },
         {
           "id": "stalactite-walk",
           "name": "Stalactite Walk",
           "steps": [
-            1185,
-            2552,
-            4556,
-            7472
+            1560,
+            3360,
+            6480,
+            11280
           ]
         },
         {
           "id": "geode-mine",
           "name": "Geode Mine",
           "steps": [
-            1094,
-            2369,
-            4192,
-            6926
+            1440,
+            3120,
+            6000,
+            10440
           ]
         }
       ]
@@ -442,60 +469,60 @@
           "id": "cloud-steps",
           "name": "Cloud Steps",
           "steps": [
-            738,
-            1845,
-            3691,
-            6643
+            1050,
+            2630,
+            5600,
+            10850
           ]
         },
         {
           "id": "petal-arbor",
           "name": "Petal Arbor",
           "steps": [
-            1230,
-            2952,
-            5659,
-            9349
+            1750,
+            4200,
+            8750,
+            15230
           ]
         },
         {
           "id": "trellis-gate",
           "name": "Trellis Gate",
           "steps": [
-            1845,
-            3937,
-            7381,
-            11810
+            2630,
+            5600,
+            11380,
+            19250
           ]
         },
         {
           "id": "breeze-terrace",
           "name": "Breeze Terrace",
           "steps": [
-            1722,
-            3691,
-            6643,
-            10826
+            2450,
+            5250,
+            10150,
+            17680
           ]
         },
         {
           "id": "waterfall-span",
           "name": "Waterfall Span",
           "steps": [
-            1599,
-            3445,
-            6151,
-            10088
+            2280,
+            4900,
+            9450,
+            16450
           ]
         },
         {
           "id": "sunflower-rise",
           "name": "Sunflower Rise",
           "steps": [
-            1476,
-            3198,
-            5659,
-            9349
+            2100,
+            4550,
+            8750,
+            15230
           ]
         }
       ]
@@ -508,60 +535,60 @@
           "id": "gear-floor",
           "name": "Gear Floor",
           "steps": [
-            996,
-            2491,
-            4982,
-            8968
+            1470,
+            3680,
+            7840,
+            15190
           ]
         },
         {
           "id": "conveyor-turn",
           "name": "Conveyor Turn",
           "steps": [
-            1661,
-            3986,
-            7639,
-            12622
+            2450,
+            5880,
+            12250,
+            21320
           ]
         },
         {
           "id": "bolt-gate",
           "name": "Bolt Gate",
           "steps": [
-            2491,
-            5314,
-            9965,
-            15943
+            3680,
+            7840,
+            15930,
+            26950
           ]
         },
         {
           "id": "block-line",
           "name": "Block Line",
           "steps": [
-            2325,
-            4982,
-            8968,
-            14615
+            3430,
+            7350,
+            14210,
+            24750
           ]
         },
         {
           "id": "spring-bridge",
           "name": "Spring Bridge",
           "steps": [
-            2159,
-            4650,
-            8304,
-            13618
+            3190,
+            6860,
+            13230,
+            23030
           ]
         },
         {
           "id": "windup-lock",
           "name": "Wind-Up Lock",
           "steps": [
-            1993,
-            4318,
-            7639,
-            12622
+            2940,
+            6370,
+            12250,
+            21320
           ]
         }
       ]
@@ -574,60 +601,60 @@
           "id": "lantern-path",
           "name": "Lantern Path",
           "steps": [
-            1345,
-            3363,
-            6726,
-            12107
+            1980,
+            4950,
+            10560,
+            20460
           ]
         },
         {
           "id": "market-branch",
           "name": "Market Branch",
           "steps": [
-            2242,
-            5381,
-            10313,
-            17039
+            3300,
+            7920,
+            16500,
+            28710
           ]
         },
         {
           "id": "moon-gate",
           "name": "Moon Gate",
           "steps": [
-            3363,
-            7174,
-            13452,
-            21523
+            4950,
+            10560,
+            21450,
+            36300
           ]
         },
         {
           "id": "star-terrace",
           "name": "Star Terrace",
           "steps": [
-            3139,
-            6726,
-            12107,
-            19730
+            4620,
+            9900,
+            19140,
+            33330
           ]
         },
         {
           "id": "night-bridge",
           "name": "Night Bridge",
           "steps": [
-            2915,
-            6278,
-            11210,
-            18385
+            4290,
+            9240,
+            17820,
+            31020
           ]
         },
         {
           "id": "firefly-gems",
           "name": "Firefly Gems",
           "steps": [
-            2690,
-            5829,
-            10313,
-            17039
+            3960,
+            8580,
+            16500,
+            28710
           ]
         }
       ]
@@ -637,51 +664,76 @@
     "dailySlots": 3,
     "dailyPool": [
       {
-        "id": "push3",
-        "metric": "pushes",
-        "target": 3,
-        "coins": 80,
         "card": 0,
         "shield": 0,
-        "push": 0
+        "push": 0,
+        "gem": 0,
+        "id": "push8",
+        "metric": "pushes",
+        "target": 8,
+        "coins": 150
       },
       {
-        "id": "upgrade2",
-        "metric": "upgrades",
-        "target": 2,
-        "coins": 0,
         "card": 1,
         "shield": 0,
-        "push": 0
+        "push": 0,
+        "gem": 0,
+        "id": "upgrade1",
+        "metric": "upgrades",
+        "target": 1,
+        "coins": 0
       },
       {
+        "card": 0,
+        "shield": 0,
+        "push": 0,
+        "gem": 3,
+        "id": "puzzle1",
+        "metric": "buildWins",
+        "target": 1,
+        "coins": 0
+      },
+      {
+        "card": 0,
+        "shield": 0,
+        "push": 0,
+        "gem": 0,
         "id": "raidwreck2",
         "metric": "raidsOrWrecks",
         "target": 2,
-        "coins": 110,
-        "card": 0,
-        "shield": 0,
-        "push": 0
+        "coins": 200
       },
       {
+        "card": 0,
+        "shield": 1,
+        "push": 0,
+        "gem": 0,
         "id": "charged1",
         "metric": "chargedPushes",
         "target": 1,
-        "coins": 0,
+        "coins": 0
+      },
+      {
         "card": 0,
-        "shield": 1,
-        "push": 0
+        "shield": 0,
+        "push": 0,
+        "gem": 0,
+        "id": "big3",
+        "metric": "bigMoments",
+        "target": 3,
+        "coins": 180
       }
     ],
     "weekly": [
       {
-        "id": "weekly25",
+        "id": "weekly60",
         "metric": "pushes",
-        "target": 25,
-        "coins": 400,
+        "target": 60,
+        "coins": 800,
         "card": 1,
         "shield": 0,
-        "push": 0
+        "push": 0,
+        "gem": 10
       }
     ]
   },
@@ -691,52 +743,59 @@
     "days": [
       {
         "day": 1,
-        "coins": 150,
+        "coins": 200,
         "push": 0,
         "card": 0,
-        "shield": 0
+        "shield": 0,
+        "gem": 0
       },
       {
         "day": 2,
         "coins": 0,
         "push": 1,
         "card": 0,
-        "shield": 0
+        "shield": 0,
+        "gem": 0
       },
       {
         "day": 3,
         "coins": 0,
         "push": 0,
         "card": 1,
-        "shield": 0
+        "shield": 0,
+        "gem": 0
       },
       {
         "day": 4,
-        "coins": 200,
+        "coins": 300,
         "push": 0,
         "card": 0,
-        "shield": 0
+        "shield": 0,
+        "gem": 5
       },
       {
         "day": 5,
         "coins": 0,
         "push": 0,
         "card": 0,
-        "shield": 1
+        "shield": 1,
+        "gem": 0
       },
       {
         "day": 6,
-        "coins": 350,
+        "coins": 500,
         "push": 0,
         "card": 0,
-        "shield": 0
+        "shield": 0,
+        "gem": 0
       },
       {
         "day": 7,
-        "coins": 700,
+        "coins": 1000,
         "push": 0,
         "card": 1,
-        "shield": 0
+        "shield": 0,
+        "gem": 15
       }
     ]
   },
@@ -820,147 +879,107 @@
   "pass": {
     "tiers": 30,
     "xpPerTier": 100,
-    "freeTierCoins": 25,
-    "freeTierCoinsStep": 3,
-    "premiumTierCoins": 120,
-    "premiumTierCoinsStep": 20,
+    "seasonDays": 28,
+    "epochUtc": "2026-01-05T00:00:00Z",
+    "freeTierCoins": 60,
+    "freeTierCoinsStep": 5,
+    "freeEveryTiers": 5,
+    "freeMilestoneGems": 10,
+    "premiumTierCoins": 0,
+    "premiumTierCoinsStep": 0,
     "premiumEveryTiers": 5,
-    "premiumMilestoneCards": 1,
-    "premiumPriceLabel": "Mock premium pass"
+    "premiumMilestoneCards": 0,
+    "premiumPriceLabel": ""
   },
   "shop": {
     "dailySpendCapGems": 500,
     "skus": [
       {
-        "id": "starter-pack",
-        "name": "Starter Pack",
-        "coins": 1500,
-        "cards": 3,
-        "shields": 1,
-        "pushes": 0,
-        "priceLabel": "$1.99 (simulated)",
-        "priceCents": 199,
-        "oneTime": true,
-        "requiresFirstSocialWin": true
+        "coins": 0,
+        "cards": 0,
+        "shields": 0,
+        "pushes": 10,
+        "priceCents": 0,
+        "priceLabel": "20 gems",
+        "oneTime": false,
+        "requiresFirstSocialWin": false,
+        "id": "push-refill",
+        "name": "Push Refill",
+        "gems": 20
       },
       {
-        "id": "coins-600",
-        "name": "Pouch of Coins",
+        "coins": 0,
+        "cards": 0,
+        "shields": 2,
+        "pushes": 0,
+        "priceCents": 0,
+        "priceLabel": "15 gems",
+        "oneTime": false,
+        "requiresFirstSocialWin": false,
+        "id": "shield-pair",
+        "name": "Two Shields",
+        "gems": 15
+      },
+      {
         "coins": 600,
         "cards": 0,
         "shields": 0,
         "pushes": 0,
-        "priceLabel": "$0.99 (simulated)",
-        "priceCents": 99,
+        "priceCents": 0,
+        "priceLabel": "25 gems",
         "oneTime": false,
-        "requiresFirstSocialWin": false
+        "requiresFirstSocialWin": false,
+        "id": "coins-600",
+        "name": "Pouch of Coins",
+        "gems": 25
       },
       {
-        "id": "coins-1800",
-        "name": "Bag of Coins",
         "coins": 1800,
         "cards": 0,
         "shields": 0,
         "pushes": 0,
-        "priceLabel": "$2.99 (simulated)",
-        "priceCents": 299,
+        "priceCents": 0,
+        "priceLabel": "65 gems",
         "oneTime": false,
-        "requiresFirstSocialWin": false
+        "requiresFirstSocialWin": false,
+        "id": "coins-1800",
+        "name": "Bag of Coins",
+        "gems": 65
       },
       {
-        "id": "coins-4000",
-        "name": "Chest of Coins",
-        "coins": 4000,
-        "cards": 0,
-        "shields": 0,
-        "pushes": 0,
-        "priceLabel": "$4.99 (simulated)",
-        "priceCents": 499,
-        "oneTime": false,
-        "requiresFirstSocialWin": false
-      },
-      {
-        "id": "push-refill",
-        "name": "Push Refill",
         "coins": 0,
         "cards": 0,
         "shields": 0,
-        "pushes": 5,
-        "priceLabel": "20 gems (simulated)",
+        "pushes": 0,
         "priceCents": 0,
-        "gems": 20,
-        "oneTime": false,
-        "requiresFirstSocialWin": false
-      },
-      {
+        "priceLabel": "150 gems",
+        "oneTime": true,
+        "requiresFirstSocialWin": false,
         "id": "rocco-skin",
-        "name": "Rocco Explorer Skin",
-        "coins": 0,
-        "cards": 0,
-        "shields": 0,
-        "pushes": 0,
-        "priceLabel": "250 gems (simulated)",
-        "priceCents": 0,
-        "gems": 250,
-        "cosmetic": "rocco-skin",
-        "oneTime": true,
-        "requiresFirstSocialWin": false
+        "name": "Astronaut Rocco",
+        "gems": 150,
+        "cosmetic": "rocco-skin"
       },
       {
-        "id": "kingdom-frame",
-        "name": "Kingdom Frame",
         "coins": 0,
         "cards": 0,
         "shields": 0,
         "pushes": 0,
-        "priceLabel": "500 gems (simulated)",
         "priceCents": 0,
-        "gems": 500,
-        "cosmetic": "kingdom-frame",
+        "priceLabel": "300 gems",
         "oneTime": true,
-        "requiresFirstSocialWin": false
-      },
-      {
-        "id": "pass-premium",
-        "name": "Tumble Pass Premium",
-        "coins": 0,
-        "cards": 0,
-        "shields": 0,
-        "pushes": 0,
-        "priceLabel": "$4.99 (simulated)",
-        "priceCents": 499,
-        "unlocksPass": true,
-        "oneTime": true,
-        "requiresFirstSocialWin": false
+        "requiresFirstSocialWin": false,
+        "id": "golden-dominoes",
+        "name": "Golden Dominoes",
+        "gems": 300,
+        "cosmetic": "golden-dominoes"
       }
     ]
   },
   "ads": {
-    "label": "Simulated ad",
+    "label": "Rewarded ads",
     "interstitials": false,
-    "placements": [
-      {
-        "id": "ad-push",
-        "name": "Reward: +1 Push",
-        "rewardType": "push",
-        "amount": 1,
-        "dailyCap": 2
-      },
-      {
-        "id": "ad-coins",
-        "name": "Reward: +150 Coins",
-        "rewardType": "coins",
-        "amount": 120,
-        "dailyCap": 3
-      },
-      {
-        "id": "ad-quest-double",
-        "name": "Reward: Double daily quest coins",
-        "rewardType": "questDouble",
-        "amount": 1,
-        "dailyCap": 1
-      }
-    ]
+    "placements": []
   },
   "levels": {
     "thresholds": [
@@ -996,7 +1015,8 @@
       333000
     ],
     "levelUpPushes": 1,
-    "levelUpCoins": 60
+    "levelUpCoins": 60,
+    "levelUpGems": 3
   },
   "league": {
     "size": 30,
@@ -1026,39 +1046,41 @@
       "Nice raid!",
       "Help me build!",
       "Good luck!"
-    ]
+    ],
+    "enabled": false
   },
   "acceptance": {
     "coinFlowBandsBp": {
       "tumble": [
-        6800,
-        7600
+        5500,
+        7500
       ],
       "raid": [
-        1200,
-        1800
+        1000,
+        2000
       ],
       "questsEvents": [
-        800,
-        1200
+        1000,
+        2500
       ],
       "giftsAds": [
-        300,
-        600
+        200,
+        1000
       ]
     },
-    "worldCompletionMedianDaysMax": 9,
-    "worldCompletionMedianDaysMin": 7,
+    "worldCompletionMedianDaysMax": 6,
+    "worldCompletionMedianDaysMin": 4,
     "maxPushesWithoutVisibleProgress": 2,
     "maxPushesBetweenBigMoments": 8,
     "maxPushesBetweenMeaningfulOutcomes": 2,
     "p90MedianBalanceMaxTenths": 22,
     "chargeEveryPushes": 5,
     "chargedBigMomentRateMinBp": 6000,
-    "minFtueFirstUpgradeWithinPushes": 2,
+    "minFtueFirstUpgradeWithinPushes": 1,
     "minFtueFirstUpgradeShareBp": 10000,
-    "worldCompletionMedianDaysMinTenths": 75,
-    "worldCompletionMedianDaysMaxTenths": 90
+    "worldCompletionMedianDaysMinTenths": 40,
+    "worldCompletionMedianDaysMaxTenths": 60,
+    "laneFocusLeadBp": 12000
   },
   "achievements": [
     {
@@ -1261,7 +1283,7 @@
     },
     {
       "id": "first-pass-tier",
-      "name": "Pass Starter",
+      "name": "Season Starter",
       "description": "Claim a Tumble Pass tier.",
       "metric": "passTiersClaimed",
       "target": 1,
@@ -1273,7 +1295,7 @@
     {
       "id": "first-purchase",
       "name": "Window Shopper",
-      "description": "Make a simulated shop purchase.",
+      "description": "Buy something with gems.",
       "metric": "shopPurchases",
       "target": 1,
       "coins": 100,
@@ -1291,6 +1313,37 @@
       "cards": 3,
       "shields": 0,
       "pushes": 0
+    },
+    {
+      "id": "ten-stars",
+      "name": "Puzzle Maker",
+      "description": "Earn 10 Build & Topple stars.",
+      "metric": "buildStars",
+      "target": 10,
+      "coins": 200,
+      "cards": 1,
+      "shields": 0,
+      "pushes": 0
+    },
+    {
+      "id": "hundred-stars",
+      "name": "Chain Architect",
+      "description": "Earn 100 Build & Topple stars.",
+      "metric": "buildStars",
+      "target": 100,
+      "coins": 1000,
+      "cards": 2,
+      "shields": 0,
+      "pushes": 0
     }
-  ]
+  ],
+  "worldRewards": {
+    "landmarkGems": 3,
+    "worldGems": 40
+  },
+  "build": {
+    "coinsPerStar": 60,
+    "gemsPerStar": 2,
+    "autoMaxStars": 1
+  }
 }

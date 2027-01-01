@@ -19,14 +19,21 @@ namespace DominoRush.Features.Raid
             return 500 + (int)(SeededRng.MixSeed(0x5701CEu, raidIndex) % 1300u);
         }
 
-        public static int BonusBp(int targetMs, int elapsedMs)
+        // windowBp scales the zones: richer rivals are harder to hit, poorer ones easier.
+        public static int BonusBp(int targetMs, int elapsedMs, int windowBp = 10000)
         {
             if (elapsedMs < MinTapMs || elapsedMs > BarMs) return 0;
-            var d2 = 2 * Math.Abs(elapsedMs - targetMs);
-            if (d2 <= 160) return PerfectBp;
-            if (d2 <= 500) return GreatBp;
-            if (d2 <= 1000) return GoodBp;
+            var distance = Math.Abs(elapsedMs - targetMs);
+            if (distance <= HalfWindowMs(PerfectBp, windowBp)) return PerfectBp;
+            if (distance <= HalfWindowMs(GreatBp, windowBp)) return GreatBp;
+            if (distance <= HalfWindowMs(GoodBp, windowBp)) return GoodBp;
             return 0;
+        }
+
+        public static int HalfWindowMs(int bonusBp, int windowBp)
+        {
+            var half = bonusBp >= PerfectBp ? 80 : bonusBp >= GreatBp ? 250 : 500;
+            return half * windowBp / 10000;
         }
 
         public static string Grade(int bonusBp)

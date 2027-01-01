@@ -79,11 +79,9 @@ namespace DominoRush.Core.UI
         private string dismissedTokenId; // "Later" hides this raid or wreck only, not the next one
         private bool inviteDismissed;
         private bool invitePreview; // screenshot tool only
-        private bool valueOfferShown;
         private RectTransform ftueRoot;
         private RectTransform inviteRoot;
         private RectTransform targetRoot;
-        private RectTransform offerRoot;
         private RectTransform dialogRoot;
         private string lastFtueKey;
         private bool lastHighContrast;
@@ -136,12 +134,12 @@ namespace DominoRush.Core.UI
         public void OpenSheetByName(string name)
         {
             // These are dialogs, not sheets: the screenshot tool opens them by name too.
-            if (name == "offer") { BuildOfferDialog(); return; }
+            if (name == "away") { BuildAwayDialog(new List<IncomingWreckResult> { new IncomingWreckResult { ok = true, blocked = true, attackerId = "sparring-2", coins = game.Config.incoming.blockRewardCoins }, new IncomingWreckResult { ok = true, attackerId = "sparring-1", landmarkIndex = 0 } }); return; }
             if (name == "invite") { invitePreview = true; BuildInviteDialog(); return; }
             if (name == "stoke") { BuildStokePanel(null); stokePreview = true; return; } // preview: marker frozen
             if (name == "confirm-reset") { ConfirmReset(); return; }
             if (name == "raid-prompt") { ReopenPrompt(); return; }
-            if (name == "error") { BuildErrorScreen("tumble-config.v2.json could not be read."); return; }
+            if (name == "error") { BuildErrorScreen("tumble-config.v3.json could not be read."); return; }
             OpenSheet(name);
         }
 
@@ -152,9 +150,7 @@ namespace DominoRush.Core.UI
             stokePreview = false;
             stokeMarker = null;
             inviteDismissed = true;
-            valueOfferShown = true;
             Drop(ref dialogRoot);
-            Drop(ref offerRoot);
             Drop(ref inviteRoot);
             Drop(ref targetRoot);
             CloseSheet();
@@ -256,7 +252,7 @@ namespace DominoRush.Core.UI
             Drop(ref dialogRoot);
             var column = UiFactory.Dialog(modalLayer, "ErrorScreen", "rocco", "The game could not start",
                 "Your progress is safe. Try again, and reinstall the game if this keeps happening.\n\n" + detail, out dialogRoot);
-            PanelButton(column, UiFactory.ButtonPrimary(column, "Retry", "Try again", () => UnityEngine.SceneManagement.SceneManager.LoadScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene().buildIndex)));
+            PanelButton(column, UiFactory.ButtonPrimary(column, "Retry", "Try again", GreyboxGame.Reload));
         }
 
         private void RebuildHudForTheme()
@@ -284,7 +280,6 @@ namespace DominoRush.Core.UI
             lastBanner = string.Empty;
             bannerUntil = 0f;
             inviteDismissed = false;
-            valueOfferShown = false;
             dismissedTokenId = null;
             pendingPromptKind = null;
         }
@@ -372,9 +367,7 @@ namespace DominoRush.Core.UI
             // ----- Side tiles -----
             AddRailTile(hud, RailAlbum, "album", "Album", true, 0);
             AddRailTile(hud, RailQuests, "quests", "Quests", true, 1);
-            AddRailTile(hud, RailEvents, "events", "Events", true, 2);
-            AddRailTile(hud, RailPass, "pass", "Pass", true, 3);
-            AddRailTile(hud, RailShop, "shop", "Shop", true, 4);
+            AddRailTile(hud, RailShop, "shop", "Shop", true, 2);
             AddRailTile(hud, RailBuild, "build", "Build", false, 0);
 
             // ----- Dock -----
@@ -626,6 +619,7 @@ namespace DominoRush.Core.UI
                     else OpenSheet("shop");
                     break;
                 case RailBuild:
+                    if (game.Busy) { ShowBanner("Let the dominoes finish first."); break; }
                     CloseSheet();
                     if (game.BuildMode != null) game.BuildMode.Open();
                     break;
@@ -674,7 +668,6 @@ namespace DominoRush.Core.UI
             {
                 if (dialogRoot != null) Drop(ref dialogRoot);
                 else if (openSheet != null) CloseSheet();
-                else if (offerRoot != null) Drop(ref offerRoot);
                 else if (game.PromptKind != null) DismissPrompt();
                 else SendAppToBackground();
             }
@@ -739,7 +732,7 @@ namespace DominoRush.Core.UI
                 lastLevelSeen = session.Level;
                 if (game.AudioDirector != null) game.AudioDirector.PlayLevelUp();
                 PlayHudCelebration(false);
-                ShowBanner("Level " + session.Level + "! +" + config.levels.levelUpCoins + " coins and +" + config.levels.levelUpPushes + " push");
+                ShowBanner("Level " + session.Level + "! +" + config.levels.levelUpCoins + " coins, +" + config.levels.levelUpGems + " gems and +" + config.levels.levelUpPushes + " push");
             }
 
             var thresholds = config.levels.thresholds;
@@ -823,7 +816,7 @@ namespace DominoRush.Core.UI
                 bannerUntil = Time.unscaledTime + 4f;
                 // Over the board it sits under the goal card; over a sheet, at the bottom where no title is.
                 var overBoard = openSheet == null && dialogRoot == null;
-                toastRoot.anchoredPosition = new Vector2(0f, overBoard ? -258f : 180f - ((RectTransform)toastLayer).rect.height);
+                toastRoot.anchoredPosition = new Vector2(0f, overBoard ? -126f : 180f - ((RectTransform)toastLayer).rect.height);
                 toastRoot.gameObject.SetActive(true);
                 UiMotion.Pop(toastRoot, 0.9f, 0.24f, 1.6f);
             }
@@ -846,20 +839,22 @@ namespace DominoRush.Core.UI
                 for (var m = 0; m < ev.milestones.Length; m++) if (!ev.claimed[m] && ev.points >= ev.milestones[m]) events++;
             }
 
-            SetBadge(RailEvents, events);
-            SetBadge(RailPass, session.Pass.DailyReadyCount());
-            SetBadge(RailHub, GuildReady(session) + LeagueReady(session) + session.ReadyAchievementCount());
+            eventsReady = events;
+            SetBadge(RailHub, events + session.Pass.DailyReadyCount() + GuildReady(session) + LeagueReady(session) + session.ReadyAchievementCount());
             return quests;
         }
 
+        private int eventsReady;
+
         private static int GuildReady(PrototypeSession session)
         {
+            if (!session.Config.guild.enabled) return 0;
             return (session.Guild.CanRequest ? 1 : 0) + (session.Guild.CanGift ? 1 : 0);
         }
 
         private static int LeagueReady(PrototypeSession session)
         {
-            return session.League.ClaimedThisWeek ? 0 : 1;
+            return session.League.RewardReady ? 1 : 0;
         }
 
         private void SetBadge(int index, int count)
@@ -997,7 +992,7 @@ namespace DominoRush.Core.UI
             }
 
             // A tip never draws over a dialog.
-            var showFtue = game.ShowFtueOverlay && !game.Busy && game.PromptKind == null && openSheet == null && !game.ShowInviteTeaser && offerRoot == null && dialogRoot == null;
+            var showFtue = game.ShowFtueOverlay && !game.Busy && game.PromptKind == null && openSheet == null && !game.ShowInviteTeaser && dialogRoot == null;
             if (showFtue)
             {
                 if (ftueRoot == null || lastFtueKey != game.FtueStageKey)
@@ -1016,11 +1011,15 @@ namespace DominoRush.Core.UI
             if (showInvite && inviteRoot == null) BuildInviteDialog();
             if (!showInvite && !invitePreview) Drop(ref inviteRoot);
 
-            // Offer trigger after first social win (value moment, never before Push 3).
-            if (session.FirstSocialWin && !valueOfferShown && session.TotalPushes >= 3 && !game.Busy && openSheet == null && game.PromptKind == null && inviteRoot == null && dialogRoot == null)
+            // Attacks that happened while the player was away.
+            if (!game.Busy && openSheet == null && game.PromptKind == null && inviteRoot == null && dialogRoot == null)
             {
-                valueOfferShown = true;
-                if (!session.Shop.IsOwned("starter-pack")) BuildOfferDialog();
+                var reports = session.TakeIncomingReports();
+                if (reports.Count > 0)
+                {
+                    game.ShowAttackDamage();
+                    BuildAwayDialog(reports);
+                }
             }
         }
 
@@ -1069,7 +1068,7 @@ namespace DominoRush.Core.UI
         {
             Drop(ref inviteRoot);
             var column = UiFactory.Dialog(modalLayer, "InviteDialog", "trophy", "You know the ropes!",
-                "You pushed, built, raided and found a relic. Your kingdom is off to a great start.\n\nGuilds, leagues and rivals are previews for now. Inviting friends comes in a later update.", out inviteRoot);
+                "You pushed, built, raided and found a relic. Your kingdom is off to a great start.\n\nRivals may attack while you are away, so keep a shield up.", out inviteRoot);
             PanelButton(column, UiFactory.ButtonPrimary(column, "Continue", "Keep playing", () =>
             {
                 Click();
@@ -1080,30 +1079,46 @@ namespace DominoRush.Core.UI
             }));
         }
 
-        private void BuildOfferDialog()
+        private void BuildAwayDialog(List<IncomingWreckResult> reports)
         {
-            Drop(ref offerRoot);
-            var column = UiFactory.Dialog(modalLayer, "OfferDialog", "chest", "Your Starter Pack is ready", "A one-time pack to grow faster. This is a preview: no real money is charged.", out offerRoot);
-            foreach (var sku in game.Config.shop.skus)
+            Drop(ref dialogRoot);
+            var session = game.Session;
+            var lines = new List<string>();
+            var damaged = -1;
+            foreach (var report in reports)
             {
-                if (sku.id == "starter-pack") AddRewardTiles(column, sku.coins, sku.cards, sku.shields, sku.pushes);
+                var rival = session.Raids.Rivals.Find(r => r.id == report.attackerId);
+                var name = rival != null ? rival.name : "A rival";
+                if (report.blocked) lines.Add(name + " attacked. Your shield held: +" + report.coins + " coins.");
+                else
+                {
+                    damaged = report.landmarkIndex;
+                    lines.Add(name + " damaged your " + session.Kingdom.Landmarks[damaged].name + ".");
+                }
             }
 
-            PanelButton(column, UiFactory.ButtonPrimary(column, "ViewShop", "See the offer", () =>
+            if (session.RevengeActive) lines.Add("\nRaid them back within " + game.Config.raid.revengeHours + " hours for " + game.Config.raid.revengeBonusBp / 100 + "% more.");
+            var column = UiFactory.Dialog(modalLayer, "AwayDialog", damaged >= 0 ? "raid" : "shield", "While you were away", string.Join("\n", lines.ToArray()), out dialogRoot);
+            var cost = game.Config.incoming.repairCoins;
+            if (damaged >= 0 && session.Kingdom.Landmarks[damaged].damaged && session.Coins >= cost)
             {
-                Click();
-                Drop(ref offerRoot);
-                OpenSheet("shop");
-            }));
-            PanelButton(column, UiFactory.ButtonQuiet(column, "Later", "Maybe later", () => { Click(); Drop(ref offerRoot); }), 104f);
+                PanelButton(column, UiFactory.ButtonPrimary(column, "Repair", "Repair for " + cost + " coins", () =>
+                {
+                    Click();
+                    Drop(ref dialogRoot);
+                    game.RequestUpgradeLandmark(damaged);
+                }));
+                PanelButton(column, UiFactory.ButtonQuiet(column, "Later", "Later", () => { Click(); Drop(ref dialogRoot); }), 104f);
+            }
+            else PanelButton(column, UiFactory.ButtonPrimary(column, "Ok", "Got it", () => { Click(); Drop(ref dialogRoot); }));
         }
 
         // Big "what you get" tiles for dialogs.
-        private static void AddRewardTiles(Transform column, int coins, int cards, int shields, int pushes)
+        public static void AddRewardTiles(Transform column, int coins, int cards, int shields, int pushes, int gems = 0)
         {
             var row = UiFactory.MakeRow(column, "Rewards", UiFactory.Tall(190f), 18f);
-            var kinds = new[] { "coin", "card", "shield", "push" };
-            var values = new[] { coins, cards, shields, pushes };
+            var kinds = RewardKinds;
+            var values = new[] { coins, gems, cards, shields, pushes };
             for (var i = 0; i < kinds.Length; i++)
             {
                 if (values[i] <= 0) continue;
@@ -1119,12 +1134,12 @@ namespace DominoRush.Core.UI
             }
         }
 
-        private void ShowRewardDialog(string title, int coins, int cards, int shields, int pushes)
+        private void ShowRewardDialog(string title, int coins, int cards, int shields, int pushes, int gems = 0)
         {
             Drop(ref dialogRoot);
             PlayHudCelebration(false);
             var column = UiFactory.Dialog(modalLayer, "RewardDialog", null, title, null, out dialogRoot);
-            AddRewardTiles(column, coins, cards, shields, pushes);
+            AddRewardTiles(column, coins, cards, shields, pushes, gems);
             PanelButton(column, UiFactory.ButtonPrimary(column, "Ok", "Collect", () => { Click(); Drop(ref dialogRoot); }));
         }
 
@@ -1153,6 +1168,7 @@ namespace DominoRush.Core.UI
         private RectTransform stokeMarker;
         private string stokeTargetId;
         private int stokeTargetMs;
+        private int stokeWindowBp = 10000;
         private float stokeStart;
         private bool stokePreview; // screenshot tool only
 
@@ -1162,15 +1178,17 @@ namespace DominoRush.Core.UI
             Drop(ref targetRoot);
             var column = UiFactory.Dialog(sheetLayer, "Stoke", null, "Time your strike", "Stop the marker on gold for the biggest haul.", out targetRoot, 0f, 446f);
             stokeTargetId = targetId;
+            var rival = game.Session.Raids.Rivals.Find(r => r.id == targetId);
+            stokeWindowBp = rival != null ? rival.profile.strikeWindowBp : 10000;
             stokeTargetMs = StokeMath.TargetMs(game.Session.RaidsLaunched);
             var holder = UiFactory.CreateRect("TrackHolder", column);
             UiFactory.PreferredHeight(holder.gameObject, 116f);
             var track = UiFactory.Panel(holder, "Track", UiTheme.ButtonDark, 28).rectTransform;
             track.offsetMin = new Vector2(0f, 14f);
             track.offsetMax = new Vector2(0f, -14f);
-            StokeZone(track, 500, UiTheme.Blue);
-            StokeZone(track, 250, UiTheme.Mint);
-            StokeZone(track, 80, UiTheme.Gold);
+            StokeZone(track, StokeMath.HalfWindowMs(StokeMath.GoodBp, stokeWindowBp), UiTheme.Blue);
+            StokeZone(track, StokeMath.HalfWindowMs(StokeMath.GreatBp, stokeWindowBp), UiTheme.Mint);
+            StokeZone(track, StokeMath.HalfWindowMs(StokeMath.PerfectBp, stokeWindowBp), UiTheme.Gold);
             var marker = UiFactory.Surface(track, "Marker", 10, Color.white, 0.5f);
             stokeMarker = (RectTransform)marker.transform.parent;
             stokeMarker.anchorMin = new Vector2(0f, 0f);
@@ -1210,8 +1228,13 @@ namespace DominoRush.Core.UI
             if (stokeMarker == null) return;
             var elapsed = Mathf.RoundToInt((Time.unscaledTime - stokeStart) * 1000f);
             stokeMarker = null;
-            game.ResolvePendingTarget(stokeTargetId, StokeMath.BonusBp(stokeTargetMs, elapsed));
+            game.ResolvePendingTarget(stokeTargetId, StokeMath.BonusBp(stokeTargetMs, elapsed, stokeWindowBp));
             ClosePrompt();
+        }
+
+        private static string StrikeDifficulty(int windowBp)
+        {
+            return windowBp < 8000 ? "Hard strike" : windowBp > 12000 ? "Easy strike" : "Fair strike";
         }
 
         private void BuildTargetPrompt()
@@ -1239,13 +1262,13 @@ namespace DominoRush.Core.UI
                 name.rectTransform.offsetMin = new Vector2(126f, 0f);
                 name.rectTransform.offsetMax = new Vector2(-240f, -8f);
                 var detail = UiFactory.Label(face, "Detail", raid
-                    ? "Steal up to " + UiText.FormatNumber(target.previewSteal) + " of " + UiText.FormatNumber(target.vault) + " coins"
-                    : (target.shield > 0 ? "Shield up" : "No shield") + ", " + target.damagedLandmarks + " damaged", UiTheme.Caption, on ? UiTheme.SelectedMuted : UiTheme.Muted, TextAnchor.UpperLeft);
+                    ? UiText.FormatNumber(target.previewSteal) + " coins" + (target.shield > 0 ? ", shield takes half" : string.Empty)
+                    : UiText.FormatNumber(target.previewSteal) + " coins, " + (target.shield > 0 ? "breaks a shield" : "no shield"), UiTheme.Caption, on ? UiTheme.SelectedMuted : UiTheme.Muted, TextAnchor.UpperLeft);
                 UiFactory.Anchor(detail.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0.48f), new Vector2(0f, 0.5f));
                 detail.rectTransform.offsetMin = new Vector2(126f, 6f);
                 detail.rectTransform.offsetMax = new Vector2(-20f, 0f);
                 UiFactory.Fit(detail);
-                var chip = target.revenge ? "Revenge +" + game.Config.raid.revengeBonusBp / 100 + "%" : on ? "Best pick" : "Sparring";
+                var chip = target.revenge ? "Revenge +" + game.Config.raid.revengeBonusBp / 100 + "%" : raid ? StrikeDifficulty(target.strikeWindowBp) : on ? "Best pick" : "Rival";
                 var pill = UiFactory.Pill(face, "Tag", chip, target.revenge ? UiTheme.ButtonPrimary : on ? UiTheme.Accent : UiTheme.Card, target.revenge ? UiTheme.PrimaryText : on ? UiTheme.AccentText : UiTheme.Text);
                 UiFactory.Pin(pill, 1f, 1f, -18f, -14f, pill.sizeDelta.x, 44f);
             }

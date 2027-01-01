@@ -62,7 +62,7 @@ namespace DominoRush.Core.Boot
             yield return Shot("home");
 
             // Two halves can run side by side: -shotPart 1 (home and sheets), -shotPart 2 (dialogs and Build & Topple).
-            if (shotPart != 2) foreach (var name in new[] { "hub", "world", "raid", "album", "quests", "events", "pass", "shop", "guild", "league", "awards", "how", "settings" })
+            if (shotPart != 2) foreach (var name in new[] { "hub", "world", "raid", "album", "quests", "events", "pass", "shop", "league", "awards", "how", "privacy", "settings" })
             {
                 Hud.Controller.OpenSheetByName(name);
                 yield return Pages("sheet-" + name);
@@ -82,7 +82,7 @@ namespace DominoRush.Core.Boot
 
             if (shotPart == 1) { Application.Quit(0); yield break; }
             tourIndex = 40;
-            foreach (var name in new[] { "offer", "invite", "stoke", "confirm-reset", "error" })
+            foreach (var name in new[] { "away", "invite", "stoke", "confirm-reset", "error" })
             {
                 Hud.Controller.OpenSheetByName(name);
                 yield return new WaitForSecondsRealtime(0.6f);

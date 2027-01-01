@@ -472,10 +472,11 @@ namespace DominoRush.Core.Boot
                 {
                     clackPlayed[i] = true;
                     if (cameraRig != null && !skipping) { cameraRig.SetFollow(stone.pivot.position.z - world.dominoes[0].pivot.position.z); cameraRig.SetFollowStone(i); }
-                    if (vfx != null && !skipping && !reduced && (i + 1) % 8 == 0 && i + 1 < chainStones)
+                    if (vfx != null && !skipping && !reduced && (i + 1) % 16 == 0 && i + 1 < chainStones)
                     {
-                        // Running count every eighth stone: the chain feels like it is building to something.
-                        var at = stone.pivot.position + (Vector3.up * 1.7f);
+                        // Running count every sixteenth stone: the chain feels like it is building to something.
+                        // Shown over the stones ahead, near the middle of the view, where no button covers it.
+                        var at = world.dominoes[Mathf.Min(i + 7, world.dominoes.Count - 1)].pivot.position + (Vector3.up * 1.9f);
                         vfx.FloatingText((i + 1) + " CHAIN!", at, VfxPools.Gold, 0.8f + (0.06f * ((i + 1) / 8)));
                         vfx.SparkleBurst(at, VfxPools.Gold, 8, 2.4f);
                     }
@@ -787,9 +788,9 @@ namespace DominoRush.Core.Boot
                 case TumbleOutcomes.CoinsMedium: return "Nice! +" + result.rewards.coins + " coins";
                 case TumbleOutcomes.CoinsLarge: return "BIG STRIKE! +" + result.rewards.coins + " coins";
                 case TumbleOutcomes.Relic: return "Relic card found!";
-                case TumbleOutcomes.Shield: return result.rewards.shieldOverflow ? "Shields full: +" + result.rewards.coins + " coins" : "Shield up! Blocks one incoming raid or wreck";
-                case TumbleOutcomes.Raid: return "Raid token! Pick a Sparring target";
-                case TumbleOutcomes.Wreck: return "Wreck token! Pick a Sparring target";
+                case TumbleOutcomes.Shield: return result.rewards.shieldOverflow ? "Shields full: +" + result.rewards.coins + " coins" : "Shield up! It blocks one attack";
+                case TumbleOutcomes.Raid: return "Raid! Pick a rival";
+                case TumbleOutcomes.Wreck: return "Wreck! Pick a rival";
                 case TumbleOutcomes.Jackpot: return "CHAIN BONANZA! +" + result.rewards.coins + " coins + " + result.rewards.relicCards + " cards";
                 default: return result.outcome;
             }

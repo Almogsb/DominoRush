@@ -33,7 +33,7 @@ Shader "DominoRush/SkyGradient"
         Pass
         {
             Name "SkyGradient"
-            Tags { "LightMode" = "UniversalForward" }
+            // No LightMode: the pipeline skips a skybox pass that carries one and shows the flat background colour instead.
 
             ZWrite Off
             Cull Off

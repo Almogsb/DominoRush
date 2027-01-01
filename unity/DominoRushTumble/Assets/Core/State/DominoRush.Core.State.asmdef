@@ -11,7 +11,8 @@
         "DominoRush.Core.Save",
         "DominoRush.Features.Progression",
         "DominoRush.Features.Guild",
-        "DominoRush.Features.Shop"
+        "DominoRush.Features.Shop",
+        "DominoRush.Features.Build"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],
