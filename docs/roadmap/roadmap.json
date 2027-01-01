@@ -1,6 +1,6 @@
 ﻿{
     "schemaVersion":  1,
-    "updatedAt":  "2026-12-31T22:30:00+02:00",
+    "updatedAt":  "2027-01-01T11:00:00+09:00",
     "product":  "Domino Rush 2.0 - Tumble Kingdoms (Unity 6 client + .NET server)",
     "currentPhase":  "phase-0",
     "phaseWeights":  {
@@ -1404,6 +1404,11 @@
                      }
                  ],
     "log":  [
+                {
+                    "at":  "2027-01-01T11:00:00+09:00",
+                    "title":  "Unity release 1: real core loop and six distinct worlds",
+                    "detail":  "Economy v3: rivals with their own vaults, shields and strike difficulty; attacks while the player is away; gems earned in play; puzzles pay coins and gems; push capacity 10; no money, ads or guild. Look: each world has its own scenery, sky, light and water; the camera shows the kingdom between pushes; round shapes load at their intended size. Also: save backup, in-app privacy text, music prepared in the background. Core 37/37, EditMode 11/11, PlayMode 2/2, silent 54-shot tour without exceptions. Not run on a phone; Android SDK and NDK tools are not installed yet."
+                },
                 {
                   "at":  "2026-12-31T22:30:00+02:00",
                   "title":  "ATTACK token and big-win order",

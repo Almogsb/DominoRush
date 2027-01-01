@@ -475,8 +475,9 @@ namespace DominoRush.Core.Boot
                     if (vfx != null && !skipping && !reduced && (i + 1) % 16 == 0 && i + 1 < chainStones)
                     {
                         // Running count every sixteenth stone: the chain feels like it is building to something.
-                        // Shown over the stones ahead, near the middle of the view, where no button covers it.
-                        var at = world.dominoes[Mathf.Min(i + 7, world.dominoes.Count - 1)].pivot.position + (Vector3.up * 1.9f);
+                        // Straight ahead of the camera: the middle of the view is the one place no button covers.
+                        var eye = Camera.main != null ? Camera.main.transform : stone.pivot;
+                        var at = eye.position + (eye.forward * 9f) + (eye.up * 1.2f);
                         vfx.FloatingText((i + 1) + " CHAIN!", at, VfxPools.Gold, 0.8f + (0.06f * ((i + 1) / 8)));
                         vfx.SparkleBurst(at, VfxPools.Gold, 8, 2.4f);
                     }
