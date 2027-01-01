@@ -7,8 +7,8 @@ using System.Text;
 using System.Threading.Tasks;
 using DominoRush.Features.Build;
 
-// "dotnet run -c Release -- --puzzles": writes the puzzle catalog of the Unity game from the 60 levels in config/build/levels
-// (shared with the server, never changed here). Copies and puzzles that cannot be lost are replaced, every board of every
+// "dotnet run -c Release -- --puzzles": writes the puzzle catalog of the Unity game from the 60 levels in config/puzzle-seeds
+// (never changed here). Copies and puzzles that cannot be lost are replaced, every board of every
 // puzzle is tried, and the star goals and the order follow what those boards score. The same input gives the same file.
 internal static class Puzzles
 {
@@ -246,7 +246,7 @@ internal static class Puzzles
 
     public static void Write(string repo)
     {
-        var old = Directory.GetFiles(Path.Combine(repo, "config", "build", "levels"), "*.json").Select(f => BuildLevelCodec.Parse(File.ReadAllText(f))).ToList();
+        var old = Directory.GetFiles(Path.Combine(repo, "config", "puzzle-seeds"), "*.json").Select(f => BuildLevelCodec.Parse(File.ReadAllText(f))).ToList();
         var campaign = new BuildCampaign(old);
         var taken = new HashSet<string>();
         var worlds = BuildCampaign.WorldOrder.Select(id => campaign.LevelsForWorld(id)).ToList();
@@ -302,7 +302,7 @@ internal static class Puzzles
 
         foreach (var line in log.SelectMany(l => l)) Console.WriteLine(line);
         var text = Encode(output.SelectMany(l => l));
-        File.WriteAllText(Path.Combine(repo, "config", "g0", "build-levels.v2.json"), text);
+        File.WriteAllText(Path.Combine(repo, "config", "build-levels.v2.json"), text);
         File.WriteAllText(Path.Combine(repo, "unity", "DominoRushTumble", "Assets", "Resources", "build-levels.json"), text);
     }
 

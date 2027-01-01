@@ -740,8 +740,7 @@ namespace DominoRush.Core.Boot
                 }
             }
 
-            hints.TryGetValue(currentLevel.LevelId, out var used);
-            hints[currentLevel.LevelId] = ++used;
+            var used = game.Session.UseHint(currentLevel.LevelId);
             TryPlace(next.Slot, next.StoneId);
             var stars = game.Session.StarsWithHints(used);
             ShowToast(used == 1 ? "The first hint is free. The next one costs a star." : stars == 1 ? "With these hints the puzzle pays one star." : "With these hints the puzzle pays up to " + stars + " stars.");
@@ -1042,7 +1041,7 @@ namespace DominoRush.Core.Boot
                 if (game != null) game.PlayHudCelebration(result.Stars >= 3);
             }
 
-            var reward = game.Session.RecordBuildResult(currentLevel.LevelId, result.Stars, hints.TryGetValue(currentLevel.LevelId, out var used) ? used : 0);
+            var reward = game.Session.RecordBuildResult(currentLevel.LevelId, result.Stars, game.Session.HintsUsed(currentLevel.LevelId));
             game.SaveNow();
             Busy = false;
             ShowResult(result, reward);
@@ -1133,9 +1132,6 @@ namespace DominoRush.Core.Boot
                 codexRoot = null;
             }
         }
-
-        // shortcut: counted until the game closes, move into the save if players farm it. A hint stays spent on a retry.
-        private readonly Dictionary<string, int> hints = new Dictionary<string, int>();
 
         private string PointsShort(BuildToppleResult result)
         {

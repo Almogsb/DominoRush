@@ -820,6 +820,8 @@ namespace DominoRush.Core.Boot
                 AudioDirector.Haptic(HapticStrength.Heavy);
                 if (Rig != null) Rig.SetShot(CameraShot.WorldComplete);
                 ShowWorldBeacon();
+                RefreshWorld(); // the finished kingdom stays in view; ReturnHome opens the next one
+                Busy = true;
                 var completedWorldName = Session.Kingdom.WorldName;
                 var tour = Session.Kingdom.Tour;
                 Session.AdvanceWorldIfComplete();
@@ -843,16 +845,24 @@ namespace DominoRush.Core.Boot
                 SetBanner(landmarkName + " upgraded: " + result.newStep + " of " + Config.design.upgradeStepsPerLandmark);
             }
 
-            RefreshWorld();
+            if (!result.worldCompleted) RefreshWorld();
             StartCoroutine(PopLandmark(result.landmarkIndex));
             if (returnHome != null) StopCoroutine(returnHome);
-            returnHome = StartCoroutine(ReturnHome(result.worldCompleted ? 3.5f : 1.8f));
+            returnHome = StartCoroutine(result.worldCompleted ? OpenNextWorld() : ReturnHome(1.8f));
             SaveNow();
             UpdateFtueStage();
         }
 
         private float lastActive;
         private Coroutine returnHome;
+
+        private IEnumerator OpenNextWorld()
+        {
+            yield return new WaitForSeconds(3.5f);
+            Busy = false;
+            RefreshWorld();
+            if (Rig != null) Rig.SetShot(CameraShot.Home);
+        }
 
         private IEnumerator ReturnHome(float seconds)
         {
@@ -995,6 +1005,8 @@ namespace DominoRush.Core.Boot
             Session = new PrototypeSession(Config, SeededRng.NewSeed());
             Session.ApplyRegen();
             Ftue.Reset();
+            if (returnHome != null) StopCoroutine(returnHome);
+            ShowInviteTeaser = ShowFtueOverlay = false; // the lessons start over
             PromptKind = null;
             PromptResult = null;
             ShowRaid = ShowAlbum = ShowEvents = ShowSettings = false;

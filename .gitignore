@@ -1,43 +1,32 @@
-# Runtime data (player state, server random key) never goes to source control.
-data/
-# The Phase 1 compatibility fixture is committed test data, not runtime data (SNAP-03).
-!tests/fixtures/phase1-save/data/
-!tests/fixtures/phase1-save/data/**
-# Backups and restore leftovers hold the same data, including the random key (scripts/backup-data.ps1, restore-data.ps1).
-backups/
-data.before-restore-*/
-data.restoring-*/
-bin/
-obj/
-*.tmp
-.vs/
-# Previous dev sandbox config kept by Apply in the dev panel.
-config/dev/*.bak
-# Release packages and their build output (scripts/package-release.ps1): published binaries, never source.
-releases/
-# Local live-testing servers: PID state and logs from scripts/start-local.ps1.
-.local-servers/
-# Deployment secrets and project-specific identity keys: .env.example is the tracked template.
-.env
-keys/
-!keys/.gitkeep
-# PX-13 dev-only web toolchain: package-lock.json is committed, installed packages are not.
-tools/web/node_modules/
-# Unity G0 project: editor-generated caches, user settings and build output are never source.
+# Unity caches, user settings and generated projects
 unity/DominoRushTumble/Library/
 unity/DominoRushTumble/Temp/
 unity/DominoRushTumble/Logs/
 unity/DominoRushTumble/UserSettings/
-unity/DominoRushTumble/Builds/
 unity/DominoRushTumble/obj/
 unity/DominoRushTumble/*.csproj
 unity/DominoRushTumble/*.sln
+unity/DominoRushTumble/*.slnx
 unity/DominoRushTumble/.vsconfig
-unity/tests/**/bin/
-unity/tests/**/obj/
-unity/tests/.artifacts/
+bin/
+obj/
+.vs/
+*.tmp
+# Builds, screenshots and logs
 Builds/
-# Local screenshots and build logs (scripts/g0-ui-shots.ps1, Unity builds).
 /artifacts/
-# Claude Code worktrees.
+# Signing keys and secrets never go to source control
+*.keystore
+*.jks
+*.p12
+*.mobileprovision
+.env
+keys/
+# Runtime data of the removed web game, still present on some machines
+/data/
+/backups/
+/releases/
+/.local-servers/
+/tools/web/node_modules/
+# Claude Code worktrees
 .claude/worktrees/

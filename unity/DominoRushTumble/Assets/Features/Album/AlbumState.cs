@@ -89,7 +89,7 @@ namespace DominoRush.Features.Album
             return true;
         }
 
-        public CardGrant GrantCard(TumbleConfig config, SeededRng rng)
+        public CardGrant GrantCard(TumbleConfig config, SeededRng rng, int keepDust = 0)
         {
             var setIndex = liveSets - 1;
             for (var i = 0; i < liveSets; i++)
@@ -152,7 +152,7 @@ namespace DominoRush.Features.Album
             }
 
             var crafted = false;
-            while (Dust >= config.album.craftCostDust)
+            while (Dust >= config.album.craftCostDust + keepDust)
             {
                 var craftedIndex = FindFirstMissing();
                 if (craftedIndex < 0) break;

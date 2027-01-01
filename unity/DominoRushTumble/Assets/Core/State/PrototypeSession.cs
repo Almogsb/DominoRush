@@ -139,6 +139,26 @@ namespace DominoRush.Core.State
         public bool FtueFinished { get; private set; }
         public string BuildStars { get; private set; } = string.Empty;
 
+        // Hints of today, saved: a restart does not buy the stars back, a new day does.
+        private string buildHints = string.Empty;
+        private string buildHintsDay = string.Empty;
+
+        public int HintsUsed(string levelId)
+        {
+            return buildHintsDay == DayKey(Clock()) ? BuildCampaign.GetStars(BuildCampaign.ParseStars(buildHints), levelId) : 0;
+        }
+
+        // Counts to three, where a puzzle already pays its last star.
+        public int UseHint(string levelId)
+        {
+            var used = Math.Min(3, HintsUsed(levelId) + 1);
+            if (buildHintsDay != DayKey(Clock())) buildHints = string.Empty;
+            buildHintsDay = DayKey(Clock());
+            buildHints = BuildCampaign.EncodeStars(BuildCampaign.MergeBest(BuildCampaign.ParseStars(buildHints), levelId, used));
+            Revision++;
+            return used;
+        }
+
         // The first hint is free; every further one costs a star, down to the one that opens the next puzzle.
         public int StarsWithHints(int hints)
         {
@@ -785,7 +805,7 @@ namespace DominoRush.Core.State
         {
             for (var i = 0; i < count; i++)
             {
-                var grant = Album.GrantCard(Config, Rng);
+                var grant = Album.GrantCard(Config, Rng, Kingdom.DustGoal);
                 RelicsGranted++;
                 summary.cardCoins += grant.coins;
                 if (!grant.setCompleted) continue;
@@ -1163,6 +1183,8 @@ namespace DominoRush.Core.State
             data.SetString("todayKey", TodayKey);
             data.SetBool("ftueFinished", FtueFinished);
             data.SetString("buildStars", BuildStars);
+            data.SetString("buildHints", buildHints);
+            data.SetString("buildHintsDay", buildHintsDay);
             data.SetInt("gems", Gems);
             data.SetString("metaQuests", Quests.Encode());
             data.SetString("metaStreak", Streak.Encode());
@@ -1276,6 +1298,8 @@ namespace DominoRush.Core.State
             TodayKey = data.GetString("todayKey", DayKey(Clock()));
             FtueFinished = data.GetBool("ftueFinished");
             BuildStars = data.GetString("buildStars", string.Empty) ?? string.Empty;
+            buildHints = data.GetString("buildHints", string.Empty) ?? string.Empty;
+            buildHintsDay = data.GetString("buildHintsDay", string.Empty) ?? string.Empty;
             Gems = data.GetInt("gems");
             FirstSocialWin = data.GetBool("firstSocialWin");
             RaidsToday = data.GetInt("raidsToday");

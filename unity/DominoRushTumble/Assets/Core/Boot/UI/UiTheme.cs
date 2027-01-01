@@ -28,7 +28,7 @@ namespace DominoRush.Core.UI
 
     // "Royal Blue" design tokens: the interface is a set of blue dominoes. Deep blue tiles with a fine lit rim, white
     // text and pips, white for the selected tile, one sunny domino that starts the topple, green for other actions.
-    // Rules and usage: docs/g0/ui-ux-design-system.md
+    // Rules and usage: docs/DESIGN_SYSTEM.md
     public static class UiTheme
     {
         private static Color Hex(int rgb, float alpha = 1f)

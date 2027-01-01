@@ -170,6 +170,7 @@ namespace DominoRush.Tests.PlayMode
                 Assert.AreEqual(reloaded.Config.pushes.start, reloaded.Session.Pushes);
                 Assert.AreEqual(0, reloaded.Session.Coins);
                 Assert.AreEqual(0, reloaded.Session.TotalPushes);
+                Assert.IsFalse(reloaded.ShowInviteTeaser, "the lessons start over after deleting the progress");
 
                 reloaded.RequestPush();
                 var waitTimeout = 4f;
@@ -294,6 +295,25 @@ namespace DominoRush.Tests.PlayMode
             yield return null;
             Assert.AreEqual(1, game.Session.Kingdom.Landmarks[0].step, "the save was loaded");
             Assert.IsFalse(game.World.landmarks[0].root.transform.Find("Ruin").gameObject.activeSelf, "the built landmark is no ruin after a restart");
+        }
+
+        [UnityTest]
+        public IEnumerator FinishedWorldStaysInViewBeforeTheNextOne()
+        {
+            var game = Object.FindFirstObjectByType<GreyboxGame>();
+            game.RequestReset();
+            yield return null;
+            game.Session.AddCoinsForTesting(900000, 0);
+            for (var step = 0; step < 4; step++)
+            {
+                for (var i = 0; i < 6; i++) game.RequestUpgradeLandmark(i);
+            }
+
+            Assert.AreEqual(1, game.Session.Kingdom.WorldIndex, "the rules are in the next world");
+            Assert.AreEqual(0, game.World.themeWorldIndex, "the finished one is still on the screen");
+            yield return new WaitForSeconds(4f);
+            Assert.AreEqual(1, game.World.themeWorldIndex, "then the next world opens");
+            Assert.IsFalse(game.Busy);
         }
 
         private static IEnumerator WaitSettled(GreyboxGame game)

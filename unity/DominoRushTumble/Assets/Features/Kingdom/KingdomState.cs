@@ -181,6 +181,17 @@ namespace DominoRush.Features.Kingdom
             return materials == null || landmark.damaged || landmark.step != materials.shieldStep ? 0 : materials.shields[MaterialWorld];
         }
 
+        // The most dust one of the next steps takes: dust up to it is kept for building.
+        public int DustGoal
+        {
+            get
+            {
+                var goal = 0;
+                foreach (var landmark in Landmarks) goal = System.Math.Max(goal, DustFor(landmark));
+                return goal;
+            }
+        }
+
         public int DustFor(LandmarkProgress landmark)
         {
             return materials == null || landmark.damaged || landmark.step != materials.dustStep ? 0 : materials.dust[MaterialWorld];

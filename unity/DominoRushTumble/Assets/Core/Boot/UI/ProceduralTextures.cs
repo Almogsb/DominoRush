@@ -326,8 +326,6 @@ namespace DominoRush.Core.UI
 
         public static Sprite Icon(string kind)
         {
-            var baked = UiSkin.Icon(kind);
-            if (baked != null) return baked;
             var key = "icon:" + kind;
             Sprite cached;
             if (Cache.TryGetValue(key, out cached) && cached != null) return cached;
@@ -358,8 +356,6 @@ namespace DominoRush.Core.UI
 
         public static Sprite RichIcon(string kind)
         {
-            var baked = UiSkin.Rich(kind);
-            if (baked != null) return baked;
             var key = "rich:" + kind;
             Sprite cached;
             if (Cache.TryGetValue(key, out cached) && cached != null) return cached;
@@ -797,12 +793,6 @@ namespace DominoRush.Core.UI
                 default:
                     return RoundBox(x, y, 0f, 0f, 0.3f, 0.3f, 0.08f);
             }
-        }
-
-        // Exposes the icon silhouettes so the editor skin baker can render enamel medallion art.
-        public static float IconShapeSdf(string kind, float x, float y)
-        {
-            return ShapeSdf(kind, x, y);
         }
 
         private static float Circle(float x, float y, float cx, float cy, float r)

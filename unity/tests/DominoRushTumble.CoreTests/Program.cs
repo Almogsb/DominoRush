@@ -35,7 +35,7 @@ internal static class Program
 
         if (Array.IndexOf(args, "--robot") >= 0)
         {
-            Robot.Run(LoadConfig(Path.Combine(repo, "config", "g0", "tumble-config.v5.json")), repo);
+            Robot.Run(LoadConfig(Path.Combine(repo, "config", "tumble-config.v5.json")), repo);
             return 0;
         }
 
@@ -65,7 +65,7 @@ internal static class Program
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
         while (dir != null)
         {
-            if (File.Exists(Path.Combine(dir.FullName, "DominoRush.slnx"))) return dir.FullName;
+            if (File.Exists(Path.Combine(dir.FullName, "global.json"))) return dir.FullName;
             dir = dir.Parent;
         }
 
@@ -80,7 +80,7 @@ internal static class Program
 
     private static void RunTests(string repo)
     {
-        var configPath = Path.Combine(repo, "config", "g0", "tumble-config.v5.json");
+        var configPath = Path.Combine(repo, "config", "tumble-config.v5.json");
         var resourcesPath = Path.Combine(repo, "unity", "DominoRushTumble", "Assets", "Resources", "tumble-config.v5.json");
         var streamingPath = Path.Combine(repo, "unity", "DominoRushTumble", "Assets", "StreamingAssets", "tumble-config.v5.json");
 
@@ -89,8 +89,8 @@ internal static class Program
             var config = LoadConfig(configPath);
             Check(config.configVersion == "g0-tumble-v5", "config version");
             Check(TumbleConfigValidator.Validate(config).Count == 0, "validator returns no errors");
-            Check(File.ReadAllText(resourcesPath) == File.ReadAllText(configPath), "Resources copy matches config/g0");
-            Check(File.ReadAllText(streamingPath) == File.ReadAllText(configPath), "StreamingAssets copy matches config/g0");
+            Check(File.ReadAllText(resourcesPath) == File.ReadAllText(configPath), "Resources copy matches config");
+            Check(File.ReadAllText(streamingPath) == File.ReadAllText(configPath), "StreamingAssets copy matches config");
         });
 
         Test("CFG-UNITY-02 validator rejects broken lanes, policy, rewards and steps", () =>
@@ -1352,6 +1352,9 @@ internal static class Program
             var own = session.RecordBuildResult("sv-01", 3, 0);
             Check(own.newStars == 2 && session.Gems == 3 * config.build.gemsPerStar, "a better own result pays the difference");
             Check(session.RecordBuildResult("sv-01", 3, 0).newStars == 0 && session.Gems == 3 * config.build.gemsPerStar, "a replay pays nothing");
+            for (var hint = 1; hint <= 4; hint++) Check(session.UseHint("sv-02") == Math.Min(3, hint), "hints count to three");
+            var hinted = PrototypeSession.FromSave(config, session.CaptureState());
+            Check(hinted.HintsUsed("sv-02") == 3 && hinted.HintsUsed("sv-03") == 0, "a restart keeps the hints of today");
             Check(session.RecordBuildResult("sv-02", 0, 0).newStars == 0 && session.BuildStarsTotal == 3, "a lost level pays nothing");
             Check(PrototypeSession.FromSave(config, session.CaptureState()).BuildStarsTotal == 3, "stars persist");
 
@@ -1522,12 +1525,12 @@ internal static class Program
         Test("BLD-CATALOG-UNITY-01 all 60 build levels parse, validate and differ from each other", () =>
         {
             var catalogPath = Path.Combine(repo, "unity", "DominoRushTumble", "Assets", "Resources", "build-levels.json");
-            var levelsDir = Path.Combine(repo, "config", "build", "levels");
+            var levelsDir = Path.Combine(repo, "config", "puzzle-seeds");
             Check(File.Exists(catalogPath), "build-levels resource exists");
             var campaign = BuildCampaign.FromCatalogJson(File.ReadAllText(catalogPath));
             var files = Directory.GetFiles(levelsDir, "*.json");
             Check(campaign.Levels.Count == 60, "catalog holds 60 levels (got " + campaign.Levels.Count + ")");
-            Check(files.Length == 60, "config/build/levels has 60 files (got " + files.Length + ")");
+            Check(files.Length == 60, "config/puzzle-seeds has 60 files (got " + files.Length + ")");
             var ids = new HashSet<string>();
             var stonesSeen = new HashSet<string>();
             foreach (var level in campaign.Levels)
@@ -1548,7 +1551,7 @@ internal static class Program
                 for (var i = 1; i < worldLevels.Count; i++) Check(worldLevels[i].Chapter >= worldLevels[i - 1].Chapter, world + " levels are ordered");
             }
 
-            Check(File.ReadAllText(catalogPath) == File.ReadAllText(Path.Combine(repo, "config", "g0", "build-levels.v2.json")), "the game loads the catalog in config/g0");
+            Check(File.ReadAllText(catalogPath) == File.ReadAllText(Path.Combine(repo, "config", "build-levels.v2.json")), "the game loads the catalog in config");
             Check(campaign.Levels.Select(Puzzles.Signature).Distinct().Count() == 60, "no puzzle is a copy of another one");
 
             var future = BuildLevelCodec.Parse(File.ReadAllText(Path.Combine(levelsDir, "sunny-valley-01.json")));
@@ -1558,8 +1561,8 @@ internal static class Program
 
         Test("BLD-GOLDEN-UNITY-01 solver matches every golden replay hash, score, stars, gems and event", () =>
         {
-            var goldenPath = Path.Combine(repo, "docs", "2.0-build-golden.json");
-            var campaign = new BuildCampaign(Directory.GetFiles(Path.Combine(repo, "config", "build", "levels"), "*.json").Select(f => BuildLevelCodec.Parse(File.ReadAllText(f))).ToList()) /* the levels shared with the server */;
+            var goldenPath = Path.Combine(repo, "unity", "tests", "DominoRushTumble.CoreTests", "build-golden.json");
+            var campaign = new BuildCampaign(Directory.GetFiles(Path.Combine(repo, "config", "puzzle-seeds"), "*.json").Select(f => BuildLevelCodec.Parse(File.ReadAllText(f))).ToList()) /* the levels shared with the server */;
             var vectors = BuildGoldenCodec.Parse(File.ReadAllText(goldenPath));
             Check(vectors.Count >= 13, "at least 13 golden vectors (got " + vectors.Count + ")");
             foreach (var vector in vectors)
@@ -1587,12 +1590,12 @@ internal static class Program
                 }
             }
 
-            Console.WriteLine("  build golden: " + vectors.Count + " golden replays match server parity");
+            Console.WriteLine("  build golden: " + vectors.Count + " golden replays match");
         });
 
         Test("BLD-RUN-UNITY-01 run validation codes, determinism and replay hashes", () =>
         {
-            var campaign = new BuildCampaign(Directory.GetFiles(Path.Combine(repo, "config", "build", "levels"), "*.json").Select(f => BuildLevelCodec.Parse(File.ReadAllText(f))).ToList()) /* the levels shared with the server */;
+            var campaign = new BuildCampaign(Directory.GetFiles(Path.Combine(repo, "config", "puzzle-seeds"), "*.json").Select(f => BuildLevelCodec.Parse(File.ReadAllText(f))).ToList()) /* the levels shared with the server */;
             var level = campaign.Find("sv-03");
             var empty = BuildSolver.Resolve(level, new List<BuildPlacement>(), "s", "r");
             Check(empty.Status == BuildToppleResult.RejectedStatus && empty.Validation.Errors.Exists(e => e.Code == "empty"), "empty run rejected with empty");

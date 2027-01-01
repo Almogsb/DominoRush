@@ -158,7 +158,7 @@ namespace DominoRush.Features.Build
         }
 
         // What one replay event adds to the score and gem counters. The event itself carries only the base score
-        // (shared with the server); gem spots, Gem and Heavy stones add their bonus here, so the live counters end at the result.
+        // of the stone; gem spots, Gem and Heavy stones add their bonus here, so the live counters end at the result.
         public static void LiveGain(BuildLevel level, BuildTimelineEvent ev, out int score, out int gems)
         {
             score = ev.ScoreDelta;
